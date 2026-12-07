@@ -1676,3 +1676,161 @@ button:disabled { cursor: not-allowed; opacity: .5; }
     scroll-margin-top:265px !important;
   }
 }
+
+
+/* Refinamento móvel — cabeçalho compacto no topo e relógio junto ao cronômetro */
+.timer-readouts {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  min-width:0;
+}
+.timer-remaining { display:grid; gap:4px; min-width:0; }
+.timer-remaining > strong {
+  font:600 42px 'Playfair Display',Georgia,serif;
+  color:#d7bd8d;
+  font-variant-numeric:tabular-nums;
+}
+.preach-current-time {
+  display:grid;
+  gap:4px;
+  justify-items:end;
+  text-align:right;
+  white-space:nowrap;
+}
+.preach-current-time .eyebrow { font-size:9px; }
+.preach-current-time strong {
+  color:#f4c542;
+  font:600 20px 'DM Sans',sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.5px;
+}
+@media (max-width:760px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto auto auto !important;
+    grid-template-areas:
+      "caption time clock actions"
+      "duration duration duration duration"
+      "alert alert alert alert" !important;
+    gap:6px 8px !important;
+    padding:8px 10px !important;
+    top:calc(env(safe-area-inset-top, 0px) + 4px) !important;
+  }
+  .preach-layout > .timer-panel > .timer-readouts,
+  .preach-layout > .timer-panel .timer-remaining {
+    display:contents !important;
+  }
+  .preach-layout > .timer-panel .timer-remaining > .eyebrow {
+    grid-area:caption;
+    align-self:center;
+    font-size:8px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel .timer-remaining > strong {
+    grid-area:time;
+    align-self:center;
+    font-size:clamp(21px,6vw,26px) !important;
+    line-height:1;
+  }
+  .preach-layout > .timer-panel .preach-current-time {
+    grid-area:clock;
+    align-self:center;
+    gap:2px;
+  }
+  .preach-layout > .timer-panel .preach-current-time .eyebrow {
+    font-size:7px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel .preach-current-time strong {
+    font-size:13px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel > label {
+    grid-area:duration;
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin:0;
+    font-size:9px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel > label select {
+    min-width:104px;
+    max-width:58%;
+    min-height:30px;
+    padding:4px 7px;
+    font-size:10px;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    grid-area:actions;
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-end;
+    gap:4px;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    min-width:0;
+    min-height:30px;
+    padding:5px 6px;
+    font-size:9px;
+    gap:3px;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button svg {
+    width:13px;
+    height:13px;
+  }
+  .preach-layout > .timer-panel > .timer-alert-caption,
+  .preach-layout > .timer-panel > .timer-finished {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+    font-size:8px;
+    line-height:1.1;
+  }
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 82px) !important;
+    grid-template-columns:minmax(0,.78fr) minmax(0,1.5fr) !important;
+    align-items:center !important;
+    gap:7px !important;
+    padding:7px 9px !important;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference,
+  .preach-layout > .preach-message-title .preach-message-theme {
+    min-width:0;
+    gap:2px;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference .eyebrow,
+  .preach-layout > .preach-message-title .preach-message-theme .eyebrow {
+    font-size:7px;
+    line-height:1.1;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference strong {
+    font-size:10px;
+    line-height:1.2;
+  }
+  .preach-layout > .preach-message-title .preach-message-theme h2 {
+    font-size:clamp(13px,3.8vw,16px);
+    line-height:1.15;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:160px !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto auto auto !important;
+    grid-template-areas:
+      "caption time clock actions"
+      "duration duration duration duration"
+      "alert alert alert alert" !important;
+  }
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 82px) !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:160px !important;
+  }
+}
