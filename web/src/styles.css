@@ -1833,3 +1833,73 @@ button:disabled { cursor: not-allowed; opacity: .5; }
     scroll-margin-top:160px !important;
   }
 }
+
+/* Preparação de conteúdo bíblico para uso offline */
+.offline-bible-tools {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-top:12px;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(245,247,249,.72);
+}
+.offline-bible-status {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  min-width:0;
+}
+.offline-bible-status > div { min-width:0; }
+.offline-bible-status strong {
+  display:block;
+  color:var(--navy);
+  font-size:11px;
+  line-height:1.35;
+}
+.offline-bible-status small {
+  display:block;
+  margin-top:3px;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.55;
+}
+.offline-bible-dot {
+  width:8px;
+  height:8px;
+  flex:0 0 8px;
+  margin-top:4px;
+  border-radius:50%;
+  background:#98a2ae;
+}
+.offline-bible-dot.ready {
+  background:#4f9b71;
+  box-shadow:0 0 0 3px rgba(79,155,113,.13);
+}
+.offline-bible-dot.preparing {
+  background:#c5a56c;
+  box-shadow:0 0 0 3px rgba(197,165,108,.15);
+  animation:offline-bible-pulse 1.2s ease-in-out infinite;
+}
+.offline-bible-dot.error { background:#b45d5d; }
+@keyframes offline-bible-pulse {
+  50% { box-shadow:0 0 0 6px rgba(197,165,108,.06); }
+}
+.app-shell[data-theme="dark"] .offline-bible-tools {
+  background:#141c27;
+  border-color:#303b4b;
+}
+.app-shell[data-theme="dark"] .offline-bible-status strong { color:#f1f4f8; }
+.app-shell[data-theme="dark"] .offline-bible-status small { color:#a5afbd; }
+.bible-reader-panel.reader-night .offline-bible-tools {
+  background:#17263a;
+  border-color:#34445a;
+}
+.bible-reader-panel.reader-night .offline-bible-status strong { color:#edf1f7; }
+.bible-reader-panel.reader-night .offline-bible-status small { color:#aab8ca; }
+@media (max-width:760px) {
+  .offline-bible-tools { align-items:stretch; flex-direction:column; }
+  .offline-bible-tools > .button { width:100%; }
+}
