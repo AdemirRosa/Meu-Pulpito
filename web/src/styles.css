@@ -1779,3 +1779,223 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .welcome-copy h2 { font-size:23px; }
   .quick-card { padding:11px; }
 }
+
+
+/* Correção mobile: cabeçalho centralizado e atalhos sempre acessíveis */
+.topbar-utility-button,
+.topbar-timer-button { display:none; }
+
+@media (max-width:760px) {
+  .main-area { width:100%; min-width:0; }
+  .topbar {
+    position:sticky;
+    top:0;
+    z-index:50;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    width:100%;
+    min-height:0;
+    padding:11px 12px 12px;
+    text-align:center;
+    box-sizing:border-box;
+    background:rgba(10,10,10,.97);
+    backdrop-filter:blur(14px);
+  }
+  .topbar > div:first-child { width:100%; text-align:center; }
+  .topbar h1 { margin:3px 0 0; font-size:21px; line-height:1.2; }
+  .topbar-actions {
+    width:100%;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+  }
+  .topbar-utility-button,
+  .topbar-timer-button {
+    min-height:35px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:7px;
+    border:1px solid #514718;
+    border-radius:10px;
+    padding:6px 10px;
+    background:#1b1a14;
+    color:#f4d000;
+    font:700 10px 'DM Sans',sans-serif;
+    white-space:nowrap;
+    cursor:pointer;
+  }
+  .topbar-utility-button { width:36px; padding:0; }
+  .topbar-timer-button strong {
+    color:#fff;
+    font-size:12px;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:.4px;
+  }
+  .topbar-timer-button span { color:#f4d000; font-size:9px; }
+  .topbar-timer-button.is-running { background:#30280d; border-color:#a98e00; }
+  .topbar-timer-button:disabled { opacity:.55; cursor:not-allowed; }
+  .app-shell[data-theme="light"] .topbar {
+    background:rgba(255,255,255,.97);
+  }
+  .app-shell[data-theme="light"] .topbar-utility-button,
+  .app-shell[data-theme="light"] .topbar-timer-button {
+    background:#fff9df;
+    color:#6f5900;
+    border-color:#e5d27b;
+  }
+  .app-shell[data-theme="light"] .topbar-timer-button strong { color:#252525; }
+  .topbar-actions .profile-chip {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:35px;
+    padding:2px;
+  }
+  .topbar-actions .profile-chip-name { display:none; }
+
+  .page-content {
+    width:100%;
+    max-width:760px;
+    margin:0 auto;
+    padding:18px 16px 96px;
+    box-sizing:border-box;
+  }
+  .page-stack { width:100%; max-width:100%; margin:0 auto; }
+  .home-greeting {
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    width:100%;
+    text-align:center;
+  }
+  .home-greeting-copy { width:100%; text-align:center; }
+  .home-greeting-copy h2 { text-align:center; }
+  .home-greeting-copy p { margin-inline:auto; }
+  .home-greeting-date { display:none; }
+  .welcome-card {
+    width:100%;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    box-sizing:border-box;
+  }
+  .welcome-copy { width:100%; margin:0 auto; text-align:center; }
+  .welcome-copy h2,.welcome-copy p { margin-left:auto; margin-right:auto; }
+  .welcome-copy .button { margin-inline:auto; }
+  .stats-grid,.quick-grid,.content-columns { width:100%; }
+  .stats-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .stat-card { text-align:center; }
+  .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .content-columns { grid-template-columns:minmax(0,1fr); }
+
+  .preach-layout {
+    width:calc(100% + 32px);
+    max-width:none;
+    margin:-18px -16px -96px;
+    padding:14px 16px 100px;
+    box-sizing:border-box;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto 1fr;
+    gap:12px;
+  }
+  .preach-top {
+    grid-column:1;
+    grid-row:1;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    width:100%;
+    text-align:center;
+  }
+  .preach-top > .button { flex:0 1 auto; }
+  .preach-clock {
+    order:-1;
+    flex:1 1 100%;
+    align-items:center;
+    justify-content:center;
+    margin:0;
+    text-align:center;
+  }
+  .preach-content {
+    grid-column:1;
+    grid-row:3;
+    width:100%;
+    min-width:0;
+    min-height:0;
+    margin:0 auto;
+    text-align:center;
+  }
+  .preach-message-title {
+    top:112px;
+    text-align:center;
+  }
+  .preach-reading-tools { justify-content:center; }
+  .preach-section-nav { justify-content:center; }
+  .preach-continuous-reading { width:100%; }
+  .preach-continuous-reading .preach-section {
+    align-items:center;
+    justify-content:flex-start;
+    width:100%;
+    box-sizing:border-box;
+    text-align:center;
+  }
+  .preach-section h1 { width:100%; text-align:center; }
+  .preach-section p {
+    width:100%;
+    max-width:760px;
+    margin-left:auto;
+    margin-right:auto;
+    text-align:center;
+  }
+  .preach-layout .timer-panel {
+    grid-column:1;
+    grid-row:2;
+    position:relative;
+    top:auto;
+    align-self:stretch;
+    justify-self:center;
+    width:100%;
+    max-width:440px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    text-align:center;
+  }
+  .preach-layout .timer-panel > .eyebrow,
+  .preach-layout .timer-panel > strong,
+  .preach-layout .timer-panel > label,
+  .preach-layout .timer-panel > .timer-actions,
+  .preach-layout .timer-panel > .timer-alert-caption,
+  .preach-layout .timer-panel > .timer-finished {
+    grid-column:1 / -1;
+    justify-self:stretch;
+    text-align:center;
+  }
+  .preach-layout .timer-panel > strong { font-size:36px; }
+  .preach-layout .timer-panel label { justify-items:center; }
+  .preach-layout .timer-panel select { width:100%; max-width:260px; }
+  .preach-layout .timer-actions { justify-content:center; }
+  .preach-layout .timer-actions .button { flex:1 1 120px; }
+}
+
+@media (max-width:390px) {
+  .topbar { padding-left:9px; padding-right:9px; }
+  .topbar-actions { gap:6px; }
+  .topbar-timer-button { padding:6px 8px; }
+  .page-content { padding-left:12px; padding-right:12px; }
+  .preach-layout { width:calc(100% + 24px); margin-left:-12px; margin-right:-12px; padding-left:12px; padding-right:12px; }
+  .preach-message-title { top:118px; }
+  .preach-layout .timer-panel { padding:13px; }
+}
