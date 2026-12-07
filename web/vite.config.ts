@@ -2,8 +2,11 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// GitHub Pages publica em um subdiretório; Vercel publica na raiz do domínio.
+const appBase = process.env.VERCEL ? '/' : '/Meu-Pulpito/';
+
 export default defineConfig({
-  base: '/Meu-Pulpito/',
+  base: appBase,
   plugins: [
     react(),
     VitePWA({
@@ -18,8 +21,8 @@ export default defineConfig({
         background_color: '#080A0F',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/Meu-Pulpito/',
-        scope: '/Meu-Pulpito/',
+        start_url: appBase,
+        scope: appBase,
         icons: [
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
         ]
