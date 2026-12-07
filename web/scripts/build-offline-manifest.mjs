@@ -7,7 +7,7 @@ const versions = [
   { id: 'jfaal', file: 'jfaal.json', books: 66 },
   { id: 'ntbbr', file: 'ntbbr.json', books: 66 },
   { id: 'bpm', file: 'bpm.json', books: 66 },
-  { id: 'blpt', file: 'blpt.json', books: 27 }
+  { id: 'tb1917', file: 'tb1917.json', books: 66 }
 ];
 
 const dataDirectory = path.resolve(process.cwd(), 'public', 'data');
