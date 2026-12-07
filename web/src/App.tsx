@@ -2124,7 +2124,7 @@ export default function App() {
         throw new Error('O arquivo não passou pela validação da quantidade de livros.');
       }
       const cache = await caches.open(OFFLINE_BIBLE_CACHE);
-      await cache.put(url, new Response(blob, { status: 200, headers: response.headers }));
+      await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': response.headers.get('content-type') || 'application/json' } }));
       setOfflineBibleCached(current => current.includes(versionId) ? current : [...current, versionId]);
       setOfflineBibleSizes(current => ({ ...current, [versionId]: blob.size }));
       setOfflineBibleMessage(version.label + ' foi salva neste dispositivo (' + formatBibleStorageSize(blob.size) + ') e poderá ser aberta sem internet.');
