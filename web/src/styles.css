@@ -1446,3 +1446,108 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .preach-continuous-reading .preach-section h1 { font-size:23px !important; }
   .preach-continuous-reading .preach-section p { font-size:17px !important; }
 }
+
+
+/* Modo Pregação móvel — cronômetro acessível durante toda a leitura */
+@media (max-width:760px) {
+  .preach-layout > .preach-top { order:1; }
+  .preach-layout > .timer-panel {
+    order:2 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    z-index:18 !important;
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto auto !important;
+    grid-template-areas:
+      "caption time actions"
+      "duration duration duration"
+      "alert alert alert" !important;
+    align-items:center !important;
+    gap:7px 9px !important;
+    width:100% !important;
+    padding:10px 12px !important;
+    margin:0 !important;
+    border:1px solid rgba(244,197,66,.28) !important;
+    border-radius:12px !important;
+    background:rgba(17,25,35,.97) !important;
+    box-shadow:0 8px 22px rgba(0,0,0,.3) !important;
+    backdrop-filter:blur(14px);
+  }
+  .preach-layout > .preach-content { order:3 !important; }
+  .preach-layout > .timer-panel > .eyebrow {
+    grid-area:caption;
+    margin:0;
+    font-size:9px;
+    line-height:1.2;
+  }
+  .preach-layout > .timer-panel > strong {
+    grid-area:time;
+    font-size:clamp(25px,7vw,31px) !important;
+    line-height:1;
+    white-space:nowrap;
+  }
+  .preach-layout > .timer-panel > label {
+    grid-area:duration;
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin:0;
+    font-size:10px;
+  }
+  .preach-layout > .timer-panel > label select {
+    width:auto;
+    min-width:118px;
+    max-width:55%;
+    min-height:34px;
+    padding:5px 8px;
+    font-size:11px;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    grid-area:actions;
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-end;
+    gap:5px;
+    min-width:0;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    min-width:0;
+    min-height:34px;
+    padding:6px 8px;
+    font-size:10px;
+    white-space:nowrap;
+  }
+  .preach-layout > .timer-panel > .timer-alert-caption {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+    font-size:9px;
+  }
+  .preach-layout > .timer-panel > .timer-finished {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+  }
+  .preach-layout .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 105px) !important;
+    z-index:16 !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-areas:
+      "caption time"
+      "actions actions"
+      "duration duration"
+      "alert alert" !important;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    justify-content:stretch;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    flex:1 1 0;
+  }
+}
