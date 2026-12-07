@@ -1235,6 +1235,91 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
+  async function createEditorialCoverJpeg(item: Message): Promise<Uint8Array> {
+    const escapeXml = (value:string) => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    const wrapTitle = (value:string, limit=23) => {
+      const lines:string[]=[]; let line='';
+      (value||'Mensagem sem título').split(/\s+/).forEach(word=>{
+        if(line && (line+' '+word).length>limit){lines.push(line);line=word;}
+        else line=line?line+' '+word:word;
+      });
+      if(line) lines.push(line);
+      return lines.slice(0,4);
+    };
+    const titleLines=wrapTitle(item.title);
+    const titleSvg=titleLines.map((line,index)=>'<text x="88" y="'+(490+index*82)+'" fill="#fffaf0" font-family="Georgia,serif" font-size="65" font-weight="bold" letter-spacing="-1.4">'+escapeXml(line)+'</text>').join('');
+    const refY=490+titleLines.length*82+28;
+    const metaDate=escapeXml(item.date||'PREPARAÇÃO E PALAVRA');
+    const category=escapeXml((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'));
+    const reference=escapeXml(item.reference||'MENSAGEM BÍBLICA');
+    const storm=/tempest|mar\b|barco|vento|ondas|naufr|tormenta|chuva/i.test((item.title||'')+' '+(item.reference||''));
+    const stormArt='<g opacity=".98">'+
+      '<path d="M555 485 C650 370 770 410 820 330 C900 235 1040 270 1090 390 C1180 415 1220 510 1200 600 L1200 990 L530 990Z" fill="#102943"/>'+
+      '<path d="M650 530 C720 435 825 468 870 400 C950 330 1055 380 1080 485 C1150 505 1185 580 1170 665 L1170 900 L650 900Z" fill="#183750" opacity=".85"/>'+
+      '<path d="M1000 170 L1160 720 L940 720Z" fill="url(#goldBeam)" opacity=".48"/>'+
+      '<path d="M1140 130 L1050 700 L1195 700Z" fill="url(#goldBeam)" opacity=".28"/>'+
+      '<path d="M0 1050 C190 960 350 1000 520 1080 C700 1165 880 1030 1200 1080 L1200 1697 L0 1697Z" fill="#0b2943"/>'+
+      '<path d="M0 1150 C220 1045 360 1105 540 1170 C760 1250 950 1110 1200 1170 L1200 1697 L0 1697Z" fill="#123b57"/>'+
+      '<path d="M0 1300 C210 1190 370 1265 570 1325 C790 1390 1010 1265 1200 1325" fill="none" stroke="#52758a" stroke-width="8" opacity=".48"/>'+
+      '<path d="M0 1430 C250 1320 390 1410 600 1450 C820 1490 1020 1385 1200 1440" fill="none" stroke="#d5a34c" stroke-width="4" opacity=".48"/>'+
+      '<path d="M720 1215 L1000 1215 L960 1285 Q850 1320 760 1280Z" fill="#071523" stroke="#d6a64e" stroke-width="5"/>'+
+      '<path d="M858 1210 L858 880" stroke="#e6c47c" stroke-width="8"/>'+
+      '<path d="M870 905 L870 1180 L1015 1180Z" fill="#e8d9b5" opacity=".82"/>'+
+      '<path d="M845 945 L845 1180 L750 1180Z" fill="#c8d4d7" opacity=".68"/>'+
+      '<path d="M858 870 L858 815" stroke="#e6c47c" stroke-width="5"/>'+
+      '<circle cx="858" cy="810" r="13" fill="#e6c47c"/>'+
+      '<path d="M740 1320 C830 1285 930 1325 1010 1290" fill="none" stroke="#d9b76b" stroke-width="5" opacity=".65"/>'+
+      '<path d="M580 1510 C760 1440 930 1520 1110 1460" fill="none" stroke="#7893a1" stroke-width="5" opacity=".4"/>'+
+      '</g>';
+    const bibleArt='<g opacity=".98">'+
+      '<path d="M710 370 L1200 170 L1200 1260 L710 1450Z" fill="url(#goldBeam)" opacity=".2"/>'+
+      '<path d="M890 730 C990 650 1080 680 1200 740 L1200 1390 C1090 1300 980 1280 890 1370Z" fill="#d9c9a5" stroke="#e6c47c" stroke-width="9"/>'+
+      '<path d="M890 730 C810 655 720 685 620 745 L620 1390 C730 1300 815 1280 890 1370Z" fill="#f1e4c8" stroke="#e6c47c" stroke-width="9"/>'+
+      '<path d="M890 745 L890 1365" stroke="#987849" stroke-width="8"/>'+
+      '<path d="M650 820 Q770 760 850 830 M650 885 Q770 825 850 895 M650 950 Q770 890 850 960 M650 1015 Q770 955 850 1025 M930 830 Q1030 760 1160 820 M930 895 Q1030 825 1160 885 M930 960 Q1030 890 1160 950 M930 1025 Q1030 955 1160 1015" fill="none" stroke="#9d8968" stroke-width="5" opacity=".62"/>'+
+      '<path d="M600 1390 Q760 1300 890 1380 Q1030 1300 1200 1395 L1200 1500 Q1030 1410 890 1490 Q760 1410 600 1500Z" fill="#071523" stroke="#d6a64e" stroke-width="6"/>'+
+      '<path d="M770 610 L870 745 M1000 560 L910 740 M1120 490 L950 735" stroke="#d9ad5b" stroke-width="8" opacity=".24"/>'+
+      '</g>';
+    const scene=storm?stormArt:bibleArt;
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1697" viewBox="0 0 1200 1697">'+
+      '<defs>'+
+      '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#061321"/><stop offset=".55" stop-color="#0a2037"/><stop offset="1" stop-color="#142f47"/></linearGradient>'+
+      '<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#061321" stop-opacity=".98"/><stop offset=".58" stop-color="#061321" stop-opacity=".82"/><stop offset="1" stop-color="#061321" stop-opacity=".06"/></linearGradient>'+
+      '<linearGradient id="goldBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7df9a" stop-opacity=".08"/><stop offset=".48" stop-color="#e3b65e" stop-opacity=".72"/><stop offset="1" stop-color="#f7df9a" stop-opacity=".04"/></linearGradient>'+
+      '<radialGradient id="glow"><stop offset="0" stop-color="#f1cf83" stop-opacity=".8"/><stop offset="1" stop-color="#e0ad52" stop-opacity="0"/></radialGradient>'+
+      '<pattern id="grain" width="44" height="44" patternUnits="userSpaceOnUse"><circle cx="4" cy="7" r="1" fill="#fff" opacity=".08"/><circle cx="27" cy="31" r=".8" fill="#e4c27d" opacity=".1"/></pattern>'+
+      '</defs>'+
+      '<rect width="1200" height="1697" fill="url(#bg)"/>'+
+      '<circle cx="1010" cy="480" r="420" fill="url(#glow)" opacity=".55"/>'+
+      '<path d="M680 0 L1200 0 L1200 1697 L900 1697Z" fill="#17344d" opacity=".22"/>'+
+      '<g opacity=".18" stroke="#d9b36b" fill="none"><path d="M700 0 L1200 780 M850 0 L1200 600 M1000 0 L1200 420" stroke-width="3"/><circle cx="1020" cy="450" r="300" stroke-width="2"/><circle cx="1020" cy="450" r="360" stroke-width="1"/></g>'+
+      scene+
+      '<rect width="1200" height="1697" fill="url(#shade)"/><rect width="1200" height="1697" fill="url(#grain)"/>'+
+      '<rect x="0" y="0" width="1200" height="13" fill="#d6a64e"/><rect x="78" y="105" width="5" height="54" fill="#d6a64e"/>'+
+      '<text x="105" y="130" fill="#f0d28e" font-family="Arial,sans-serif" font-size="29" font-weight="bold" letter-spacing="5">MEU PÚLPITO 2.0</text>'+
+      '<text x="105" y="173" fill="#bdc8d2" font-family="Arial,sans-serif" font-size="17" letter-spacing="4">REVISTA DE PREGAÇÃO · PREPARAÇÃO E PALAVRA</text>'+
+      '<path d="M88 300 H290" stroke="#d6a64e" stroke-width="5"/>'+
+      '<text x="88" y="365" fill="#e8c77d" font-family="Arial,sans-serif" font-size="22" font-weight="bold" letter-spacing="5">'+category+'</text>'+
+      titleSvg+
+      '<text x="90" y="'+refY+'" fill="#f0d28e" font-family="Georgia,serif" font-size="30" font-weight="bold">'+reference+'</text>'+
+      '<path d="M88 '+(refY+52)+' H720" stroke="#d6a64e" stroke-width="3" opacity=".9"/>'+
+      '<text x="88" y="1575" fill="#e8c77d" font-family="Arial,sans-serif" font-size="18" letter-spacing="3">UMA MENSAGEM · UMA PALAVRA · UM PROPÓSITO</text>'+
+      '<text x="88" y="1618" fill="#b9c4ce" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">'+metaDate+'</text>'+
+      '<rect x="1120" y="0" width="80" height="1697" fill="#061321" opacity=".12"/>'+
+      '</svg>';
+    const objectUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    try {
+      const image=new Image();
+      await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Não foi possível preparar a capa editorial.'));image.src=objectUrl;});
+      const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1697;
+      const context=canvas.getContext('2d');
+      if(!context) throw new Error('Não foi possível preparar a imagem da capa.');
+      context.drawImage(image,0,0,1200,1697);
+      const jpeg=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Falha ao converter a capa.')),'image/jpeg',0.9));
+      return new Uint8Array(await jpeg.arrayBuffer());
+    } finally { URL.revokeObjectURL(objectUrl); }
+  }
+
   function buildMessagePdf(items: Message[]) {
     const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
     const escPdf = (value: string) => {
