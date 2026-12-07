@@ -6,7 +6,7 @@ import {
   ArrowLeft, BookMarked, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   ChevronRight, Clock3, Download, FileText, Home, Library, Lightbulb,
   MonitorPlay, NotebookPen, Pause, Play, Plus, Presentation, RotateCcw,
-  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle
+  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle, Sun, Moon
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
@@ -3354,7 +3354,7 @@ export default function App() {
       <div className="sidebar-quote">“Tudo seja feito com decência e ordem.”<small>1 Coríntios 14:40</small></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div><div className="topbar-actions"><div className="profile-chip"><span className="profile-avatar">{accountInitials}</span><span className="profile-chip-name">{accountName}</span></div>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div></header>
+      <header className="topbar"><div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div><div className="topbar-actions"><button type="button" className="topbar-utility-button" onClick={() => setAppTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} title={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}>{appTheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<span>{appTheme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span></button>{page === 'preach' && <button type="button" className={'topbar-timer-button ' + (timerRunning ? 'is-running' : '')} onClick={() => setTimerRunning(value => value ? false : secondsLeft > 0)} disabled={secondsLeft === 0} aria-label={timerRunning ? 'Pausar cronômetro' : 'Iniciar cronômetro'} title={timerRunning ? 'Pausar cronômetro' : 'Iniciar cronômetro'}><Clock3 size={16} /><strong>{timerLabel}</strong><span>{timerRunning ? 'Pausar' : 'Iniciar'}</span></button>}<div className="profile-chip"><span className="profile-avatar">{accountInitials}</span><span className="profile-chip-name">{accountName}</span></div>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div></header>
       <div className="page-content">
         {page === 'home' && renderHome()}
         {page === 'dashboard' && renderDashboard()}
