@@ -40,6 +40,12 @@ type StudyRecord = {
 
 const KEYS = { messages: 'meu-pulpito-messages-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
 const BIBLE_API = 'https://api.midvash.com/v1';
+async function getBibleSha256(buffer: ArrayBuffer): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error('Este navegador não oferece verificação criptográfica segura.');
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(digest)).map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function formatBibleStorageSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
   if (bytes < 1024) return bytes + ' B';
@@ -258,6 +264,12 @@ export default function App() {
   const [offlineBibleProgressInfo, setOfflineBibleProgressInfo] = useState<{ id: string; loaded: number; total: number } | null>(null);
   const [offlineBibleSizes, setOfflineBibleSizes] = useState<Record<string, number>>({});
   const [offlineBibleStorage, setOfflineBibleStorage] = useState<{ usage?: number; quota?: number } | null>(null);
+  const [offlineBibleUpdates, setOfflineBibleUpdates] = useState<Record<string, boolean>>({});
+  const [offlineBibleRemoteFiles, setOfflineBibleRemoteFiles] = useState<Record<string, { sha256: string; size: number }>>({});
+  const [offlineBibleChecking, setOfflineBibleChecking] = useState(false);
+  const [offlineBibleCheckedAt, setOfflineBibleCheckedAt] = useState<string | null>(null);
+  const [offlineBibleRemoveConfirm, setOfflineBibleRemoveConfirm] = useState<string | null>(null);
+  const [offlineBibleOnline, setOfflineBibleOnline] = useState(() => navigator.onLine);
   const [offlineBibleMessage, setOfflineBibleMessage] = useState('');
   const [onbvData, setOnbvData] = useState<LocalBibleData | null>(null);
   const [onbvLoading, setOnbvLoading] = useState(false);
@@ -2137,6 +2149,90 @@ export default function App() {
     }
   }
 
+  async function checkOfflineBibleUpdates() {
+    if (!navigator.onLine) {
+      setOfflineBibleMessage('Conecte-se à internet para verificar atualizações das Bíblias.');
+      return;
+    }
+    if (!('caches' in window)) {
+      setOfflineBibleMessage('Este navegador não oferece armazenamento offline compatível.');
+      return;
+    }
+    setOfflineBibleChecking(true);
+    setOfflineBibleMessage('Verificando se há novas versões das Bíblias salvas…');
+    try {
+      const manifestUrl = new URL(import.meta.env.BASE_URL + 'data/offline-manifest.json', window.location.origin);
+      manifestUrl.searchParams.set('check', String(Date.now()));
+      const manifestResponse = await fetch(manifestUrl.toString(), { cache: 'no-store' });
+      if (!manifestResponse.ok) throw new Error('Não foi possível consultar o catálogo de atualizações.');
+      const manifest = await manifestResponse.json() as { files?: Record<string, { sha256?: string; size?: number }> };
+      const remoteFiles: Record<string, { sha256: string; size: number }> = {};
+      for (const item of OFFLINE_BIBLE_FILES) {
+        const entry = manifest.files?.[item.id];
+        if (entry?.sha256) remoteFiles[item.id] = { sha256: entry.sha256, size: Number(entry.size) || 0 };
+      }
+      setOfflineBibleRemoteFiles(remoteFiles);
+
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      const updates: Record<string, boolean> = {};
+      for (const item of OFFLINE_BIBLE_FILES) {
+        const url = new URL(import.meta.env.BASE_URL + 'data/' + item.file, window.location.origin).toString();
+        const savedResponse = await cache.match(url);
+        if (!savedResponse || !remoteFiles[item.id]) continue;
+        const localHash = await getBibleSha256(await savedResponse.arrayBuffer());
+        updates[item.id] = localHash !== remoteFiles[item.id].sha256;
+      }
+      setOfflineBibleUpdates(updates);
+      setOfflineBibleCheckedAt(new Date().toLocaleString('pt-BR'));
+      const hasUpdates = Object.values(updates).some(Boolean);
+      setOfflineBibleMessage(hasUpdates
+        ? 'Há atualização disponível para uma ou mais Bíblias salvas. Você pode atualizar sem apagar a cópia atual antes da validação.'
+        : 'As Bíblias salvas estão atualizadas.');
+    } catch (error) {
+      setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível verificar as atualizações.');
+    } finally {
+      setOfflineBibleChecking(false);
+    }
+  }
+
+  async function updateBibleOffline(versionId: string) {
+    const version = OFFLINE_BIBLE_FILES.find(item => item.id === versionId);
+    const remote = offlineBibleRemoteFiles[versionId];
+    if (!version || !remote || offlineBibleProgress) return;
+    if (!navigator.onLine) {
+      setOfflineBibleMessage('Conecte-se à internet para atualizar esta Bíblia.');
+      return;
+    }
+    setOfflineBibleProgress(versionId);
+    setOfflineBibleProgressInfo({ id: versionId, loaded: 0, total: remote.size });
+    setOfflineBibleMessage('Baixando e validando a atualização da ' + version.label + '…');
+    try {
+      const url = new URL(import.meta.env.BASE_URL + 'data/' + version.file, window.location.origin).toString();
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) throw new Error('A nova versão não está disponível no servidor.');
+      const blob = await response.blob();
+      setOfflineBibleProgressInfo({ id: versionId, loaded: blob.size, total: remote.size || blob.size });
+      const buffer = await blob.arrayBuffer();
+      const receivedHash = await getBibleSha256(buffer);
+      if (receivedHash !== remote.sha256) throw new Error('A atualização não passou na verificação de integridade. A cópia atual foi preservada.');
+      const payload = JSON.parse(await blob.text()) as LocalBibleData;
+      if (!Array.isArray(payload.books) || payload.books.length !== version.books) {
+        throw new Error('A atualização não passou pela validação da quantidade de livros. A cópia atual foi preservada.');
+      }
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      setOfflineBibleUpdates(current => ({ ...current, [versionId]: false }));
+      setOfflineBibleSizes(current => ({ ...current, [versionId]: blob.size }));
+      setOfflineBibleMessage(version.label + ' foi atualizada e validada. A nova cópia está pronta para leitura offline.');
+      await refreshOfflineBibleCache();
+    } catch (error) {
+      setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível atualizar esta Bíblia.');
+    } finally {
+      setOfflineBibleProgress(null);
+      setOfflineBibleProgressInfo(null);
+    }
+  }
+
   async function removeBibleOffline(versionId: string) {
     const version = OFFLINE_BIBLE_FILES.find(item => item.id === versionId);
     if (!version || !('caches' in window)) return;
@@ -2149,12 +2245,31 @@ export default function App() {
       delete next[versionId];
       return next;
     });
+    setOfflineBibleUpdates(current => {
+      const next = { ...current };
+      delete next[versionId];
+      return next;
+    });
+    setOfflineBibleRemoveConfirm(null);
     setOfflineBibleMessage(version.label + ' foi removida do armazenamento offline.');
     await refreshOfflineBibleCache();
   }
 
   useEffect(() => {
-    if (page === 'bible') void refreshOfflineBibleCache();
+    const updateConnection = () => setOfflineBibleOnline(navigator.onLine);
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (page === 'bible') {
+      void refreshOfflineBibleCache();
+      if (navigator.onLine) void checkOfflineBibleUpdates();
+    }
   }, [page]);
 
   function renderBible() {
@@ -2184,6 +2299,15 @@ export default function App() {
           <div><strong>{formatBibleStorageSize(Object.values(offlineBibleSizes).reduce((total, size) => total + size, 0))}</strong><span>ocupados pelas Bíblias salvas</span></div>
           {offlineBibleStorage?.usage !== undefined && <div><strong>{formatBibleStorageSize(offlineBibleStorage.usage)}{offlineBibleStorage.quota ? ' / ' + formatBibleStorageSize(offlineBibleStorage.quota) : ''}</strong><span>uso total do armazenamento deste site</span></div>}
         </div>
+        <div className="offline-bible-manager-toolbar">
+          <span className={offlineBibleOnline ? 'offline-bible-connection online' : 'offline-bible-connection offline'}>
+            <span/>{offlineBibleOnline ? 'Conectado à internet' : 'Sem conexão'}
+          </span>
+          <Button variant="secondary" onClick={() => void checkOfflineBibleUpdates()} disabled={!offlineBibleOnline || offlineBibleChecking || !!offlineBibleProgress}>
+            <RefreshCw size={14}/>{offlineBibleChecking ? 'Verificando…' : 'Verificar atualizações'}
+          </Button>
+        </div>
+        {offlineBibleCheckedAt && <small className="offline-bible-last-check">Última verificação: {offlineBibleCheckedAt}</small>}
         <div className="bible-version-grid">
           {OFFLINE_BIBLE_FILES.map(version => {
             const isSaved = offlineBibleCached.includes(version.id);
@@ -2194,8 +2318,9 @@ export default function App() {
               <span className="bible-version-code">{version.label}</span>
               <strong>{version.title}</strong>
               <small className="bible-version-owner">{version.books} livros · {version.id === 'blpt' ? 'Novo Testamento' : 'Antigo e Novo Testamento'}</small>
-              <span className="bible-version-status">{isSaved ? 'Salva neste dispositivo' : 'Disponível para preparar'}</span>
+              <span className="bible-version-status">{isSaved ? 'Pronta para leitura offline' : 'Disponível para preparar'}</span>
               {isSaved && <small className="offline-bible-file-size">Tamanho: {formatBibleStorageSize(offlineBibleSizes[version.id] || 0)}</small>}
+              {isSaved && offlineBibleUpdates[version.id] && <span className="offline-bible-update-badge">Atualização disponível</span>}
               {isBusy && progress && <div className="offline-bible-progress">
                 <div className="offline-bible-progress-label">
                   <span>{progress.total > 0 ? progressPercent + '%' : 'Baixando…'}</span>
@@ -2209,7 +2334,15 @@ export default function App() {
                 <Button onClick={() => void downloadBibleOffline(version.id)} disabled={!!offlineBibleProgress || isSaved}>
                   <Download size={15}/>{isBusy ? 'Baixando…' : isSaved ? 'Disponível offline' : 'Baixar para offline'}
                 </Button>
-                {isSaved && <Button variant="secondary" onClick={() => void removeBibleOffline(version.id)} disabled={!!offlineBibleProgress}>Remover</Button>}
+                {isSaved && offlineBibleUpdates[version.id] && <Button onClick={() => void updateBibleOffline(version.id)} disabled={!!offlineBibleProgress || !offlineBibleOnline}>
+                  <RefreshCw size={14}/>Atualizar Bíblia
+                </Button>}
+                {isSaved && offlineBibleRemoveConfirm !== version.id && <Button variant="secondary" onClick={() => setOfflineBibleRemoveConfirm(version.id)} disabled={!!offlineBibleProgress}>Remover</Button>}
+                {isSaved && offlineBibleRemoveConfirm === version.id && <>
+                  <span className="offline-bible-remove-warning">Confirme para apagar a cópia salva deste aparelho.</span>
+                  <Button variant="danger" onClick={() => void removeBibleOffline(version.id)} disabled={!!offlineBibleProgress}>Confirmar remoção</Button>
+                  <Button variant="secondary" onClick={() => setOfflineBibleRemoveConfirm(null)} disabled={!!offlineBibleProgress}>Cancelar</Button>
+                </>}
               </div>
             </article>;
           })}
