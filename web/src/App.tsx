@@ -1764,9 +1764,9 @@ export default function App() {
   }
 
   const sections = activeMessage ? [
-    { title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
-    ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', text: [topic.verse, topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
-    { title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
+    { title: 'Introdução', verse: '', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
+    ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', verse: topic.verse || '', text: [topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
+    { title: 'Conclusão', verse: '', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
   ] : [];
   const slideItems = activeMessage ? [
     { title: activeMessage.title, text: activeMessage.reference },
@@ -1960,7 +1960,7 @@ export default function App() {
       </section>
       <section className="panel form-panel"><span className="eyebrow">ABERTURA</span><h3>Introdução</h3><textarea rows={4} value={draft.introduction} onChange={e => updateDraft({introduction:e.target.value})} placeholder="Apresente o tema, o contexto e a ideia central da mensagem..." /></section>
       <section className="panel form-panel">
-        <div className="section-heading"><div><span className="eyebrow">DESENVOLVIMENTO</span><h3>Tópicos da mensagem</h3></div><Button variant="secondary" onClick={() => updateDraft({topics:[...draft.topics,blankTopic()]})}><Plus size={16} /> Adicionar tópico</Button></div>
+        <div className="section-heading"><div><span className="eyebrow">DESENVOLVIMENTO</span><h3>Tópicos da mensagem</h3></div></div>
         {draft.topics.map((topic,index) => <div className="topic-editor" key={topic.id}>
           <div className="topic-heading"><strong>Tópico {index + 1}</strong><button className="icon-button danger-icon" onClick={() => updateDraft({topics:draft.topics.filter(item => item.id !== topic.id)})} aria-label="Remover tópico"><Trash2 size={16} /></button></div>
           <label className="field-label">Título do tópico<input value={topic.title} onChange={e => updateTopic(topic.id,{title:e.target.value})} placeholder="Ex.: A confiança em Deus" /></label>
@@ -1970,7 +1970,9 @@ export default function App() {
             <label className="field-label">Aplicação<textarea rows={3} value={topic.application} onChange={e => updateTopic(topic.id,{application:e.target.value})} placeholder="Como aplicar à vida?" /></label>
             <label className="field-label">Ilustração ou exemplo<textarea rows={3} value={topic.illustration} onChange={e => updateTopic(topic.id,{illustration:e.target.value})} placeholder="História, exemplo ou comparação..." /></label>
           </div>
+          <div className="topic-add-below"><Button variant="secondary" onClick={() => updateDraft({topics:[...draft.topics.slice(0,index+1),blankTopic(),...draft.topics.slice(index+1)]})}><Plus size={16} /> Adicionar tópico abaixo</Button></div>
         </div>)}
+        {draft.topics.length === 0 && <Button variant="secondary" onClick={() => updateDraft({topics:[blankTopic()]})}><Plus size={16} /> Adicionar primeiro tópico</Button>}
       </section>
       <section className="panel form-panel"><span className="eyebrow">ENCERRAMENTO</span><h3>Conclusão e apelo</h3><textarea rows={4} value={draft.conclusion} onChange={e => updateDraft({conclusion:e.target.value})} placeholder="Registre a conclusão, o convite e os pontos finais..." /></section>
       <section className="panel form-panel"><span className="eyebrow">USO PESSOAL</span><h3>Notas particulares</h3><textarea rows={3} value={draft.notes} onChange={e => updateDraft({notes:e.target.value})} placeholder="Lembretes para sua preparação..." /></section>
@@ -1994,6 +1996,7 @@ export default function App() {
           {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
             <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
             <h1>{section.title}</h1>
+            {section.verse && <div className="preach-verse-reference"><BookOpen size={18} /><span><strong>Referência bíblica</strong>{section.verse}</span></div>}
             <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
           </section>)}
         </div>
