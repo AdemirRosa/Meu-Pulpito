@@ -1084,8 +1084,8 @@ export default function App() {
         const code = char.codePointAt(0) || 63;
         const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
         const byte = code > 255 ? (cp1252[code] || 63) : code;
-        if (byte === 40 || byte === 41 || byte === 92) result += '\\\\' + String.fromCharCode(byte);
-        else if (byte < 32 || byte > 126) result += '\\\\' + byte.toString(8).padStart(3, '0');
+        if (byte === 40 || byte === 41 || byte === 92) result += '\\' + String.fromCharCode(byte);
+        else if (byte < 32 || byte > 126) result += '\\' + byte.toString(8).padStart(3, '0');
         else result += String.fromCharCode(byte);
       }
       return result;
