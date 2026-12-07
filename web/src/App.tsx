@@ -1961,9 +1961,16 @@ export default function App() {
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
-        <div className="preach-section"><span className="eyebrow">PARTE {sectionIndex + 1} DE {sections.length}</span><h1>{current?.title}</h1><p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{current?.text}</p></div>
-        <div className="preach-progress" aria-label={`Parte ${sectionIndex+1} de ${sections.length}`}><div style={{width:`${sections.length ? (sectionIndex+1)/sections.length*100 : 0}%`}}/></div>
-        <div className="preach-controls"><Button variant="secondary" onClick={() => setSectionIndex(value => Math.max(0,value - 1))} disabled={sectionIndex === 0}><ChevronLeft /> Anterior</Button><span>{sectionIndex + 1} / {sections.length}</span><Button onClick={() => setSectionIndex(value => Math.min(sections.length - 1,value + 1))} disabled={sectionIndex >= sections.length - 1}>Próximo <ChevronRight /></Button></div>
+        <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
+          {sections.map((section, index) => <button key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
+        </nav>
+        <div className="preach-continuous-reading">
+          {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
+            <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
+            <h1>{section.title}</h1>
+            <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
+          </section>)}
+        </div>
       </div>
       <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
         <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
