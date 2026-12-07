@@ -2407,7 +2407,6 @@ export default function App() {
       <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
-        <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
           {sections.map((section, index) => <button key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
@@ -2420,6 +2419,10 @@ export default function App() {
             <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
           </section>)}
         </div>
+      </div>
+      <div className="preach-message-title">
+        <div className="preach-message-reference"><span className="eyebrow">VERSÍCULO-BASE</span><strong>{activeMessage.reference}</strong></div>
+        <div className="preach-message-theme"><span className="eyebrow">TEMA DA MENSAGEM</span><h2>{activeMessage.title}</h2></div>
       </div>
       <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
         <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
