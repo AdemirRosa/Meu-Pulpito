@@ -7,8 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "predev": "node scripts/build-onbv.mjs && node scripts/build-jfaal.mjs && node scripts/build-ntbbr.mjs && node scripts/build-bpm.mjs && node scripts/build-blpt.mjs && node scripts/build-offline-manifest.mjs",
-    "prebuild": "node scripts/build-onbv.mjs && node scripts/build-jfaal.mjs && node scripts/build-ntbbr.mjs && node scripts/build-bpm.mjs && node scripts/build-blpt.mjs && node scripts/build-offline-manifest.mjs"
+    "predev": "node scripts/build-onbv.mjs && node scripts/build-jfaal.mjs && node scripts/build-ntbbr.mjs && node scripts/build-bpm.mjs && node scripts/build-tb1917.mjs && node scripts/build-offline-manifest.mjs",
+    "prebuild": "node scripts/build-onbv.mjs && node scripts/build-jfaal.mjs && node scripts/build-ntbbr.mjs && node scripts/build-bpm.mjs && node scripts/build-tb1917.mjs && node scripts/build-offline-manifest.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
