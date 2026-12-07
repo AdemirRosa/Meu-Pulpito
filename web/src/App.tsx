@@ -91,6 +91,13 @@ function saveCloudSyncMeta(userId: string, updatedAt: string) {
   catch { /* a sincronização continua; a próxima abertura fará nova conferência */ }
 }
 const BIBLE_API = 'https://api.midvash.com/v1';
+const LOCAL_BIBLE_VERSION_IDS = ['onbv', 'jfaal', 'ntbbr', 'bpm', 'blpt'] as const;
+const LOCAL_BIBLE_CACHE_NAME = 'meu-pulpito-biblias-locais';
+const API_BIBLE_CACHE_NAME = 'meu-pulpito-bible-content';
+const BIBLE_BOOKS_API_URL = BIBLE_API + '/books';
+function isLocalBibleVersion(versionId: string) { return (LOCAL_BIBLE_VERSION_IDS as readonly string[]).includes(versionId); }
+function localBibleAssetUrl(versionId: string) { return new URL(import.meta.env.BASE_URL + 'data/' + encodeURIComponent(versionId) + '.json', window.location.origin).toString(); }
+function apiBibleChapterUrl(versionId: string, bookSlug: string, chapter: number) { return BIBLE_API + '/' + encodeURIComponent(versionId) + '/' + encodeURIComponent(bookSlug) + '/' + chapter + '?locale=pt-br'; }
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
   { id: 'almeida-livre', label: 'Bíblia Livre (Almeida 1819)', short: 'BL', testament: 'both', books: 66, chapters: 1189, license: 'CC BY 4.0 Brasil', source: 'https://api.midvash.com/v1/versions/almeida-livre', description: 'Atualizada a partir da tradução de 1819; exige atribuição.' },
@@ -352,6 +359,8 @@ export default function App() {
   const [compareMeta, setCompareMeta] = useState<BiblePassageMeta | null>(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState('');
+  const [offlineBibleStatus, setOfflineBibleStatus] = useState<'checking' | 'ready' | 'missing' | 'preparing' | 'error'>('checking');
+  const [offlineBibleMessage, setOfflineBibleMessage] = useState('Verificando disponibilidade offline...');
   const [favoriteVerses, setFavoriteVerses] = useState<BibleFavorite[]>(() => loadData(KEYS.favorites, []));
   const [favoriteFolders, setFavoriteFolders] = useState<string[]>(() => loadData('meu-pulpito-favorite-folders-v1', ['Geral', 'Pregações', 'Fé', 'Família', 'Oração', 'Salvação']));
   const [activeFavoriteFolder, setActiveFavoriteFolder] = useState('Todas');
@@ -1176,6 +1185,53 @@ export default function App() {
   const readerVersionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion) ?? OPEN_BIBLE_VERSIONS[0];
   const visibleBibleBooks = useMemo(() => readerVersionInfo.testament === 'new' ? bibleBooks.filter(book => book.testament === 'new') : bibleBooks, [bibleBooks, readerVersion]);
   const selectedBook = visibleBibleBooks.find(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug) ?? null;
+  useEffect(() => {
+    if (page !== 'bible') return;
+    let active = true;
+    async function checkOfflineBibleAvailability() {
+      if (!booksLoaded || chapterLoading || !chapterData) {
+        setOfflineBibleStatus('checking');
+        setOfflineBibleMessage('Aguardando a passagem bíblica para verificar a disponibilidade offline...');
+        return;
+      }
+      if (typeof caches === 'undefined') {
+        setOfflineBibleStatus('error');
+        setOfflineBibleMessage('Este navegador não oferece armazenamento de conteúdo offline.');
+        return;
+      }
+      setOfflineBibleStatus('checking');
+      try {
+        const apiCache = await caches.open(API_BIBLE_CACHE_NAME);
+        const booksAvailable = Boolean(await apiCache.match(BIBLE_BOOKS_API_URL));
+        const primaryIsLocal = isLocalBibleVersion(readerVersion);
+        const primaryCache = primaryIsLocal ? await caches.open(LOCAL_BIBLE_CACHE_NAME) : apiCache;
+        const primaryUrl = primaryIsLocal ? localBibleAssetUrl(readerVersion) : apiBibleChapterUrl(readerVersion, selectedBookSlug, selectedChapter);
+        const primaryAvailable = Boolean(await primaryCache.match(primaryUrl));
+        let comparisonAvailable = true;
+        if (compareEnabled && compareVersion !== readerVersion) {
+          const comparisonIsLocal = isLocalBibleVersion(compareVersion);
+          const comparisonCache = comparisonIsLocal ? await caches.open(LOCAL_BIBLE_CACHE_NAME) : apiCache;
+          const comparisonUrl = comparisonIsLocal ? localBibleAssetUrl(compareVersion) : apiBibleChapterUrl(compareVersion, selectedBookSlug, selectedChapter);
+          comparisonAvailable = Boolean(await comparisonCache.match(comparisonUrl));
+        }
+        const available = booksAvailable && primaryAvailable && comparisonAvailable;
+        if (!active) return;
+        setOfflineBibleStatus(available ? 'ready' : 'missing');
+        if (available) {
+          const mainLabel = primaryIsLocal ? 'Bíblia completa ' + readerVersionInfo.short : chapterData.bookName + ' ' + chapterData.chapter + ' (' + readerVersionInfo.short + ')';
+          setOfflineBibleMessage(mainLabel + ' preparada neste dispositivo' + (compareEnabled ? ' com a tradução de comparação.' : '.'));
+        } else {
+          setOfflineBibleMessage('Ainda não preparado. Conecte-se à internet e toque no botão para guardar este conteúdo neste dispositivo.');
+        }
+      } catch {
+        if (!active) return;
+        setOfflineBibleStatus('error');
+        setOfflineBibleMessage('Não foi possível verificar o armazenamento offline neste navegador.');
+      }
+    }
+    void checkOfflineBibleAvailability();
+    return () => { active = false; };
+  }, [page, booksLoaded, chapterLoading, chapterData?.version, chapterData?.bookName, chapterData?.chapter, readerVersion, selectedBookSlug, selectedChapter, compareEnabled, compareVersion, readerVersionInfo.short]);
   useEffect(() => {
     if (page !== 'bible' || !booksLoaded || visibleBibleBooks.length === 0) return;
     const selectedIsAvailable = visibleBibleBooks.some(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug);
@@ -2569,6 +2625,61 @@ export default function App() {
     </div>;
   }
 
+  async function prepareBibleOffline() {
+    if (!chapterData || !booksLoaded) return;
+    if (!isOnline || !navigator.onLine) {
+      setOfflineBibleStatus('missing');
+      setOfflineBibleMessage('Conecte-se à internet para preparar este conteúdo para uso offline.');
+      return;
+    }
+    if (typeof caches === 'undefined') {
+      setOfflineBibleStatus('error');
+      setOfflineBibleMessage('Este navegador não oferece armazenamento de conteúdo offline.');
+      return;
+    }
+    setOfflineBibleStatus('preparing');
+    setOfflineBibleMessage('Preparando a lista de livros e baixando o conteúdo selecionado...');
+    try {
+      const apiCache = await caches.open(API_BIBLE_CACHE_NAME);
+      const booksResponse = await fetch(BIBLE_BOOKS_API_URL);
+      if (!booksResponse.ok) throw new Error('Não foi possível preparar a lista de livros da Bíblia.');
+      const booksCopy = booksResponse.clone();
+      const booksPayload = await booksResponse.json();
+      if (!Array.isArray(booksPayload.data) || booksPayload.data.length === 0) throw new Error('A fonte não retornou a lista de livros.');
+      await apiCache.put(BIBLE_BOOKS_API_URL, booksCopy);
+      const prepareVersion = async (versionId: string) => {
+        const versionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === versionId);
+        if (isLocalBibleVersion(versionId)) {
+          const url = localBibleAssetUrl(versionId);
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Não foi possível baixar o arquivo completo da tradução ' + (versionInfo?.short || versionId) + '.');
+          const copy = response.clone();
+          const payload = await response.json();
+          if (!Array.isArray(payload.books) || !versionInfo || payload.books.length !== versionInfo.books) throw new Error('O arquivo da tradução ' + (versionInfo?.short || versionId) + ' não passou pela validação de integridade.');
+          const localCache = await caches.open(LOCAL_BIBLE_CACHE_NAME);
+          await localCache.put(url, copy);
+          return { short: versionInfo.short, complete: true };
+        }
+        const url = apiBibleChapterUrl(versionId, selectedBookSlug, selectedChapter);
+        const response = await fetch(url);
+        const copy = response.clone();
+        const payload = await response.json();
+        if (!response.ok || !payload?.data) throw new Error(payload?.error?.message || 'Não foi possível baixar o capítulo da tradução ' + (versionInfo?.short || versionId) + '.');
+        await apiCache.put(url, copy);
+        return { short: versionInfo?.short || versionId, complete: false };
+      };
+      const primary = await prepareVersion(readerVersion);
+      const comparison = compareEnabled && compareVersion !== readerVersion ? await prepareVersion(compareVersion) : null;
+      const labels = [primary.complete ? 'Bíblia completa ' + primary.short : chapterData.bookName + ' ' + chapterData.chapter + ' (' + primary.short + ')'];
+      if (comparison) labels.push(comparison.complete ? 'Bíblia completa ' + comparison.short : 'capítulo para comparação ' + comparison.short);
+      setOfflineBibleStatus('ready');
+      setOfflineBibleMessage(labels.join(' e ') + ' disponível para leitura offline neste dispositivo.');
+    } catch (error) {
+      setOfflineBibleStatus('error');
+      setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível preparar o conteúdo offline. Tente novamente.');
+    }
+  }
+
   function renderBible() {
     const currentBookName = selectedBook?.name['pt-br'] || selectedBook?.name.en || chapterData?.bookName || 'Bíblia';
     const actualVersion = chapterData?.version || readerVersion;
@@ -2628,6 +2739,13 @@ export default function App() {
         <div className="reader-tools-row">
           <div className="search-box reader-chapter-search"><Search size={17} /><input value={chapterSearch} onChange={e => setChapterSearch(e.target.value)} placeholder="Buscar palavra neste capítulo..." /></div>
           <label className="compare-toggle"><input type="checkbox" checked={compareEnabled} onChange={e => setCompareEnabled(e.target.checked)} /> Comparar traduções</label>
+        </div>
+        <div className="offline-bible-tools">
+          <div className="offline-bible-status">
+            <span className={'offline-bible-dot ' + offlineBibleStatus} />
+            <div><strong>{offlineBibleStatus === 'ready' ? 'Disponível offline' : offlineBibleStatus === 'preparing' ? 'Preparando conteúdo' : offlineBibleStatus === 'error' ? 'Verificação offline' : 'Disponibilidade offline'}</strong><small>{offlineBibleMessage}</small></div>
+          </div>
+          <Button variant="secondary" onClick={() => void prepareBibleOffline()} disabled={!isOnline || !chapterData || chapterLoading || offlineBibleStatus === 'preparing'}><Download size={15} /> {offlineBibleStatus === 'preparing' ? 'Preparando...' : isLocalBibleVersion(readerVersion) ? 'Preparar Bíblia completa' : 'Salvar capítulo offline'}</Button>
         </div>
         {compareEnabled && <div className="compare-settings">
           <label className="field-label">Comparar com
