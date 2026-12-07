@@ -1320,76 +1320,46 @@ export default function App() {
     } finally { URL.revokeObjectURL(objectUrl); }
   }
 
-  function buildMessagePdf(items: Message[]) {
-    const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
-    const escPdf = (value: string) => {
-      let result = '';
-      for (const char of value) {
-        const code = char.codePointAt(0) || 63;
-        const byte = code > 255 ? (cp1252[code] || 63) : code;
-        if (byte === 40 || byte === 41 || byte === 92) result += '\\' + String.fromCharCode(byte);
-        else if (byte < 32 || byte > 126) result += '\\' + byte.toString(8).padStart(3, '0');
-        else result += String.fromCharCode(byte);
+  async function buildMessagePdf(items: Message[]): Promise<Blob> {
+    const encoder=new TextEncoder();
+    const coverImages=await Promise.all(items.map(item=>createEditorialCoverJpeg(item)));
+    const pages:string[][]=[];
+    const bodyPages=new Set<number>();
+    const coverPageItemIndexes=new Map<number,number>();
+    let page=-1, y=0;
+    const add=(command:string)=>pages[page].push(command);
+    const rect=(x:number,top:number,w:number,h:number,color:string)=>add(color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f');
+    const text=(value:string,x:number,top:number,size:number,font='F1',color='0.12 0.17 0.24')=>{
+      let result='';
+      const cp1252:Record<number,number>={8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
+      for(const char of value){
+        const code=char.codePointAt(0)||63, byte=code>255?(cp1252[code]||63):code;
+        if(byte===40||byte===41||byte===92) result+='\\'+String.fromCharCode(byte);
+        else if(byte<32||byte>126) result+='\\'+byte.toString(8).padStart(3,'0');
+        else result+=String.fromCharCode(byte);
       }
-      return result;
+      add('BT /'+font+' '+size+' Tf '+color+' rg 1 0 0 1 '+x+' '+(842-top-size)+' Tm ('+result+') Tj ET');
     };
-    const pages: string[][] = [];
-    const bodyPages = new Set<number>();
-    let page = -1;
-    let y = 0;
-    const add = (command: string) => pages[page].push(command);
-    const pdfY = (top:number) => 842-top;
-    const rect = (x:number, top:number, w:number, h:number, color:string) => add(color + ' rg ' + x + ' ' + (842-top-h) + ' ' + w + ' ' + h + ' re f');
-    const line = (x1:number, top1:number, x2:number, top2:number, color:string, width=1) => add(color + ' RG ' + width + ' w ' + x1 + ' ' + pdfY(top1) + ' m ' + x2 + ' ' + pdfY(top2) + ' l S');
-    const text = (value:string, x:number, top:number, size:number, font='F1', color='0.12 0.17 0.24') => {
-      add('BT /'+font+' '+size+' Tf '+color+' rg 1 0 0 1 '+x+' '+(842-top-size)+' Tm ('+escPdf(value)+') Tj ET');
-    };
-    const circle = (cx:number, top:number, r:number, color:string, width=1) => {
-      const cy=pdfY(top), k=r*0.55228475;
-      add(color+' RG '+width+' w '+(cx+r)+' '+cy+' m '+(cx+r)+' '+(cy+k)+' '+(cx+k)+' '+(cy+r)+' '+cx+' '+(cy+r)+' c '+(cx-k)+' '+(cy+r)+' '+(cx-r)+' '+(cy+k)+' '+(cx-r)+' '+cy+' c '+(cx-r)+' '+(cy-k)+' '+(cx-k)+' '+(cy-r)+' '+cx+' '+(cy-r)+' c '+(cx+k)+' '+(cy-r)+' '+(cx+r)+' '+(cy-k)+' '+(cx+r)+' '+cy+' c S');
-    };
-    const wrap = (value:string, max:number) => {
+    const wrap=(value:string,max:number)=>{
       const result:string[]=[];
-      (value || '').split(/\r?\n/).forEach(paragraph=>{
+      (value||'').split(/\r?\n/).forEach(paragraph=>{
         if(!paragraph.trim()){result.push('');return;}
         let current='';
         paragraph.split(/\s+/).forEach(word=>{
-          if(current && (current+' '+word).length>max){result.push(current);current=word;}
+          if(current&&(current+' '+word).length>max){result.push(current);current=word;}
           else current=current?current+' '+word:word;
         });
         if(current) result.push(current);
       });
       return result;
     };
-    const startCover = (item:Message) => {
-      pages.push([]); page=pages.length-1;
-      rect(0,0,595,842,'0.035 0.075 0.13');
-      rect(0,0,595,9,'0.88 0.63 0.25');
-      rect(0,9,8,833,'0.88 0.63 0.25');
-      // Ilustração editorial vetorial: luz, Bíblia aberta e ondas, sem depender de internet.
-      circle(440,440,174,'0.28 0.39 0.51',1.2);
-      circle(440,440,142,'0.43 0.34 0.22',1);
-      circle(440,440,112,'0.43 0.34 0.22',0.8);
-      add('0.88 0.63 0.25 RG 2 w 440 500 m 440 650 l S 365 575 m 515 575 l S');
-      add('0.88 0.63 0.25 RG 2 w 390 525 m 490 625 l S 490 525 m 390 625 l S');
-      add('0.09 0.18 0.29 rg 0 0 m 0 170 l 110 195 195 140 292 172 c 390 205 490 140 595 178 c 595 0 l h f');
-      add('0.12 0.24 0.36 rg 0 0 m 0 105 l 115 140 190 90 290 125 c 400 165 490 95 595 130 c 595 0 l h f');
-      add('0.88 0.63 0.25 RG 3 w 215 295 m 250 315 280 315 297 300 c 315 315 345 315 380 295 c 380 225 l 345 245 315 245 297 230 c 280 245 250 245 215 225 c h S');
-      line(297,300,297,230,'0.88 0.63 0.25',1.5);
-      text('MEU PÚLPITO 2.0',46,52,10,'F2','0.96 0.79 0.47');
-      text('REVISTA DE PREGAÇÃO  /  PREPARAÇÃO E PALAVRA',46,70,7,'F1','0.75 0.80 0.87');
-      rect(46,132,4,26,'0.88 0.63 0.25');
-      text((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'),60,137,8,'F2','0.96 0.79 0.47');
-      const titleLines=wrap(item.title||'Mensagem sem título',34).slice(0,4);
-      titleLines.forEach((part,i)=>text(part,46,196+i*32,25,'F4','1 1 1'));
-      const refTop=196+titleLines.length*32+10;
-      text(item.reference||'Sem referência bíblica',46,refTop,12,'F2','0.96 0.79 0.47');
-      line(46,refTop+32,548,refTop+32,'0.88 0.63 0.25',2);
-      text('UMA MENSAGEM  ·  UMA PALAVRA  ·  UM PROPÓSITO',46,782,8,'F2','0.85 0.88 0.92');
-      text(item.date||'Data não informada',46,800,8,'F1','0.68 0.73 0.80');
+    const startCover=(item:Message,itemIndex:number)=>{
+      pages.push([]);page=pages.length-1;
+      coverPageItemIndexes.set(page,itemIndex);
+      add('q 595 0 0 842 0 0 cm /Cover Do Q');
     };
-    const startBodyPage = () => {
-      pages.push([]); page=pages.length-1; bodyPages.add(page);
+    const startBodyPage=()=>{
+      pages.push([]);page=pages.length-1;bodyPages.add(page);
       rect(0,0,595,47,'0.035 0.075 0.13');
       rect(0,47,595,3,'0.88 0.63 0.25');
       rect(42,15,3,18,'0.88 0.63 0.25');
@@ -1397,71 +1367,57 @@ export default function App() {
       text('REVISTA DE PREGAÇÃO',420,16,7,'F1','0.78 0.82 0.88');
       y=76;
     };
-    const ensure = (height:number) => { if(y+height>775) startBodyPage(); };
-    const paragraph = (value:string, opts:{size?:number;indent?:number;max?:number;leading?:number;color?:string;bold?:boolean}={}) => {
-      const size=opts.size||10.5, leading=opts.leading||15, indent=opts.indent||0;
-      const lines=wrap(value,opts.max||94);
-      lines.forEach(part=>{
-        ensure(leading+2);
-        if(part) text(part,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.14 0.18 0.24');
-        y+=leading;
-      });
+    const ensure=(height:number)=>{if(y+height>775)startBodyPage();};
+    const paragraph=(value:string,opts:{size?:number;indent?:number;max?:number;leading?:number;color?:string;bold?:boolean}={})=>{
+      const size=opts.size||10.5,leading=opts.leading||15,indent=opts.indent||0,lines=wrap(value,opts.max||94);
+      lines.forEach(part=>{ensure(leading+2);if(part)text(part,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.14 0.18 0.24');y+=leading;});
       y+=7;
     };
-    const sectionHeight = (label:string) => 22+wrap(label.toLocaleUpperCase('pt-BR'),74).length*11;
-    const section = (number:string,label:string) => {
-      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74);
-      const h=22+parts.length*11;
-      ensure(h+10);
-      rect(42,y,511,h,'0.055 0.12 0.20');
-      rect(42,y,5,h,'0.88 0.63 0.25');
-      if(number) text(number,56,y+7,8,'F2','0.96 0.79 0.47');
+    const sectionHeight=(label:string)=>22+wrap(label.toLocaleUpperCase('pt-BR'),74).length*11;
+    const section=(number:string,label:string)=>{
+      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74),h=22+parts.length*11;
+      ensure(h+10);rect(42,y,511,h,'0.055 0.12 0.20');rect(42,y,5,h,'0.88 0.63 0.25');
+      if(number)text(number,56,y+7,8,'F2','0.96 0.79 0.47');
       parts.forEach((part,i)=>text(part,number?88:58,y+6+i*11,8,'F2','1 1 1'));
       y+=h+13;
     };
-    const verseCard = (value:string) => {
-      const parts=wrap(value,78), h=29+parts.length*13;
-      ensure(h+12);
-      rect(48,y,495,h,'0.96 0.94 0.88');
-      rect(48,y,4,h,'0.88 0.63 0.25');
+    const verseCard=(value:string)=>{
+      const parts=wrap(value,78),h=29+parts.length*13;
+      ensure(h+12);rect(48,y,495,h,'0.96 0.94 0.88');rect(48,y,4,h,'0.88 0.63 0.25');
       text('REFERÊNCIA BÍBLICA',63,y+7,6.5,'F2','0.55 0.39 0.17');
       parts.forEach((part,i)=>text(part,63,y+17+i*13,9,i===0?'F2':'F1','0.18 0.20 0.22'));
       y+=h+11;
     };
-    const estimateTopic = (topic:Topic) => {
+    const estimateTopic=(topic:Topic)=>{
       const count=(value:string,max:number)=>wrap(value||'',max).filter(Boolean).length;
-      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+25+
+      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+42+
         (topic.verse?45+count(topic.verse,78)*13:0)+
-        count(topic.explanation,94)*15+25+
-        (topic.application?count(topic.application,88)*15+30:0)+
-        (topic.illustration?count(topic.illustration,88)*15+30:0);
+        count(topic.explanation,94)*15+32+
+        (topic.application?count(topic.application,88)*15+42:0)+
+        (topic.illustration?count(topic.illustration,88)*15+42:0);
     };
     items.forEach((item,index)=>{
-      startCover(item);
+      startCover(item,index);
       startBodyPage();
       text('PREPARAÇÃO E PALAVRA',42,y,7,'F2','0.58 0.40 0.18');
       text('DATA  '+(item.date||'NÃO INFORMADA'),430,y,7,'F1','0.43 0.48 0.55');
-      y+=22;
-      section('01','Introdução');
-      paragraph(item.introduction||'Sem conteúdo registrado.');
+      y+=22;section('01','Introdução');paragraph(item.introduction||'Sem conteúdo registrado.');
       item.topics.forEach((topic,i)=>{
         const estimate=estimateTopic(topic);
-        if(y+estimate>775 && estimate<680) startBodyPage();
+        if(y+estimate>775&&estimate<680)startBodyPage();
         section(String(i+2).padStart(2,'0'),'Tópico '+(i+1)+(topic.title?'  /  '+topic.title:''));
-        if(topic.verse) verseCard(topic.verse);
-        if(topic.explanation) paragraph(topic.explanation);
-        if(topic.application){text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
-        if(topic.illustration){text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
+        if(topic.verse)verseCard(topic.verse);
+        if(topic.explanation)paragraph(topic.explanation);
+        if(topic.application){ensure(25);text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
+        if(topic.illustration){ensure(25);text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
       });
-      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*15+50;
-      if(y+conclusionHeight>775 && conclusionHeight<680) startBodyPage();
-      section('','Conclusão e apelo');
-      paragraph(item.conclusion||'Sem conteúdo registrado.');
+      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*15+60;
+      if(y+conclusionHeight>775&&conclusionHeight<680)startBodyPage();
+      section('','Conclusão e apelo');paragraph(item.conclusion||'Sem conteúdo registrado.');
       if(item.notes?.trim()){
-        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*15+40;
-        if(y+noteHeight>775 && noteHeight<680) startBodyPage();
-        section('','Notas particulares');
-        paragraph(item.notes);
+        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*15+50;
+        if(y+noteHeight>775&&noteHeight<680)startBodyPage();
+        section('','Notas particulares');paragraph(item.notes);
       }
     });
     bodyPages.forEach(pageIndex=>{
@@ -1470,8 +1426,10 @@ export default function App() {
       commands.push('BT /F1 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 42 27 Tm (MEU PULPITO 2.0  |  REVISTA DE PREGACAO) Tj ET');
       commands.push('BT /F2 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 520 27 Tm ('+(pageIndex+1)+' / '+pages.length+') Tj ET');
     });
-    const objects:string[]=[];
     const pageIds=pages.map((_,i)=>7+i*2);
+    const imageIds=items.map((_,i)=>7+pages.length*2+i);
+    type PdfObject=string|{prefix:string;data:Uint8Array;suffix:string};
+    const objects:PdfObject[]=[];
     objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
     objects[2]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pages.length+' >>';
     objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
@@ -1479,16 +1437,34 @@ export default function App() {
     objects[5]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
     objects[6]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
     pages.forEach((commands,i)=>{
-      const pageId=pageIds[i], contentId=pageId+1, stream=commands.join('\n');
-      objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents '+contentId+' 0 R >>';
-      objects[contentId]='<< /Length '+new TextEncoder().encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
+      const pageId=pageIds[i],contentId=pageId+1,stream=commands.join('\n'),coverIndex=coverPageItemIndexes.get(i);
+      const imageResource=coverIndex===undefined?'':' /XObject << /Cover '+imageIds[coverIndex]+' 0 R >>';
+      objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>'+imageResource+' >> /Contents '+contentId+' 0 R >>';
+      objects[contentId]='<< /Length '+encoder.encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
     });
-    let pdf='%PDF-1.4\n'; const offsets=[0];
-    for(let i=1;i<objects.length;i++){offsets[i]=pdf.length;pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n';}
-    const xref=pdf.length; pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
-    for(let i=1;i<objects.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
-    pdf+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
-    return new Blob([new TextEncoder().encode(pdf)],{type:'application/pdf'});
+    coverImages.forEach((image,index)=>{
+      objects[imageIds[index]]={prefix:'<< /Type /XObject /Subtype /Image /Width 1200 /Height 1697 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n',data:image,suffix:'\nendstream'};
+    });
+    const chunks:Uint8Array[]=[];let byteLength=0;
+    const append=(chunk:Uint8Array)=>{chunks.push(chunk);byteLength+=chunk.length;};
+    const ascii=(value:string)=>encoder.encode(value);
+    append(ascii('%PDF-1.4\n'));
+    const offsets:number[]=[0];
+    for(let i=1;i<objects.length;i++){
+      offsets[i]=byteLength;append(ascii(i+' 0 obj\n'));
+      const object=objects[i];
+      if(typeof object==='string')append(ascii(object));
+      else {append(ascii(object.prefix));append(object.data);append(ascii(object.suffix));}
+      append(ascii('\nendobj\n'));
+    }
+    const xref=byteLength;
+    let trailer='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+    for(let i=1;i<objects.length;i++)trailer+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+    trailer+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+    append(ascii(trailer));
+    const pdfBytes=new Uint8Array(byteLength);let cursor=0;
+    chunks.forEach(chunk=>{pdfBytes.set(chunk,cursor);cursor+=chunk.length;});
+    return new Blob([pdfBytes],{type:'application/pdf'});
   }
   function downloadMessagePdf(item: Message) {
     const blob = buildMessagePdf([item]);
