@@ -1029,3 +1029,26 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .preach-continuous-reading .preach-section { min-height:0; padding:24px 16px; }
   .preach-layout .timer-panel { position:relative; top:auto; }
 }
+
+/* Cabeçalho da mensagem fixo durante a rolagem vertical */
+.preach-message-title {
+  position:sticky; top:0; z-index:15; flex:0 0 auto;
+  padding:16px clamp(16px,3vw,32px) 14px; margin:0 -1px;
+  background:rgba(8,10,15,.97);
+  border:1px solid rgba(244,197,66,.35); border-radius:12px;
+  box-shadow:0 10px 24px rgba(0,0,0,.34); backdrop-filter:blur(12px);
+}
+.app-shell[data-theme="light"] .preach-message-title {
+  background:rgba(255,255,255,.97); border-color:rgba(185,155,101,.4);
+  box-shadow:0 10px 24px rgba(25,30,40,.12);
+}
+.preach-message-title h2 { color:#f4c542; }
+.app-shell[data-theme="light"] .preach-message-title h2 { color:#765a25; }
+.preach-message-title span { display:block; margin-bottom:4px; }
+.preach-continuous-reading { min-height:0; }
+.preach-continuous-reading .preach-section { scroll-margin-top:150px; }
+@media (max-width:760px) {
+  .preach-message-title { top:0; padding:12px 14px; }
+  .preach-message-title h2 { font-size:20px; }
+  .preach-continuous-reading .preach-section { scroll-margin-top:125px; }
+}
