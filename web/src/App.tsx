@@ -1597,96 +1597,106 @@ export default function App() {
     event.target.value = '';
   }
 
-  function exportMessageWord(item: Message) {
-    const xmlEsc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
-    const run=(value:string,opts:{bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean}={})=>{
-      const props=(opts.bold?'<w:b/>':'')+(opts.italic?'<w:i/>':'')+(opts.color?'<w:color w:val="'+opts.color+'"/>':'')+(opts.size?'<w:sz w:val="'+(opts.size*2)+'"/>':'')+(opts.font?'<w:rFonts w:ascii="'+opts.font+'" w:hAnsi="'+opts.font+'"/>':'');
-      return '<w:r><w:rPr>'+props+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(value)+'</w:t></w:r>';
-    };
-    const para=(value:string,opts:{style?:string;bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean;align?:string;before?:number;after?:number;keep?:boolean;shade?:string;leftBorder?:string}={})=>{
-      const ppr=(opts.style?'<w:pStyle w:val="'+opts.style+'"/>':'')+
-        '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??120)+'" w:line="340" w:lineRule="auto"/>'+
-        (opts.align?'<w:jc w:val="'+opts.align+'"/>':'')+(opts.keep?'<w:keepNext/>':'')+
-        (opts.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+opts.shade+'"/>':'')+
-        (opts.leftBorder?'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+opts.leftBorder+'"/></w:pBdr>':'');
-      const pieces=(value||'').split(/\r?\n/);
-      const runs=pieces.map((part,i)=>(i?'<w:r><w:br/></w:r>':'')+run(part,opts)).join('');
-      return '<w:p><w:pPr>'+ppr+'</w:pPr>'+runs+'</w:p>';
-    };
-    const cell=(paragraphs:string[],fill:string,leftColor='D6A544')=>{
-      return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="150" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="150" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
-    };
-    const heading=(label:string,number?:string)=>cell([
-      para((number?number+'   ':'')+label.toLocaleUpperCase('pt-BR'),{bold:true,color:'FFFFFF',size:10,font:'Arial',after:40})
-    ],'10243B');
-    const verse=(value:string)=>cell([
-      para('REFERÊNCIA BÍBLICA',{bold:true,color:'98702D',size:8,font:'Arial',after:30}),
-      para(value,{bold:true,color:'342C20',size:11,font:'Georgia',after:40})
-    ],'F5F0E5');
-    const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:150});
-    const parts:string[]=[];
-    parts.push(cell([
-      para('MEU PÚLPITO 2.0  /  REVISTA DE PREGAÇÃO',{bold:true,color:'E8C77D',size:9,font:'Arial',after:420}),
-      para((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'),{bold:true,color:'E8C77D',size:9,font:'Arial',after:180}),
-      para(item.title||'Mensagem sem título',{bold:true,color:'FFFFFF',size:30,font:'Georgia',after:220}),
-      para(item.reference||'Sem referência bíblica',{bold:true,color:'F1D99D',size:14,font:'Georgia',after:420}),
-      para('PREPARAÇÃO E PALAVRA     •     '+(item.date||'Data não informada'),{bold:true,color:'D7DDE5',size:9,font:'Arial',after:100})
-    ],'0B1D32'));
-    parts.push('<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t></w:t></w:r></w:p>');
-    parts.push(para('MEU PÚLPITO 2.0  /  CADERNO DE MENSAGEM',{bold:true,color:'A77724',size:8,font:'Arial',after:70}));
-    parts.push(heading('Introdução','01'));
-    parts.push(body(item.introduction));
-    item.topics.forEach((topic,index)=>{
-      parts.push(heading(topic.title||('Tópico '+(index+1)),String(index+2).padStart(2,'0')));
-      if(topic.verse) parts.push(verse(topic.verse));
-      if(topic.explanation) {parts.push(para('REFLEXÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.explanation));}
-      if(topic.application) {parts.push(para('APLICAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.application));}
-      if(topic.illustration) {parts.push(para('ILUSTRAÇÃO OU EXEMPLO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.illustration));}
-    });
-    parts.push(heading('Conclusão e apelo'));
-    parts.push(body(item.conclusion));
-    if(item.notes?.trim()){parts.push(heading('Notas particulares'));parts.push(body(item.notes));}
-    const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
-      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+parts.join('')+
-      '<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="900" w:bottom="1000" w:left="900" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr></w:body></w:document>';
-    const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:color w:val="263445"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="340" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
-    const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="7" w:color="D6A544"/></w:pBdr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="87909B"/><w:sz w:val="16"/></w:rPr><w:t>MEU PÚLPITO 2.0  •  REVISTA DE PREGAÇÃO     |     </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
-    const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
-    const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-    const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>';
-    const encoder=new TextEncoder();
-    const crcTable=(()=>{const table:number[]=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);table[n]=c>>>0;}return table;})();
-    const crc32=(data:Uint8Array)=>{let crc=0xFFFFFFFF;for(let i=0;i<data.length;i++)crc=crcTable[(crc^data[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;};
-    const bytes:number[]=[];
-    const central:number[]=[];
-    const put16=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255);};
-    const put32=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255);};
-    const files=[
-      {name:'[Content_Types].xml',content:contentTypes},
-      {name:'_rels/.rels',content:rootRels},
-      {name:'word/document.xml',content:documentXml},
-      {name:'word/styles.xml',content:stylesXml},
-      {name:'word/footer1.xml',content:footerXml},
-      {name:'word/_rels/document.xml.rels',content:docRels}
-    ];
-    files.forEach(file=>{
-      const name=encoder.encode(file.name),data=encoder.encode(file.content),crc=crc32(data),offset=bytes.length;
-      put32(bytes,0x04034B50);put16(bytes,20);put16(bytes,0x0800);put16(bytes,0);put16(bytes,0);put16(bytes,0x21);
-      put32(bytes,crc);put32(bytes,data.length);put32(bytes,data.length);put16(bytes,name.length);put16(bytes,0);
-      bytes.push(...name,...data);
-      put32(central,0x02014B50);put16(central,20);put16(central,20);put16(central,0x0800);put16(central,0);put16(central,0);put16(central,0x21);
-      put32(central,crc);put32(central,data.length);put32(central,data.length);put16(central,name.length);put16(central,0);put16(central,0);
-      put16(central,0);put16(central,0);put32(central,0);put32(central,offset);central.push(...name);
-    });
-    const centralOffset=bytes.length;
-    bytes.push(...central);
-    put32(bytes,0x06054B50);put16(bytes,0);put16(bytes,0);put16(bytes,files.length);put16(bytes,files.length);
-    put32(bytes,central.length);put32(bytes,centralOffset);put16(bytes,0);
-    const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem').replace(/[^a-z0-9]+/gi,'-')+'.docx';a.click();
-    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  async function exportMessageWord(item: Message) {
+    try {
+      const coverImage=await createEditorialCoverJpeg(item);
+      const xmlEsc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+      const run=(value:string,opts:{bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean}={})=>{
+        const props=(opts.bold?'<w:b/>':'')+(opts.italic?'<w:i/>':'')+(opts.color?'<w:color w:val="'+opts.color+'"/>':'')+(opts.size?'<w:sz w:val="'+(opts.size*2)+'"/>':'')+(opts.font?'<w:rFonts w:ascii="'+opts.font+'" w:hAnsi="'+opts.font+'"/>':'');
+        return '<w:r><w:rPr>'+props+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(value)+'</w:t></w:r>';
+      };
+      const para=(value:string,opts:{style?:string;bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean;align?:string;before?:number;after?:number;keep?:boolean;keepLines?:boolean;shade?:string;leftBorder?:string}={})=>{
+        const ppr=(opts.style?'<w:pStyle w:val="'+opts.style+'"/>':'')+
+          '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??140)+'" w:line="340" w:lineRule="auto"/>'+
+          (opts.align?'<w:jc w:val="'+opts.align+'"/>':'')+(opts.keep?'<w:keepNext/>':'')+(opts.keepLines===false?'':'<w:keepLines/>')+
+          (opts.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+opts.shade+'"/>':'')+
+          (opts.leftBorder?'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+opts.leftBorder+'"/></w:pBdr>':'');
+        const pieces=(value||'').split(/\r?\n/);
+        const runs=pieces.map((part,i)=>(i?'<w:r><w:br/></w:r>':'')+run(part,opts)).join('');
+        return '<w:p><w:pPr>'+ppr+'</w:pPr>'+runs+'</w:p>';
+      };
+      const cell=(paragraphs:string[],fill:string,leftColor='D6A544')=>{
+        return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="170" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="170" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
+      };
+      const heading=(label:string,number?:string)=>cell([
+        para((number?number+'   ':'')+label.toLocaleUpperCase('pt-BR'),{bold:true,color:'FFFFFF',size:10,font:'Arial',after:40,keep:true})
+      ],'10243B');
+      const verse=(value:string)=>cell([
+        para('REFERÊNCIA BÍBLICA',{bold:true,color:'98702D',size:8,font:'Arial',after:30,keep:true}),
+        para(value,{bold:true,color:'342C20',size:11,font:'Georgia',after:40})
+      ],'F5F0E5');
+      const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:150});
+      const parts:string[]=[];
+      const coverDrawing='<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing>'+
+        '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="6355080" cy="8961120"/><wp:docPr id="1" name="Capa editorial do sermão"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'+
+        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="capa-editorial.jpg"/><pic:cNvPicPr/></pic:nvPicPr>'+
+        '<pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'+
+        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6355080" cy="8961120"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'+
+        '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      parts.push(coverDrawing);
+      parts.push('<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t></w:t></w:r></w:p>');
+      parts.push(para('MEU PÚLPITO 2.0  /  REVISTA DE PREGAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:60}));
+      parts.push(para(item.title||'Mensagem sem título',{bold:true,color:'10243B',size:23,font:'Georgia',after:80,keep:true}));
+      parts.push(para((item.reference||'Sem referência bíblica')+'     ·     '+(item.date||'Data não informada'),{bold:true,color:'98702D',size:10,font:'Arial',after:220}));
+      parts.push(heading('Introdução','01'));
+      parts.push(body(item.introduction));
+      item.topics.forEach((topic,index)=>{
+        parts.push(heading(topic.title||('Tópico '+(index+1)),String(index+2).padStart(2,'0')));
+        if(topic.verse)parts.push(verse(topic.verse));
+        if(topic.explanation){parts.push(para('REFLEXÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.explanation));}
+        if(topic.application){parts.push(para('APLICAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.application));}
+        if(topic.illustration){parts.push(para('ILUSTRAÇÃO OU EXEMPLO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.illustration));}
+      });
+      parts.push(heading('Conclusão e apelo'));
+      parts.push(body(item.conclusion));
+      if(item.notes?.trim()){parts.push(heading('Notas particulares'));parts.push(body(item.notes));}
+      const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+parts.join('')+
+        '<w:sectPr><w:titlePg/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="900" w:bottom="1000" w:left="900" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr></w:body></w:document>';
+      const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:color w:val="263445"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="340" w:lineRule="auto"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+      const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="7" w:color="D6A544"/></w:pBdr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="87909B"/><w:sz w:val="16"/></w:rPr><w:t>MEU PÚLPITO 2.0  •  REVISTA DE PREGAÇÃO     |     </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
+      const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+      const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+      const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cover.jpg"/></Relationships>';
+      const encoder=new TextEncoder();
+      const crcTable=(()=>{const table:number[]=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);table[n]=c>>>0;}return table;})();
+      const crc32=(data:Uint8Array)=>{let crc=0xFFFFFFFF;for(let i=0;i<data.length;i++)crc=crcTable[(crc^data[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;};
+      const bytes:number[]=[],central:number[]=[];
+      const put16=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255);};
+      const put32=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255);};
+      const files=[
+        {name:'[Content_Types].xml',content:contentTypes},
+        {name:'_rels/.rels',content:rootRels},
+        {name:'word/document.xml',content:documentXml},
+        {name:'word/styles.xml',content:stylesXml},
+        {name:'word/footer1.xml',content:footerXml},
+        {name:'word/_rels/document.xml.rels',content:docRels},
+        {name:'word/media/cover.jpg',content:coverImage}
+      ];
+      files.forEach(file=>{
+        const name=encoder.encode(file.name),data=typeof file.content==='string'?encoder.encode(file.content):file.content,crc=crc32(data),offset=bytes.length;
+        put32(bytes,0x04034B50);put16(bytes,20);put16(bytes,0x0800);put16(bytes,0);put16(bytes,0);put16(bytes,0x21);
+        put32(bytes,crc);put32(bytes,data.length);put32(bytes,data.length);put16(bytes,name.length);put16(bytes,0);
+        for(const byte of name)bytes.push(byte);
+        for(const byte of data)bytes.push(byte);
+        put32(central,0x02014B50);put16(central,20);put16(central,20);put16(central,0x0800);put16(central,0);put16(central,0);put16(central,0x21);
+        put32(central,crc);put32(central,data.length);put32(central,data.length);put16(central,name.length);put16(central,0);put16(central,0);
+        put16(central,0);put16(central,0);put32(central,0);put32(central,offset);central.push(...name);
+      });
+      const centralOffset=bytes.length;
+      bytes.push(...central);
+      put32(bytes,0x06054B50);put16(bytes,0);put16(bytes,0);put16(bytes,files.length);put16(bytes,files.length);
+      put32(bytes,central.length);put32(bytes,centralOffset);put16(bytes,0);
+      const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-')+'.docx';a.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar DOCX editorial.',error);
+      window.alert('Não foi possível gerar o arquivo Word agora. Tente novamente.');
+    }
   }
+
   function printMessage(item: Message) {
     const esc=(v: string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const content=[item.title,item.reference,'INTRODUÇÃO',item.introduction,...item.topics.flatMap((t,i)=>['TÓPICO '+(i+1)+' — '+t.title,t.verse,t.explanation,'Aplicação: '+t.application,'Ilustração: '+t.illustration]),'CONCLUSÃO',item.conclusion,'NOTAS PARTICULARES',item.notes].filter(Boolean).join(String.fromCharCode(10,10));
