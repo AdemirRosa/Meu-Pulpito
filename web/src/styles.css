@@ -1244,3 +1244,54 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .offline-bible-panel .settings-actions { display: grid; grid-template-columns: 1fr; }
   .offline-bible-panel .settings-actions .button { width: 100%; }
 }
+
+
+/* Controles do gerenciador inteligente de Bíblias offline */
+.offline-bible-manager-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.offline-bible-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.offline-bible-connection > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.offline-bible-connection.online { color: #3f7657; background: #eaf3ec; }
+.offline-bible-connection.online > span { background: #58a273; }
+.offline-bible-connection.offline { color: #94613c; background: #f6eee5; }
+.offline-bible-connection.offline > span { background: #c58a50; }
+.offline-bible-last-check { color: #8a929e; font-size: 9px; }
+.offline-bible-update-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 99px;
+  padding: 5px 8px;
+  color: #815d1e;
+  background: #fbf0d7;
+  font-size: 9px;
+  font-weight: 800;
+}
+.offline-bible-remove-warning {
+  flex: 1 1 100%;
+  color: #9a4b43;
+  font-size: 10px;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .offline-bible-manager-toolbar { align-items: stretch; }
+  .offline-bible-manager-toolbar .button { width: 100%; }
+}
