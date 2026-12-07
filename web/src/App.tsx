@@ -1182,17 +1182,11 @@ export default function App() {
     setPage('messages');
     if (authUser && syncReady) {
       const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      void supabase.from('user_backups').upsert(
-        { user_id: authUser.id, payload },
-        { onConflict: 'user_id' }
-      ).then(({ error }) => {
-        if (error) {
-          setCloudError(error.message);
-          setCloudStatus('A pregação foi salva neste dispositivo, mas a nuvem não confirmou a sincronização.');
-        } else {
-          setCloudError('');
-          setCloudStatus('Pregação salva e sincronizada com a nuvem.');
-        }
+      void writeCloudBackup(payload).then(result => {
+        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Pregação salva e sincronizada com a nuvem.'); }
+        else if (result.status === 'offline') setCloudStatus('Pregação salva neste dispositivo. A sincronização ficará pendente até a internet voltar.');
+        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Seus dados locais foram preservados.'); setCloudStatus('Sincronização pausada para proteger suas pregações.'); }
+        else { setCloudError(result.message); setCloudStatus('Pregação salva neste dispositivo; a sincronização será repetida.'); }
       });
     }
   }
@@ -1214,14 +1208,11 @@ export default function App() {
     setEvents(current => current.map(event => event.messageId === id ? { ...event, messageId: '' } : event));
     if (authUser && syncReady) {
       const payload = { messages: nextMessages, events: events.map(event => event.messageId === id ? { ...event, messageId: '' } : event), notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      void supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).then(({ error }) => {
-        if (error) {
-          setCloudError(error.message);
-          setCloudStatus('Exclusão salva neste dispositivo, mas a nuvem ainda não confirmou a alteração.');
-        } else {
-          setCloudError('');
-          setCloudStatus('Mensagem excluída e biblioteca sincronizada.');
-        }
+      void writeCloudBackup(payload).then(result => {
+        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Mensagem excluída e biblioteca sincronizada.'); }
+        else if (result.status === 'offline') setCloudStatus('Exclusão salva neste dispositivo. A sincronização ficará pendente até a internet voltar.');
+        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. A exclusão local foi preservada sem sobrescrever a nuvem.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
+        else { setCloudError(result.message); setCloudStatus('Exclusão salva neste dispositivo; a sincronização será repetida.'); }
       });
     }
   }
@@ -1697,17 +1688,11 @@ export default function App() {
       setPage('messages');
       if (authUser && syncReady) {
         const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-        const { error: syncError } = await supabase.from('user_backups').upsert(
-          { user_id: authUser.id, payload },
-          { onConflict: 'user_id' }
-        );
-        if (syncError) {
-          setCloudError(syncError.message);
-          setCloudStatus('Pregação importada e salva neste dispositivo; a sincronização com a nuvem será repetida.');
-        } else {
-          setCloudError('');
-          setCloudStatus('Pregação importada e sincronizada com a nuvem.');
-        }
+        const result = await writeCloudBackup(payload);
+        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Pregação importada e sincronizada com a nuvem.'); }
+        else if (result.status === 'offline') setCloudStatus('Pregação importada neste dispositivo. A sincronização ficará pendente até a internet voltar.');
+        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. A pregação importada foi preservada localmente.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
+        else { setCloudError(result.message); setCloudStatus('Pregação importada e salva neste dispositivo; a sincronização será repetida.'); }
       }
       window.alert('Pregação importada para sua biblioteca com sucesso!');
     } catch {
@@ -3306,29 +3291,44 @@ export default function App() {
   }
 
   async function syncCloudNow() {
-    if (!authUser) {
-      setCloudStatus('Entre na sua conta para sincronizar seus dados.');
-      return;
-    }
+    if (!authUser) { setCloudStatus('Entre na sua conta para sincronizar seus dados.'); return; }
     setCloudError('');
-    setCloudStatus('Enviando seus dados para a nuvem...');
+    setCloudStatus('Preparando sincronização segura...');
     const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-    const { error } = await supabase.from('user_backups').upsert(
-      { user_id: authUser.id, payload },
-      { onConflict: 'user_id' }
-    );
-    if (error) {
-      setCloudError(error.message);
-      setCloudStatus('Não foi possível concluir a sincronização. Seus dados locais permanecem neste dispositivo.');
-      return;
+    const result = await writeCloudBackup(payload);
+    if (result.status === 'saved') {
+      const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+      if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+      await refreshBackupHistory();
+      setSyncReady(true); setCloudError('');
+      setCloudStatus('Backup atualizado na nuvem. Seus dados estão prontos para outros dispositivos.');
+    } else if (result.status === 'offline') {
+      setCloudStatus('Sem internet. Suas alterações foram guardadas na fila e serão enviadas quando a conexão voltar.');
+    } else if (result.status === 'conflict') {
+      setCloudError('A cópia na nuvem foi alterada desde a última sincronização. Nada foi sobrescrito; exporte a cópia local antes de resolver o conflito.');
+      setCloudStatus('Sincronização pausada para proteger seus dados.');
+    } else {
+      setCloudError(result.message);
+      setCloudStatus('Não foi possível concluir a sincronização. A fila local foi preservada.');
     }
-    const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
-    if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
-    await refreshBackupHistory();
-    setSyncReady(true);
-    setCloudStatus('Backup atualizado na nuvem. Seus dados estão prontos para outros dispositivos.');
   }
 
+  function refreshCloudNow() {
+    if (!authUser) return;
+    const pending = loadPendingCloudSync(authUser.id);
+    if (pending) {
+      void writeCloudBackup(pending.payload).then(result => {
+        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Alterações pendentes sincronizadas.'); setSyncReady(true); }
+        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Nenhum dado foi sobrescrito.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
+        else if (result.status === 'offline') setCloudStatus('Sem internet. A fila continua guardada neste dispositivo.');
+        else { setCloudError(result.message); setCloudStatus('A fila continua guardada; tente novamente mais tarde.'); }
+      });
+      return;
+    }
+    setSyncReady(false);
+    setCloudStatus('Atualizando a biblioteca a partir da nuvem...');
+    setSyncRetryCount(value => value + 1);
+  }
   function renderSettings() {
     return <div className="page-stack">
       <section className="welcome-strip"><div className="welcome-strip-icon"><Settings size={28} /></div><div><h3>Seu aplicativo, do seu jeito</h3><p>Seus conteúdos ficam neste dispositivo e podem ser sincronizados com sua conta pessoal na nuvem.</p></div></section>
@@ -3370,9 +3370,10 @@ export default function App() {
         <span className="eyebrow">CONTA E SINCRONIZAÇÃO</span>
         <div className="cloud-status-line"><Cloud size={21} /><div><h3>{authUser ? 'Conta conectada' : 'Acesse sua biblioteca em outros dispositivos'}</h3><p className="muted">{authUser?.email || 'Crie sua conta ou entre para ativar o backup em nuvem.'}</p></div></div>
         {authLoading ? <p className="muted">Verificando sua sessão...</p> : authUser ? <>
-          <div className="cloud-sync-status"><span className={syncReady && !cloudError ? 'cloud-status-dot online' : 'cloud-status-dot'} />{cloudStatus}</div>
+          <div className="cloud-sync-status"><span className={isOnline && syncReady && !cloudError ? 'cloud-status-dot online' : 'cloud-status-dot'} />{isOnline ? cloudStatus : 'Sem internet. Alterações locais protegidas e aguardando sincronização.'}</div>
           {cloudError && <p className="cloud-error">{cloudError}</p>}
-          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={() => { setSyncReady(false); setCloudStatus('Reconectando...'); void supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle().then(({data,error}) => { if(error) { setCloudError(error.message); setCloudStatus('Falha ao consultar o backup.'); } else if(data?.payload) { const cloud=data.payload as Record<string,unknown>; if(Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]); if(Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]); if(Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]); if(Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]); if(Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]); if(Array.isArray(cloud.favoriteFolders)) setFavoriteFolders(cloud.favoriteFolders as string[]); if(Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]); setSyncReady(true); setCloudStatus('Biblioteca atualizada da nuvem.'); } else { setSyncReady(true); setCloudStatus('Ainda não existe backup na nuvem.'); } }); }}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
+          {syncConflict && <div className="cloud-error"><strong>Proteção contra conflito entre dispositivos</strong><small>A cópia da nuvem mudou desde a última sincronização. O Meu Púlpito pausou o envio para não apagar alterações. Seus dados locais continuam guardados; exporte um backup antes de escolher qual versão manter.</small></div>}
+          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={refreshCloudNow}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
         </> : <>
           <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com" /></label>
           <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" /></label>
