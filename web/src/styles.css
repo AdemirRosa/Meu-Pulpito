@@ -1171,3 +1171,87 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .editor-page .editor-toolbar { flex-wrap:wrap; }
   .topic-editor { padding:13px; }
 }
+
+
+/* Ajuste desktop do Modo Pregação: hierarquia e alinhamento */
+@media (min-width: 761px) {
+  .preach-layout {
+    grid-template-columns:minmax(0,1fr) 250px;
+    align-items:start;
+    column-gap:24px;
+    row-gap:18px;
+  }
+  .preach-top {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-start;
+    align-items:center;
+    gap:10px 14px;
+    padding-bottom:8px;
+    border-bottom:1px solid rgba(255,255,255,.10);
+  }
+  .preach-top > .preach-clock {
+    margin-left:auto;
+    min-width:112px;
+  }
+  .preach-content {
+    min-width:0;
+    width:100%;
+    gap:12px;
+  }
+  .presentation-shortcuts {
+    margin:0 0 4px;
+    line-height:1.5;
+    text-align:left;
+  }
+  .preach-message-title {
+    padding:16px 22px;
+    border:1px solid rgba(244,197,66,.28);
+    border-radius:12px;
+    background:rgba(255,255,255,.025);
+  }
+  .preach-message-title h2 {
+    font-size:clamp(22px,2vw,30px);
+    line-height:1.25;
+  }
+  .preach-reading-tools {
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:4px 0;
+  }
+  .preach-reading-tools .eyebrow { margin-right:6px; }
+  .preach-section-nav {
+    padding:10px 0 14px;
+    align-items:center;
+  }
+  .preach-continuous-reading {
+    gap:14px;
+  }
+  .preach-continuous-reading .preach-section {
+    min-height:220px;
+    padding:26px clamp(22px,2.5vw,38px);
+  }
+  .preach-continuous-reading .preach-section h1 {
+    font-size:clamp(28px,3vw,42px);
+    margin:8px 0 14px;
+  }
+  .preach-continuous-reading .preach-section p {
+    max-width:68ch;
+    line-height:1.7;
+  }
+  .preach-layout .timer-panel {
+    width:100%;
+    box-sizing:border-box;
+    margin-top:0;
+    padding:18px;
+    position:sticky;
+    top:18px;
+  }
+}
+@media (min-width:761px) and (max-width:1100px) {
+  .preach-layout { grid-template-columns:minmax(0,1fr) 220px; gap:16px; }
+  .preach-top > .preach-clock { margin-left:0; }
+  .preach-top .button { font-size:11px; padding:8px 10px; }
+}
