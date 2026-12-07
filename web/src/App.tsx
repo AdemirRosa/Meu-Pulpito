@@ -960,9 +960,21 @@ export default function App() {
     setMessages(nextMessages);
     setDraft(null);
     setPage('messages');
-    window.setTimeout(() => {
-      if (authUser && syncReady) void syncCloudNow();
-    }, 0);
+    if (authUser && syncReady) {
+      const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+      void supabase.from('user_backups').upsert(
+        { user_id: authUser.id, payload },
+        { onConflict: 'user_id' }
+      ).then(({ error }) => {
+        if (error) {
+          setCloudError(error.message);
+          setCloudStatus('A pregação foi salva neste dispositivo, mas a nuvem não confirmou a sincronização.');
+        } else {
+          setCloudError('');
+          setCloudStatus('Pregação salva e sincronizada com a nuvem.');
+        }
+      });
+    }
   }
   function updateDraft(patch: Partial<Message>) { setDraft(current => current ? { ...current, ...patch } : current); }
   function updateTopic(id: string, patch: Partial<Topic>) {
