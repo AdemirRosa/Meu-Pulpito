@@ -1151,7 +1151,7 @@ export default function App() {
       pages.forEach((commands,pageIndex)=>{
         // Rodapé discreto em todas as páginas.
         commands.push('0.82 0.84 0.87 RG 44 42 m 551 42 l S');
-        commands.push('BT /F1 8 Tf 0.42 0.46 0.52 rg 1 0 0 1 44 27 Tm (Meu Púlpito  |  Preparação e Palavra) Tj ET');
+        commands.push('BT /F1 8 Tf 0.42 0.46 0.52 rg 1 0 0 1 44 27 Tm (MEU PULPITO  |  PREPARACAO E PALAVRA) Tj ET');
         commands.push('BT /F1 8 Tf 0.42 0.46 0.52 rg 1 0 0 1 520 27 Tm ('+(pageIndex+1)+' / '+pages.length+') Tj ET');
       });
     });
