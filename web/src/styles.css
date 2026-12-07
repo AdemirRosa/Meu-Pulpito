@@ -839,3 +839,335 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 @media (max-width:760px) {
   .reader-reading-tools { justify-content:flex-start; margin-top:10px; }
 }
+
+
+/* Meu Púlpito 2.0 — identidade visual adaptável */
+.app-shell[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #121821;
+  --line: #2a3442;
+  --muted: #a5afbd;
+  --gold: #f4c542;
+  --gold-soft: #302a19;
+  --shadow: 0 14px 36px rgba(0,0,0,.22);
+  background: #080a0f;
+  color: #edf1f6;
+}
+.app-shell[data-theme="light"] { color-scheme: light; }
+.app-shell[data-theme="dark"] .main-area,
+.app-shell[data-theme="dark"] .page-content { background: #080a0f; }
+.app-shell[data-theme="dark"] .topbar {
+  background: rgba(15,19,27,.94);
+  border-color: var(--line);
+}
+.app-shell[data-theme="dark"] .topbar h1,
+.app-shell[data-theme="dark"] .section-heading h3,
+.app-shell[data-theme="dark"] .panel h3,
+.app-shell[data-theme="dark"] .stat-card strong,
+.app-shell[data-theme="dark"] .quick-card strong,
+.app-shell[data-theme="dark"] .message-card h3,
+.app-shell[data-theme="dark"] .note-card h4,
+.app-shell[data-theme="dark"] .welcome-strip h3,
+.app-shell[data-theme="dark"] .empty-state strong,
+.app-shell[data-theme="dark"] .list-main strong { color: #f1f4f8; }
+.app-shell[data-theme="dark"] .panel,
+.app-shell[data-theme="dark"] .stat-card,
+.app-shell[data-theme="dark"] .quick-card,
+.app-shell[data-theme="dark"] .message-card,
+.app-shell[data-theme="dark"] .search-box,
+.app-shell[data-theme="dark"] .topic-editor,
+.app-shell[data-theme="dark"] .backup-history-item,
+.app-shell[data-theme="dark"] .study-card,
+.app-shell[data-theme="dark"] .folder-card {
+  background: #121821;
+  border-color: #2a3442;
+  color: #edf1f6;
+  box-shadow: 0 5px 18px rgba(0,0,0,.16);
+}
+.app-shell[data-theme="dark"] .welcome-strip {
+  background: #171d27;
+  border-color: #303a49;
+}
+.app-shell[data-theme="dark"] .welcome-strip p,
+.app-shell[data-theme="dark"] .muted,
+.app-shell[data-theme="dark"] .stat-card span,
+.app-shell[data-theme="dark"] .quick-card small,
+.app-shell[data-theme="dark"] .message-preview,
+.app-shell[data-theme="dark"] .message-card-footer small,
+.app-shell[data-theme="dark"] .list-main small,
+.app-shell[data-theme="dark"] .note-card p,
+.app-shell[data-theme="dark"] .empty-state,
+.app-shell[data-theme="dark"] .field-label { color: #a5afbd; }
+.app-shell[data-theme="dark"] .list-row,
+.app-shell[data-theme="dark"] .message-card-footer,
+.app-shell[data-theme="dark"] .verse-card,
+.app-shell[data-theme="dark"] .agenda-row,
+.app-shell[data-theme="dark"] .note-card { border-color: #2a3442; }
+.app-shell[data-theme="dark"] .field-label input,
+.app-shell[data-theme="dark"] .field-label textarea,
+.app-shell[data-theme="dark"] .field-label select,
+.app-shell[data-theme="dark"] .timer-panel select,
+.app-shell[data-theme="dark"] .search-box input {
+  background: #0b1017;
+  border-color: #354152;
+  color: #f1f4f8;
+}
+.app-shell[data-theme="dark"] .field-label input::placeholder,
+.app-shell[data-theme="dark"] .field-label textarea::placeholder,
+.app-shell[data-theme="dark"] .search-box input::placeholder { color: #778394; }
+.app-shell[data-theme="dark"] .button-primary {
+  color: #11151b;
+  background: #f4c542;
+  box-shadow: 0 4px 14px rgba(244,197,66,.15);
+}
+.app-shell[data-theme="dark"] .button-primary:hover { background: #ffda68; }
+.app-shell[data-theme="dark"] .button-secondary {
+  color: #e9edf3;
+  background: #202936;
+  border-color: #354152;
+}
+.app-shell[data-theme="dark"] .button-secondary:hover,
+.app-shell[data-theme="dark"] .button-ghost:hover { background: #2a3544; }
+.app-shell[data-theme="dark"] .button-ghost,
+.app-shell[data-theme="dark"] .icon-button { color: #bac4d1; }
+.app-shell[data-theme="dark"] .icon-button:hover { background: #202936; color: #f4c542; }
+.app-shell[data-theme="dark"] .quick-icon,
+.app-shell[data-theme="dark"] .list-icon,
+.app-shell[data-theme="dark"] .empty-icon,
+.app-shell[data-theme="dark"] .date-tile { background: #292719; color: #f4c542; }
+.app-shell[data-theme="dark"] .category-pill,
+.app-shell[data-theme="dark"] .count-pill { background: #302a19; color: #f4d36d; }
+.app-shell[data-theme="dark"] .text-link,
+.app-shell[data-theme="dark"] .message-reference,
+.app-shell[data-theme="dark"] .slide-link { color: #f4c542; }
+.app-shell[data-theme="dark"] .mobile-nav {
+  background: rgba(15,19,27,.97);
+  border-color: #2a3442;
+}
+.app-shell[data-theme="dark"] .mobile-nav button { color: #8995a5; }
+.app-shell[data-theme="dark"] .mobile-nav button.mobile-active { color: #f4c542; }
+.app-shell[data-theme="dark"] .preach-layout {
+  background: #080a0f;
+  border-top: 1px solid #293342;
+}
+.preach-layout.preach-accent-red .preach-section {
+  border: 2px solid #d92332;
+  box-shadow: inset 0 0 0 1px rgba(217,35,50,.16), 0 0 26px rgba(217,35,50,.07);
+  border-radius: 12px;
+}
+.preach-layout.preach-accent-gold .preach-section {
+  border: 2px solid #f4c542;
+  box-shadow: inset 0 0 0 1px rgba(244,197,66,.16), 0 0 26px rgba(244,197,66,.07);
+  border-radius: 12px;
+}
+.preach-layout.preach-accent-red .preach-section .eyebrow { color: #ff6570; }
+.preach-layout.preach-accent-gold .preach-section .eyebrow { color: #f4c542; }
+.preach-layout.preach-accent-red .preach-progress > div { background: #d92332; }
+.preach-layout.preach-accent-gold .preach-progress > div { background: #f4c542; }
+.preach-layout.preach-accent-red .live-label span { background: #d92332; }
+.preach-layout.preach-accent-gold .live-label span { background: #f4c542; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-theme] .panel,
+  .app-shell[data-theme] .quick-card,
+  .app-shell[data-theme] .message-card,
+  .app-shell[data-theme] .button { transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease; }
+}
+
+
+/* Relógio e alertas do Modo Pregação */
+.preach-clock { display:flex; flex-direction:column; align-items:center; gap:2px; margin-left:auto; margin-right:12px; text-align:center; }
+.preach-clock strong { color:#f4c542; font:600 15px 'DM Sans',sans-serif; letter-spacing:1px; font-variant-numeric:tabular-nums; }
+.preach-clock small { color:#a5afbd; font-size:9px; text-transform:capitalize; }
+.timer-alert-caption { color:#f4c542; font-size:10px; font-weight:800; letter-spacing:1.2px; }
+.timer-alert-pulse { animation: preach-timer-pulse 1.8s ease-in-out infinite; }
+.preach-layout.preach-accent-red .timer-alert-pulse { border-color:#d92332; box-shadow:0 0 0 1px rgba(217,35,50,.35),0 0 22px rgba(217,35,50,.28); }
+.preach-layout.preach-accent-gold .timer-alert-pulse { border-color:#f4c542; box-shadow:0 0 0 1px rgba(244,197,66,.35),0 0 22px rgba(244,197,66,.25); }
+@keyframes preach-timer-pulse {
+  0%,100% { transform:scale(1); filter:brightness(1); }
+  50% { transform:scale(1.012); filter:brightness(1.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer-alert-pulse { animation:none; }
+}
+@media (max-width:760px) {
+  .preach-clock { margin:0; }
+  .preach-clock strong { font-size:13px; }
+  .preach-clock small { font-size:8px; }
+}
+
+.preach-layout.timer-alert-pulse::after {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:999;
+  pointer-events:none;
+  border:5px solid #d92332;
+  border-radius:3px;
+  animation: preach-edge-pulse 1.8s ease-in-out infinite;
+}
+.preach-layout.preach-accent-gold.timer-alert-pulse::after { border-color:#f4c542; }
+@keyframes preach-edge-pulse {
+  0%,100% { opacity:.32; box-shadow:inset 0 0 14px currentColor,0 0 12px currentColor; }
+  50% { opacity:1; box-shadow:inset 0 0 28px currentColor,0 0 25px currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preach-layout.timer-alert-pulse::after { animation:none; opacity:.7; }
+}
+
+/* Leitura contínua vertical — padrão do Modo Pregação */
+.preach-content { min-height:0; align-self:stretch; }
+.preach-section-nav { display:flex; flex-wrap:wrap; gap:8px; padding:14px 0; border-bottom:1px solid rgba(255,255,255,.1); }
+.preach-section-nav button { border:1px solid rgba(244,197,66,.35); background:rgba(244,197,66,.08); color:#f4c542; border-radius:999px; padding:7px 12px; font-size:11px; cursor:pointer; }
+.preach-section-nav button:hover { background:rgba(244,197,66,.18); }
+.preach-continuous-reading { display:flex; flex-direction:column; gap:18px; padding:10px 0 32px; }
+.preach-continuous-reading .preach-section { flex:none; min-height:260px; justify-content:flex-start; scroll-margin-top:24px; padding:30px clamp(16px,3vw,42px); border:1px solid rgba(244,197,66,.24); border-radius:14px; background:rgba(255,255,255,.025); }
+.preach-continuous-reading .preach-section h1 { margin-top:10px; }
+.preach-layout .timer-panel { align-self:start; position:sticky; top:18px; }
+@media (max-width:760px) {
+  .preach-section-nav { overflow-x:auto; flex-wrap:nowrap; padding-bottom:12px; }
+  .preach-section-nav button { flex:0 0 auto; }
+  .preach-continuous-reading .preach-section { min-height:0; padding:24px 16px; }
+  .preach-layout .timer-panel { position:relative; top:auto; }
+}
+
+/* Cabeçalho da mensagem fixo durante a rolagem vertical */
+.preach-message-title {
+  position:sticky; top:0; z-index:15; flex:0 0 auto;
+  padding:16px clamp(16px,3vw,32px) 14px; margin:0 -1px;
+  background:rgba(8,10,15,.97);
+  border:1px solid rgba(244,197,66,.35); border-radius:12px;
+  box-shadow:0 10px 24px rgba(0,0,0,.34); backdrop-filter:blur(12px);
+}
+.app-shell[data-theme="light"] .preach-message-title {
+  background:rgba(255,255,255,.97); border-color:rgba(185,155,101,.4);
+  box-shadow:0 10px 24px rgba(25,30,40,.12);
+}
+.preach-message-title h2 { color:#f4c542; }
+.app-shell[data-theme="light"] .preach-message-title h2 { color:#765a25; }
+.preach-message-title span { display:block; margin-bottom:4px; }
+.preach-continuous-reading { min-height:0; }
+.preach-continuous-reading .preach-section { scroll-margin-top:150px; }
+@media (max-width:760px) {
+  .preach-message-title { top:0; padding:12px 14px; }
+  .preach-message-title h2 { font-size:20px; }
+  .preach-continuous-reading .preach-section { scroll-margin-top:125px; }
+}
+
+
+/* Meu Púlpito 2.0 — refinamento do painel, Bíblia e editor */
+.app-shell[data-theme="dark"] .welcome-strip {
+  background:linear-gradient(115deg,#171f2c,#202a38);
+  border:1px solid #344154;
+  box-shadow:0 12px 28px rgba(0,0,0,.18);
+}
+.app-shell[data-theme="dark"] .welcome-strip h3 { color:#f4f1e8; }
+.app-shell[data-theme="dark"] .welcome-strip p { color:#aeb9c8; }
+.app-shell[data-theme="dark"] .stats-grid .stat-card {
+  background:linear-gradient(145deg,#151d28,#10161f);
+  border:1px solid #2d394a;
+  border-radius:15px;
+  box-shadow:0 8px 22px rgba(0,0,0,.15);
+}
+.app-shell[data-theme="dark"] .stats-grid .stat-card svg { color:#f4c542; }
+.app-shell[data-theme="dark"] .panel {
+  border-radius:15px;
+  box-shadow:0 8px 24px rgba(0,0,0,.12);
+}
+.app-shell[data-theme="dark"] .section-heading h3,
+.app-shell[data-theme="dark"] .panel h3 { letter-spacing:.1px; }
+.app-shell[data-theme="dark"] .agenda-row { border-color:#2a3442; }
+.app-shell[data-theme="dark"] .date-tile { background:#292719; color:#f4c542; }
+
+/* Leitor bíblico */
+.bible-reader-panel { overflow:visible; }
+.reader-controls-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:13px;
+  padding:16px;
+  margin:12px 0;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:rgba(197,165,108,.045);
+}
+.reader-reference-search { display:flex; align-items:end; gap:12px; margin:14px 0; }
+.reader-reference-search .field-label { flex:1; }
+.reader-tools-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:14px 0; }
+.bible-reader-body { border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+.reader-passage-heading {
+  position:sticky; top:0; z-index:8;
+  display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+  padding:17px 20px;
+  background:var(--paper);
+  border-bottom:1px solid var(--line);
+}
+.reader-passage-heading h2 { margin:4px 0 0; font:600 25px 'Playfair Display',Georgia,serif; color:var(--navy); }
+.app-shell[data-theme="dark"] .reader-passage-heading h2 { color:#f4c542; }
+.bible-verses-list { padding:10px 20px 20px; }
+.bible-verse-row { border-bottom:1px solid var(--line); padding:13px 0; }
+.bible-verse-main { border-radius:10px; transition:background .18s ease; }
+.bible-verse-main.focused-verse { background:rgba(244,197,66,.10); outline:1px solid rgba(244,197,66,.35); }
+.bible-verse-number { flex:0 0 auto; }
+.reader-source-pill {
+  display:inline-flex; align-items:center; border:1px solid var(--line);
+  border-radius:999px; padding:6px 10px; color:var(--muted); font-size:10px;
+}
+.app-shell[data-theme="dark"] .reader-source-pill { border-color:#354152; color:#b6c2d1; }
+.app-shell[data-theme="dark"] .reader-controls-grid {
+  background:#101720; border-color:#2d394a;
+}
+.app-shell[data-theme="dark"] .bible-reader-body { border-color:#303b4b; }
+.app-shell[data-theme="dark"] .reader-passage-heading { background:#121821; border-color:#303b4b; }
+.app-shell[data-theme="dark"] .bible-verses-list { background:#101720; }
+.app-shell[data-theme="dark"] .bible-verse-row { border-color:#2b3544; }
+.app-shell[data-theme="dark"] .bible-verse-main p { color:#e8edf4; }
+
+/* Editor de mensagens */
+.editor-page > .panel { gap:16px; }
+.editor-page .form-panel > h3 { margin:0; }
+.editor-page .field-label input,
+.editor-page .field-label textarea,
+.editor-page .field-label select {
+  min-height:43px;
+  border-radius:10px;
+  transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.editor-page .field-label textarea { min-height:96px; line-height:1.7; }
+.editor-page .field-label input:focus,
+.editor-page .field-label textarea:focus,
+.editor-page .field-label select:focus {
+  border-color:#c5a56c;
+  box-shadow:0 0 0 3px rgba(197,165,108,.14);
+}
+.topic-editor {
+  border-radius:13px;
+  padding:18px;
+  gap:14px;
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+.topic-editor:focus-within { border-color:#c5a56c; box-shadow:0 8px 22px rgba(24,37,55,.06); }
+.app-shell[data-theme="dark"] .topic-editor {
+  background:#101720;
+  border-color:#344154;
+}
+.app-shell[data-theme="dark"] .topic-editor:focus-within {
+  border-color:#b99545;
+  box-shadow:0 8px 22px rgba(0,0,0,.2);
+}
+.app-shell[data-theme="dark"] .bible-reference-preview {
+  background:#171f2b;
+  border-color:#344154;
+  color:#e8edf4;
+}
+@media (max-width:900px) {
+  .reader-controls-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .reader-controls-grid { grid-template-columns:1fr; padding:12px; }
+  .reader-reference-search,.reader-tools-row { align-items:stretch; flex-direction:column; }
+  .reader-passage-heading { position:sticky; top:0; padding:13px; }
+  .reader-passage-heading h2 { font-size:21px; }
+  .bible-verses-list { padding:8px 13px 16px; }
+  .editor-page .editor-toolbar { flex-wrap:wrap; }
+  .topic-editor { padding:13px; }
+}

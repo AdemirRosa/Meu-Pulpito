@@ -141,6 +141,12 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 
 export default function App() {
   const [page, setPage] = useState<Page>('home');
+  const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
+  const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
+  const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
+  const [preachVisualAlerts, setPreachVisualAlerts] = useState(() => localStorage.getItem('meu-pulpito-preach-visual-alerts-v1') !== 'false');
+  const [clockNow, setClockNow] = useState(() => new Date());
+  const [firedTimerAlerts, setFiredTimerAlerts] = useState<number[]>([]);
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
@@ -296,6 +302,18 @@ export default function App() {
   const [verseText, setVerseText] = useState('');
   const [verseNote, setVerseNote] = useState('');
 
+  useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+  useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
+  useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
+  useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
+  useEffect(() => { const clock = window.setInterval(() => setClockNow(new Date()), 1000); return () => window.clearInterval(clock); }, []);
+  useEffect(() => {
+    if (!preachVibration || ![300, 120, 60, 0].includes(secondsLeft)) return;
+    if (secondsLeft !== 0 && !timerRunning) return;
+    if (firedTimerAlerts.includes(secondsLeft)) return;
+    setFiredTimerAlerts(previous => [...previous, secondsLeft]);
+    if ('vibrate' in navigator) navigator.vibrate(secondsLeft === 0 ? [250, 120, 250, 120, 400] : [180, 100, 180]);
+  }, [secondsLeft, timerRunning, preachVibration, firedTimerAlerts]);
   useEffect(() => { localStorage.setItem(KEYS.messages, JSON.stringify(messages)); }, [messages]);
   useEffect(() => { localStorage.setItem('meu-pulpito-message-folders-v1', JSON.stringify(messageFolders)); }, [messageFolders]);
   useEffect(() => { localStorage.setItem(KEYS.events, JSON.stringify(events)); }, [events]);
@@ -936,7 +954,7 @@ export default function App() {
     setActiveMessageId(id); setSectionIndex(0); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
   }
   function beginSlides(id: string) { setActiveMessageId(id); setSlideIndex(0); setPage('slides'); }
-  function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); }
+  function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); setFiredTimerAlerts([]); }
 
 
   async function submitAccessRequest() {
@@ -1937,18 +1955,25 @@ export default function App() {
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
-    return <div className={'preach-layout' + (preachFocusMode ? ' preach-focus-mode' : '')}>
-      <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
+    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
+      <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
-        <div className="preach-section"><span className="eyebrow">PARTE {sectionIndex + 1} DE {sections.length}</span><h1>{current?.title}</h1><p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{current?.text}</p></div>
-        <div className="preach-progress" aria-label={`Parte ${sectionIndex+1} de ${sections.length}`}><div style={{width:`${sections.length ? (sectionIndex+1)/sections.length*100 : 0}%`}}/></div>
-        <div className="preach-controls"><Button variant="secondary" onClick={() => setSectionIndex(value => Math.max(0,value - 1))} disabled={sectionIndex === 0}><ChevronLeft /> Anterior</Button><span>{sectionIndex + 1} / {sections.length}</span><Button onClick={() => setSectionIndex(value => Math.min(sections.length - 1,value + 1))} disabled={sectionIndex >= sections.length - 1}>Próximo <ChevronRight /></Button></div>
+        <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
+          {sections.map((section, index) => <button key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
+        </nav>
+        <div className="preach-continuous-reading">
+          {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
+            <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
+            <h1>{section.title}</h1>
+            <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
+          </section>)}
+        </div>
       </div>
-      <aside className={'timer-panel ' + timerTone}>
-        <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>
+      <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
+        <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
         <label>Duração <select value={duration} onChange={e => resetTimer(Number(e.target.value))}><option value={5}>5 minutos</option><option value={10}>10 minutos</option><option value={15}>15 minutos</option><option value={20}>20 minutos</option><option value={25}>25 minutos</option><option value={30}>30 minutos</option><option value={40}>40 minutos</option><option value={45}>45 minutos</option><option value={60}>60 minutos</option></select></label>
         <div className="timer-actions"><Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={16} /> : <Play size={16} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button><Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={16} /> Zerar</Button></div>
         {secondsLeft === 0 && <p className="timer-finished">Tempo encerrado</p>}
@@ -2740,6 +2765,22 @@ export default function App() {
     return <div className="page-stack">
       <section className="welcome-strip"><div className="welcome-strip-icon"><Settings size={28} /></div><div><h3>Seu aplicativo, do seu jeito</h3><p>Seus conteúdos ficam neste dispositivo e podem ser sincronizados com sua conta pessoal na nuvem.</p></div></section>
 
+      <section className="panel form-panel appearance-settings">
+        <span className="eyebrow">PERSONALIZAÇÃO</span>
+        <h3>Aparência do aplicativo</h3>
+        <p className="muted">Escolha como deseja visualizar o Meu Púlpito neste dispositivo. A preferência fica salva e não altera seus conteúdos.</p>
+        <div className="settings-actions">
+          <Button variant={appTheme === 'dark' ? 'primary' : 'secondary'} onClick={() => setAppTheme('dark')}>Tema escuro</Button>
+          <Button variant={appTheme === 'light' ? 'primary' : 'secondary'} onClick={() => setAppTheme('light')}>Tema claro</Button>
+        </div>
+
+        <div className="settings-actions">
+          <Button variant={preachVisualAlerts ? 'primary' : 'secondary'} onClick={() => setPreachVisualAlerts(value => !value)}>{preachVisualAlerts ? 'Alertas visuais ativados' : 'Ativar alertas visuais'}</Button>
+          <Button variant={preachVibration ? 'primary' : 'secondary'} onClick={() => setPreachVibration(value => !value)}>{preachVibration ? 'Vibração ativada' : 'Ativar vibração'}</Button>
+        </div>
+        <p className="muted">Alertas aos 5, 2 e 1 minuto e ao finalizar. A vibração depende do suporte do aparelho e do navegador.</p>
+      </section>
+
       <section className="panel form-panel">
         <span className="eyebrow">ACESSO AO MEU PÚLPITO</span>
         <h3>Solicitar autorização de uso</h3>
@@ -2827,7 +2868,7 @@ export default function App() {
     </section></main>;
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-theme={appTheme}>
     <aside className="sidebar">
       <div className="brand"><div className="brand-icon"><BookOpen size={24} /></div><div><strong>Meu Púlpito</strong><small>PREPARAÇÃO E PALAVRA</small></div></div>
       <div className="sidebar-label">MENU PRINCIPAL</div>
