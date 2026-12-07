@@ -29,7 +29,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,ico,png,webmanifest}'],
         runtimeCaching: [
           {
-            urlPattern: /\/data\/(onbv|jfaal|ntbbr|bpm|blpt)\.json$/,
+            urlPattern: /\/data\/(onbv|jfaal|ntbbr|bpm|tb1917)\.json$/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'meu-pulpito-biblias-locais-v2',
