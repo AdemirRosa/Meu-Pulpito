@@ -1466,50 +1466,66 @@ export default function App() {
     chunks.forEach(chunk=>{pdfBytes.set(chunk,cursor);cursor+=chunk.length;});
     return new Blob([pdfBytes],{type:'application/pdf'});
   }
-  function downloadMessagePdf(item: Message) {
-    const blob = buildMessagePdf([item]);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = (item.title || 'mensagem').replace(/[^a-z0-9]+/gi, '-') + '.pdf'; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  async function downloadMessagePdf(item: Message) {
+    try {
+      const blob=await buildMessagePdf([item]);
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=(item.title||'mensagem').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-')+'.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar PDF editorial.',error);
+      window.alert('Não foi possível gerar o PDF agora. Tente novamente.');
+    }
   }
   async function shareMessagePdfWhatsApp(item: Message) {
-    const blob = buildMessagePdf([item]);
-    const file = new File([blob], (item.title || 'mensagem') + '.pdf', { type: 'application/pdf' });
-    const text = 'Mensagem: ' + (item.title || 'Mensagem') + (item.reference ? ' — ' + item.reference : '');
     try {
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: item.title || 'Meu Púlpito', text });
-        return;
+      const blob=await buildMessagePdf([item]);
+      const file=new File([blob],(item.title||'mensagem')+'.pdf',{type:'application/pdf'});
+      const shareText='Mensagem: '+(item.title||'Mensagem')+(item.reference?' — '+item.reference:'');
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try { await navigator.share({files:[file],title:item.title||'Meu Púlpito',text:shareText});return; }
+        catch(error){if(error instanceof Error&&error.name==='AbortError')return;}
       }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=(item.title||'mensagem')+'.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+      window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank','noopener,noreferrer');
+      window.alert('O PDF foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
+    } catch(error) {
+      console.error('Falha ao preparar PDF para WhatsApp.',error);
+      window.alert('Não foi possível preparar o PDF para compartilhar. Tente novamente.');
     }
-    downloadMessagePdf(item);
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
-    window.alert('O PDF foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
   }
-  function downloadAllMessagesPdf() {
-    if (!messages.length) { window.alert('Ainda não há mensagens para exportar.'); return; }
-    const blob = buildMessagePdf(messages);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = 'meu-pulpito-biblioteca.pdf'; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  async function downloadAllMessagesPdf() {
+    if(!messages.length){window.alert('Ainda não há mensagens para exportar.');return;}
+    try {
+      const blob=await buildMessagePdf(messages);
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='meu-pulpito-biblioteca.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar PDF da biblioteca.',error);
+      window.alert('Não foi possível gerar o PDF da biblioteca. Tente novamente.');
+    }
   }
   async function shareAllMessagesPdfWhatsApp() {
-    if (!messages.length) { window.alert('Ainda não há mensagens para compartilhar.'); return; }
-    const blob = buildMessagePdf(messages);
-    const file = new File([blob], 'meu-pulpito-biblioteca.pdf', { type: 'application/pdf' });
+    if(!messages.length){window.alert('Ainda não há mensagens para compartilhar.');return;}
     try {
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Biblioteca Meu Púlpito', text: 'Biblioteca de mensagens do Meu Púlpito' });
-        return;
+      const blob=await buildMessagePdf(messages);
+      const file=new File([blob],'meu-pulpito-biblioteca.pdf',{type:'application/pdf'});
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try { await navigator.share({files:[file],title:'Biblioteca Meu Púlpito',text:'Biblioteca de mensagens do Meu Púlpito'});return; }
+        catch(error){if(error instanceof Error&&error.name==='AbortError')return;}
       }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='meu-pulpito-biblioteca.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+      window.open('https://wa.me/?text='+encodeURIComponent('Minha biblioteca de mensagens do Meu Púlpito está em PDF.'),'_blank','noopener,noreferrer');
+      window.alert('O PDF da biblioteca foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
+    } catch(error) {
+      console.error('Falha ao preparar biblioteca em PDF.',error);
+      window.alert('Não foi possível preparar o PDF da biblioteca. Tente novamente.');
     }
-    downloadAllMessagesPdf();
-    window.open('https://wa.me/?text=' + encodeURIComponent('Minha biblioteca de mensagens do Meu Púlpito está em PDF.'), '_blank', 'noopener,noreferrer');
-    window.alert('O PDF da biblioteca foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
   }
 
   function exportMessageFile(item: Message) {
