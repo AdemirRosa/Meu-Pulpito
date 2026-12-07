@@ -15,13 +15,13 @@ Aplicativo pessoal para organizar mensagens, estudos bíblicos e a preparação 
 - Editor de esboços com introdução, tópicos, versículos, explicações, aplicações, ilustrações e conclusão.
 - Modo pregação com navegação entre seções e cronômetro visual.
 - Prévia de apresentação em slides.
-- Catálogo das seis traduções solicitadas (ARC, ARA, NVI, NBV, ACF e NVT), com situação de licenciamento, titular identificado e links oficiais para consulta ou pedido de autorização. As edições protegidas só serão ativadas no leitor após a confirmação da licença e de uma fonte autorizada.
+- Catálogo das traduções comerciais solicitadas (ARC, ARA, NVI, NBV, ACF, NVT, NTLH, KJA e KJF), com situação de licenciamento, titular identificado e links oficiais para consulta ou pedido de autorização. As edições protegidas só serão ativadas no leitor após a confirmação da licença e de uma fonte autorizada.
 - A edição Biblica® Open Nova Bíblia Viva 2007 (ONBV) está integrada ao leitor com texto local completo, comparação e pesquisa em toda a Bíblia. O arquivo oficial USFM é convertido durante o build, com SHA-256 fixado e validado contra o ZIP conferido; o processo verifica 66 livros, 1.189 capítulos e 31.105 versículos. A fonte Open.Bible informa Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional (CC BY-SA 4.0), copyright © 2007, 2010 Biblica, Inc. O leitor exibe os créditos e o link oficial; o arquivo ONBV é armazenado em cache após o primeiro acesso para leitura offline. A edição aberta ONBV não é apresentada como automaticamente idêntica à edição comercial NBV.
-- Leitor bíblico conectado à API aberta Midvash para ALM1911, BL, BLPT, BPM, NVA e TFT, e aos arquivos locais oficiais ONBV, JFAAL e NTB-BR: lista de livros, navegação por capítulos, busca por referência, filtro de palavras no capítulo, comparação entre traduções abertas e favoritos. BLPT e TFT exibem somente os 27 livros do Novo Testamento.
-- Pesquisa textual em todas as traduções abertas integradas: a pesquisa local percorre ONBV e JFAAL; nas versões da Midvash, os capítulos são consultados em lotes de até 50 referências. A busca confirma palavras inteiras e limita BLPT/TFT ao Novo Testamento.
+- Leitor bíblico conectado à API aberta Midvash para ALM1911, BL, BPM, NVA e ONBV, e aos arquivos locais JFAAL, NTB-BR e Tradução Brasileira de 1917: lista de livros, navegação por capítulos, busca por referência, filtro de palavras no capítulo, comparação entre traduções abertas e favoritos. O seletor mantém somente versões completas, com Antigo e Novo Testamento.
+- Pesquisa textual em todas as traduções abertas integradas: a pesquisa local percorre ONBV, JFAAL, NTB-BR e TB 1917; nas versões da Midvash, os capítulos são consultados em lotes de até 50 referências. A busca confirma palavras inteiras.
 - Biblioteca de estudos bíblicos organizada por tema, referência e método, com edição, busca e conversão de estudo em esboço de pregação.
 - Assistente de estudo: prepara um roteiro de pesquisa para copiar no ChatGPT; a resposta pode ser colada no estudo e guardada no dispositivo.
-- Traduções abertas integradas no leitor: Almeida 1911 (ALM1911), Bíblia Livre (BL), Bíblia Livre Para Todos (BLPT, somente NT), Bíblia Portuguesa Mundial (BPM), João Ferreira de Almeida Atualizada Livre (JFAAL), Bíblia Nova Versão de Acesso Livre (NVA), Biblica® Open Nova Bíblia Viva 2007 (ONBV) e Tradução para Tradutores (TFT, somente NT) e Nova Tradução BibliaTodo (NTB-BR, Bíblia completa). A Nova Tradução BibliaTodo (NTB-BR) está integrada ao leitor a partir do pacote USFM oficial, com atribuição e preservação integral do texto. O Novo Testamento Almeida 1819 Atualizada (NT-A1819A) está catalogado separadamente como somente NT, mas não é redistribuído por estar sob CC BY-NC-ND 3.0.
+- Traduções abertas integradas no leitor: Almeida 1911 (ALM1911), Bíblia Livre (BL), Bíblia Portuguesa Mundial (BPM), João Ferreira de Almeida Atualizada Livre (JFAAL), Bíblia Nova Versão de Acesso Livre (NVA), Biblica® Open Nova Bíblia Viva 2007 (ONBV), Nova Tradução BibliaTodo (NTB-BR) e Tradução Brasileira de 1917 (TB 1917). Todas contêm Antigo e Novo Testamento. A NTB-BR está integrada a partir do pacote USFM oficial, com atribuição e preservação integral do texto.
 - Cache local dos livros e capítulos já consultados para leitura offline posterior.
 - Caderno pessoal de referências bíblicas, identificando a tradução associada a cada anotação.
 - Agenda de compromissos.
@@ -37,18 +37,15 @@ Aplicativo pessoal para organizar mensagens, estudos bíblicos e a preparação 
 |---|---|---|---|
 | ALM1911 | Almeida 1911 | 66 livros | Domínio público |
 | BL | Bíblia Livre (Almeida 1819) | 66 livros | CC BY 4.0 Brasil |
-| BLPT | Bíblia Livre Para Todos | 27 livros — somente NT | CC BY-SA 4.0 |
 | BPM | Bíblia Portuguesa Mundial | 66 livros | Domínio público |
 | JFAAL | João Ferreira de Almeida Atualizada Livre | 66 livros | CC BY 3.0 Brasil |
 | NVA | Bíblia Nova Versão de Acesso Livre | 66 livros | CC BY-SA 4.0 |
 | ONBV | Biblica® Open Nova Bíblia Viva 2007 | 66 livros | CC BY-SA 4.0 |
-| TFT | A Bíblia Sagrada, Tradução para Tradutores | 27 livros — somente NT | CC BY-SA 4.0 |
-| NTB-BR | Nova Tradução BibliaTodo | 66 livros | Acordo gratuito de uso e distribuição digital; importação pendente |
-| NT-A1819A | Novo Testamento Almeida 1819 Atualizada | 27 livros — somente NT | CC BY-NC-ND 3.0; leitura pública, sem redistribuição ou adaptação sem permissão |
+| NTB-BR | Nova Tradução BibliaTodo | 66 livros | Licença gratuita de uso e distribuição digital, com atribuição |
+| TB 1917 | Tradução Brasileira (1917) | 66 livros | Domínio público |
 
-- O catálogo da Midvash lista sete versões em português; JFAAL foi adicionada como fonte aberta independente, com sua própria atribuição. A cobertura e a sigla de cada versão são exibidas no seletor.
-- BLPT e TFT têm somente o Novo Testamento. O leitor filtra os livros automaticamente e não apresenta essas edições como Bíblias completas.
-- NT-A1819A também contém somente os 27 livros do Novo Testamento. Sua licença CC BY-NC-ND 3.0 não autoriza adaptação; por isso está no catálogo informativo, mas não foi importada nem convertida para o formato interno do leitor. A integração depende de permissão específica.
+- A API Midvash oferece sete versões em português, mas o Meu Púlpito exibe apenas as cinco que contêm os dois testamentos: ALM1911, BL, BPM, NVA e ONBV. BLPT e TFT foram retiradas do catálogo do leitor por conterem somente o Novo Testamento. O NT-A1819A, também parcial e com licença que não permite adaptação, não é exibido.
+- A Tradução Brasileira de 1917 foi adicionada como edição completa em domínio público. O pacote usado informa ano 1917 e Public Domain; o build fixa o commit e valida o hash Git do arquivo, os 66 livros, 39 livros do Antigo Testamento, 27 do Novo e 1.189 capítulos.
 - JFAAL: texto atualizado a partir da edição de Almeida de 1911, com atualização principalmente auxiliada por IA segundo a documentação do projeto. O build baixa uma revisão fixa do repositório `BibliaJFAAL/JFAAL`, valida 66 livros, 1.189 capítulos e 31.102 versículos e converte o JSON para o formato local do leitor. Crédito: Marcos Cristiano Alves Ferreira, setembro de 2024; CC BY 3.0 Brasil.
 - NTB-BR: a página oficial da BibliaTodo autoriza distribuição digital em aplicativos e leitura offline, sem royalties, preservando o texto e a atribuição. A versão está no catálogo como pendente até que o arquivo JSON/USFM oficial seja importado. Crédito oficial: “Bíblia Sagrada, Nova Tradução BibliaTodo (NTB-BR). Publicada por BibliaTodo Bible Society, selo editorial da BibliaTodo LLC.”
 - A edição “Novo Testamento: Versão Fácil de Ler” do World Bible Translation Center não é redistribuída integralmente: a permissão pública consultada limita a citação sem autorização escrita a 50 versículos.
@@ -61,6 +58,14 @@ Aplicativo pessoal para organizar mensagens, estudos bíblicos e a preparação 
 - Licença do texto: Creative Commons BY-SA 4.0. A atribuição é exibida no leitor. A apresentação digital converte a estrutura USFM para leitura por versículos; marcações editoriais, notas de rodapé e instruções de diagramação não são exibidas como texto bíblico.
 - `npm run dev` e `npm run build` executam `scripts/build-onbv.mjs` e `scripts/build-jfaal.mjs`. Os scripts baixam fontes oficiais fixadas, validam licenças, estrutura e contagens de livros/capítulos/versículos e interrompem a compilação se a validação falhar.
 
+### Fonte e reprodução da Tradução Brasileira (1917)
+
+- Registro da Digital Bible Society: https://arc.dbs.org/data/scripture/PORTB1/index.html
+- O registro identifica a Tradução Brasileira de 1917 como cânon protestante completo e domínio público.
+- Pacote de texto utilizado: https://github.com/nehemiaharchives/bbl/tree/df9c98ae79293ca5acd9f4290c446432dfba35ba/resources/bblpacks
+- O manifesto do pacote informa o nome “Tradução Brasileira”, ano 1917 e “Public Domain”. O build valida o hash Git do ZIP, os 66 livros, os 39 livros do Antigo Testamento, os 27 do Novo e 1.189 capítulos.
+- A atribuição e a indicação de domínio público ficam nos metadados do arquivo local.
+
 ### Fonte e reprodução da JFAAL
 
 - Fonte do projeto: https://github.com/BibliaJFAAL/JFAAL
@@ -68,12 +73,12 @@ Aplicativo pessoal para organizar mensagens, estudos bíblicos e a preparação 
 - Licença do texto: Creative Commons Atribuição 3.0 Brasil (CC BY 3.0 BR). Crédito: Marcos Cristiano Alves Ferreira, setembro de 2024.
 - O build valida 66 livros, 1.189 capítulos e 31.102 versículos antes de gerar `public/data/jfaal.json`. O texto é preservado; apenas a estrutura é normalizada para o leitor.
 
-### Fonte e condições da NTB-BR pendente
+### Fonte e condições da NTB-BR
 
 - Fonte oficial: https://www.bibliatodo.org/pt/ntb-br/
 - A BibliaTodo autoriza a distribuição digital do texto integral em sites e aplicativos, inclusive leitura offline, sem royalties, desde que o texto e a atribuição sejam preservados e comentários/acréscimos sejam distinguidos.
 - Crédito oficial: “Bíblia Sagrada, Nova Tradução BibliaTodo (NTB-BR). Publicada por BibliaTodo Bible Society, selo editorial da BibliaTodo LLC. https://www.bibliatodo.org/pt/ntb-br/”.
-- O arquivo JSON oficial para integração ainda precisa ser importado; por isso a NTB-BR aparece no catálogo como pendente e não está disponível no seletor de leitura.
+- O build importa o pacote USFM oficial, preserva o texto e valida os 66 livros e 1.189 capítulos antes de gerar o arquivo local.
 
 ## Publicação da versão PWA
 
