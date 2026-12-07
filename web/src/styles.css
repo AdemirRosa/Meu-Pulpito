@@ -979,39 +979,36 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .preach-clock strong { color:#f4c542; font:600 15px 'DM Sans',sans-serif; letter-spacing:1px; font-variant-numeric:tabular-nums; }
 .preach-clock small { color:#a5afbd; font-size:9px; text-transform:capitalize; }
 .timer-alert-caption { color:#f4c542; font-size:10px; font-weight:800; letter-spacing:1.2px; }
-.timer-alert-pulse { animation: preach-timer-pulse 1.8s ease-in-out infinite; }
-.preach-layout.preach-accent-red .timer-alert-pulse { border-color:#d92332; box-shadow:0 0 0 1px rgba(217,35,50,.35),0 0 22px rgba(217,35,50,.28); }
-.preach-layout.preach-accent-gold .timer-alert-pulse { border-color:#f4c542; box-shadow:0 0 0 1px rgba(244,197,66,.35),0 0 22px rgba(244,197,66,.25); }
-@keyframes preach-timer-pulse {
-  0%,100% { transform:scale(1); filter:brightness(1); }
-  50% { transform:scale(1.012); filter:brightness(1.22); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .timer-alert-pulse { animation:none; }
-}
-@media (max-width:760px) {
-  .preach-clock { margin:0; }
-  .preach-clock strong { font-size:13px; }
-  .preach-clock small { font-size:8px; }
-}
-
-.preach-layout.timer-alert-pulse::after {
+/* Alerta aos cinco minutos: pulsa somente a iluminação vermelha das bordas */
+.preach-layout.timer-alert-glow::after {
   content:"";
   position:fixed;
   inset:0;
   z-index:999;
   pointer-events:none;
-  border:5px solid #d92332;
+  border:6px solid #ff1f38;
   border-radius:3px;
-  animation: preach-edge-pulse 1.8s ease-in-out infinite;
+  opacity:.42;
+  box-shadow:inset 0 0 28px rgba(255,31,56,.52),0 0 28px rgba(255,31,56,.62);
+  animation:preach-red-light-pulse 1.25s ease-in-out infinite;
 }
-.preach-layout.preach-accent-gold.timer-alert-pulse::after { border-color:#f4c542; }
-@keyframes preach-edge-pulse {
-  0%,100% { opacity:.32; box-shadow:inset 0 0 14px currentColor,0 0 12px currentColor; }
-  50% { opacity:1; box-shadow:inset 0 0 28px currentColor,0 0 25px currentColor; }
+@keyframes preach-red-light-pulse {
+  0%,100% {
+    opacity:.38;
+    box-shadow:inset 0 0 22px rgba(255,31,56,.48),0 0 22px rgba(255,31,56,.55);
+  }
+  50% {
+    opacity:1;
+    box-shadow:inset 0 0 46px rgba(255,31,56,.82),0 0 48px rgba(255,31,56,.95),0 0 76px rgba(255,31,56,.55);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .preach-layout.timer-alert-pulse::after { animation:none; opacity:.7; }
+  .preach-layout.timer-alert-glow::after { animation:none; opacity:.85; }
+}
+@media (max-width:760px) {
+  .preach-clock { margin:0; }
+  .preach-clock strong { font-size:13px; }
+  .preach-clock small { font-size:8px; }
 }
 
 /* Leitura contínua vertical — padrão do Modo Pregação */
@@ -1170,4 +1167,739 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .bible-verses-list { padding:8px 13px 16px; }
   .editor-page .editor-toolbar { flex-wrap:wrap; }
   .topic-editor { padding:13px; }
+}
+
+
+/* Ajustes finais — experiência móvel centralizada e navegação compacta */
+.mobile-more-backdrop,
+.mobile-more-sheet { display:none; }
+
+@media (max-width:760px) {
+  html, body, #root { width:100%; min-width:320px; max-width:100%; }
+  /* clip evita criar um ancestral de rolagem que quebra position:sticky no Safari iOS */
+  body { overflow-x:clip; overflow-y:visible; }
+  .app-shell { width:100%; min-height:100dvh; overflow-x:clip; overflow-y:visible; }
+  .main-area { width:100%; max-width:100%; min-width:0; flex:1 1 100%; }
+  .topbar {
+    width:100%; min-width:0; min-height:0; padding:15px 14px 13px;
+    flex-direction:column; align-items:center; justify-content:center;
+    gap:9px; text-align:center;
+  }
+  .topbar > div:first-child { width:100%; min-width:0; }
+  .topbar h1 { font-size:clamp(19px,5vw,23px); line-height:1.25; overflow-wrap:anywhere; }
+  .topbar-actions { width:100%; min-width:0; justify-content:center; flex-wrap:wrap; gap:8px; }
+  .topbar-actions .button { max-width:100%; white-space:normal; }
+  .page-content {
+    width:100%; max-width:100%; min-width:0; margin:0 auto;
+    padding:16px 12px calc(88px + env(safe-area-inset-bottom));
+  }
+  .page-content > *, .page-stack > * { min-width:0; max-width:100%; }
+  .page-stack { width:100%; min-width:0; gap:16px; }
+  .panel, .welcome-card, .welcome-strip, .stat-card, .quick-card,
+  .message-card, .note-card, .study-card, .folder-card, .topic-editor,
+  .bible-reader-body, .study-ai-box, .art-studio-preview {
+    width:100%; max-width:100%; min-width:0; margin-inline:auto;
+  }
+  .panel { padding:15px; }
+  .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .quick-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .content-columns { grid-template-columns:minmax(0,1fr); gap:13px; }
+  .message-grid, .study-library-grid { grid-template-columns:minmax(0,1fr); }
+  .form-row, .topic-editor .form-row, .reader-controls-grid,
+  .art-upload-grid { grid-template-columns:minmax(0,1fr); }
+  .section-heading { align-items:flex-start; flex-wrap:wrap; gap:9px; }
+  .section-heading > *, .field-label, .list-main { min-width:0; }
+  .field-label input, .field-label textarea, .field-label select,
+  .timer-panel select, .search-box, .search-box input {
+    width:100%; max-width:100%; min-width:0;
+  }
+  .settings-actions {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    width:100%; min-width:0; gap:8px;
+  }
+  .settings-actions .button {
+    width:100%; min-width:0; min-height:44px; padding:8px 6px;
+    white-space:normal; line-height:1.25; text-align:center;
+  }
+  .editor-toolbar {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:center; gap:8px;
+  }
+  .editor-toolbar > :first-child { justify-self:start; }
+  .editor-toolbar > :last-child { justify-self:end; }
+  .save-hint {
+    grid-column:1 / -1; order:initial; width:100%;
+    justify-content:center; text-align:center; line-height:1.4;
+  }
+  .topic-editor { padding:12px; }
+  .topic-add-below .button { width:100%; white-space:normal; }
+  .reader-reference-search, .reader-tools-row {
+    width:100%; min-width:0; align-items:stretch; flex-direction:column;
+  }
+  .reader-reference-search .button { width:100%; }
+  .reader-chapter-search { width:100%; min-width:0; }
+  .reader-passage-heading { width:100%; min-width:0; align-items:center; text-align:center; }
+  .bible-verse-main, .bible-compare-row, .bible-compare-heading { min-width:0; }
+  .bible-verse-main p, .bible-compare-row p { overflow-wrap:anywhere; }
+  .preach-layout {
+    width:auto; max-width:none; min-width:0;
+    margin:-16px -12px calc(-88px - env(safe-area-inset-bottom));
+    padding:15px 12px calc(100px + env(safe-area-inset-bottom));
+    grid-template-columns:minmax(0,1fr); gap:14px;
+  }
+  .preach-top { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:9px; text-align:center; }
+  .preach-top > * { min-width:0; max-width:100%; }
+  .preach-content { width:100%; min-width:0; min-height:0; }
+  .preach-message-title { width:100%; min-width:0; text-align:center; }
+  .preach-section {
+    width:100%; min-width:0; align-items:center; justify-content:flex-start;
+    text-align:center; padding:23px 8px;
+  }
+  .preach-section h1 { max-width:100%; font-size:clamp(26px,7vw,34px); overflow-wrap:anywhere; }
+  .preach-section p { width:100%; max-width:100%; font-size:16px; overflow-wrap:anywhere; }
+  .preach-controls { width:100%; flex-wrap:wrap; justify-content:center; text-align:center; }
+  .preach-controls > * { min-width:0; }
+  .timer-panel { width:100%; min-width:0; align-self:stretch; }
+  .timer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .timer-actions .button { width:100%; min-width:0; white-space:normal; }
+  .slide-canvas { width:100%; max-width:100%; min-width:0; }
+  .slide-canvas h1, .slide-canvas p { overflow-wrap:anywhere; }
+  .mobile-nav {
+    position:fixed; z-index:20; left:0; right:0; bottom:0;
+    width:100%; height:calc(66px + env(safe-area-inset-bottom));
+    display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+    align-items:stretch; justify-content:stretch; gap:0;
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    background:rgba(15,20,29,.97); border-top:1px solid #2a3442;
+    backdrop-filter:blur(16px);
+  }
+  .mobile-nav button {
+    width:100%; min-width:0; max-width:100%; padding:4px 1px;
+    border:0; border-radius:9px; background:transparent; color:#8995a5;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:4px; overflow:hidden;
+  }
+  .mobile-nav button svg { width:19px; height:19px; flex:0 0 auto; }
+  .mobile-nav button small {
+    display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap; font-size:8px; line-height:1.1;
+  }
+  .mobile-nav button.mobile-active { color:#f4c542; background:rgba(244,197,66,.08); }
+  .mobile-more-backdrop {
+    display:block; position:fixed; inset:0; z-index:30;
+    background:rgba(0,0,0,.56); backdrop-filter:blur(4px);
+  }
+  .mobile-more-sheet {
+    display:grid; position:fixed; z-index:31;
+    left:50%; bottom:calc(76px + env(safe-area-inset-bottom));
+    transform:translateX(-50%); width:min(520px,calc(100vw - 24px));
+    max-height:min(70dvh,560px); overflow:auto;
+    padding:17px; gap:14px; border:1px solid var(--line);
+    border-radius:18px; background:var(--paper); color:inherit;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+  }
+  .mobile-more-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .mobile-more-heading h3 { margin:3px 0 0; font:600 20px 'Playfair Display',Georgia,serif; }
+  .mobile-more-close {
+    width:36px; height:36px; flex:0 0 auto; display:grid; place-items:center;
+    border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit;
+  }
+  .mobile-more-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .mobile-more-item {
+    min-width:0; min-height:52px; display:flex; align-items:center; gap:9px;
+    padding:10px; border:1px solid var(--line); border-radius:11px;
+    background:rgba(127,140,160,.06); color:inherit; text-align:left;
+    font:600 11px 'DM Sans',sans-serif;
+  }
+  .mobile-more-item svg { flex:0 0 auto; width:18px; height:18px; color:var(--gold); }
+  .mobile-more-item span { min-width:0; overflow-wrap:anywhere; }
+  .mobile-more-item.mobile-more-active { border-color:var(--gold); background:rgba(244,197,66,.10); }
+}
+@media (max-width:390px) {
+  .page-content { padding-left:10px; padding-right:10px; }
+  .panel { padding:13px; }
+  .topbar { padding-left:10px; padding-right:10px; }
+  .mobile-more-grid { grid-template-columns:1fr 1fr; }
+  .settings-actions { grid-template-columns:minmax(0,1fr); }
+  .settings-actions .button { min-height:42px; }
+  .mobile-nav button small { font-size:7px; }
+}
+
+
+/* Modo Pregação — correção específica para telas estreitas */
+@media (max-width:760px) {
+  .preach-layout {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:14px !important;
+    min-width:0 !important;
+    max-width:none !important;
+    box-sizing:border-box !important;
+    overflow-x:clip !important;
+    background:#080a0f !important;
+  }
+  .preach-top,
+  .preach-content,
+  .preach-message-title,
+  .preach-reading-tools,
+  .preach-section-nav,
+  .preach-continuous-reading,
+  .preach-layout > .timer-panel {
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  .preach-top { flex:0 0 auto; }
+  .preach-content {
+    display:flex !important;
+    flex:0 0 auto !important;
+    flex-direction:column !important;
+    align-self:stretch !important;
+    overflow:visible !important;
+  }
+  .preach-message-title {
+    position:sticky !important;
+    left:auto !important;
+    right:auto !important;
+    margin:0 !important;
+    overflow:hidden !important;
+    text-align:center !important;
+  }
+  .preach-message-title h2 {
+    width:100%;
+    max-width:100%;
+    font-size:clamp(16px,4.8vw,20px) !important;
+    line-height:1.3 !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+  }
+  .preach-reading-tools { justify-content:center; flex-wrap:wrap; gap:7px; }
+  .preach-section-nav {
+    display:flex !important;
+    flex-wrap:nowrap !important;
+    overflow-x:auto !important;
+    overscroll-behavior-x:contain;
+  }
+  .preach-continuous-reading {
+    display:flex !important;
+    flex:0 0 auto !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    gap:14px !important;
+    overflow:visible !important;
+    padding:10px 0 24px !important;
+  }
+  .preach-continuous-reading .preach-section {
+    display:flex !important;
+    flex:0 0 auto !important;
+    flex-direction:column !important;
+    align-items:stretch !important;
+    justify-content:flex-start !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:100% !important;
+    min-height:0 !important;
+    box-sizing:border-box !important;
+    padding:22px 16px !important;
+    margin:0 auto !important;
+    background:#0e1219 !important;
+    text-align:left !important;
+    overflow:hidden !important;
+  }
+  .preach-continuous-reading .preach-section h1 {
+    width:100%;
+    max-width:100%;
+    margin:10px 0 18px !important;
+    font-size:clamp(23px,6.4vw,29px) !important;
+    line-height:1.25 !important;
+    text-align:center !important;
+    white-space:normal !important;
+    overflow-wrap:anywhere !important;
+  }
+  .preach-continuous-reading .preach-section p {
+    width:100%;
+    max-width:100% !important;
+    margin:0;
+    font-size:clamp(17px,4.8vw,21px) !important;
+    line-height:1.65 !important;
+    white-space:pre-wrap !important;
+    overflow-wrap:anywhere !important;
+    word-break:normal !important;
+    text-align:left !important;
+  }
+  .preach-layout > .timer-panel {
+    position:static !important;
+    inset:auto !important;
+    align-self:stretch !important;
+    flex:0 0 auto !important;
+    margin:0 0 10px !important;
+    background:#111923 !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-continuous-reading .preach-section { padding:19px 13px !important; }
+  .preach-continuous-reading .preach-section h1 { font-size:23px !important; }
+  .preach-continuous-reading .preach-section p { font-size:17px !important; }
+}
+
+
+/* Modo Pregação móvel — cronômetro acessível durante toda a leitura */
+@media (max-width:760px) {
+  .preach-layout > .preach-top { order:1; }
+  .preach-layout > .timer-panel {
+    order:2 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    z-index:18 !important;
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto auto !important;
+    grid-template-areas:
+      "caption time actions"
+      "duration duration duration"
+      "alert alert alert" !important;
+    align-items:center !important;
+    gap:7px 9px !important;
+    width:100% !important;
+    padding:10px 12px !important;
+    margin:0 !important;
+    border:1px solid rgba(244,197,66,.28) !important;
+    border-radius:12px !important;
+    background:rgba(17,25,35,.97) !important;
+    box-shadow:0 8px 22px rgba(0,0,0,.3) !important;
+    backdrop-filter:blur(14px);
+  }
+  .preach-layout > .preach-content { order:3 !important; }
+  .preach-layout > .timer-panel > .eyebrow {
+    grid-area:caption;
+    margin:0;
+    font-size:9px;
+    line-height:1.2;
+  }
+  .preach-layout > .timer-panel > strong {
+    grid-area:time;
+    font-size:clamp(25px,7vw,31px) !important;
+    line-height:1;
+    white-space:nowrap;
+  }
+  .preach-layout > .timer-panel > label {
+    grid-area:duration;
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    margin:0;
+    font-size:10px;
+  }
+  .preach-layout > .timer-panel > label select {
+    width:auto;
+    min-width:118px;
+    max-width:55%;
+    min-height:34px;
+    padding:5px 8px;
+    font-size:11px;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    grid-area:actions;
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-end;
+    gap:5px;
+    min-width:0;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    min-width:0;
+    min-height:34px;
+    padding:6px 8px;
+    font-size:10px;
+    white-space:nowrap;
+  }
+  .preach-layout > .timer-panel > .timer-alert-caption {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+    font-size:9px;
+  }
+  .preach-layout > .timer-panel > .timer-finished {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+  }
+  .preach-layout .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 105px) !important;
+    z-index:16 !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-areas:
+      "caption time"
+      "actions actions"
+      "duration duration"
+      "alert alert" !important;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    justify-content:stretch;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    flex:1 1 0;
+  }
+}
+
+
+/* Identificação da mensagem fixa fora da coluna de leitura */
+.preach-layout {
+  grid-template-areas:
+    "top top"
+    "title timer"
+    "content timer";
+  grid-template-rows:auto auto minmax(0,1fr);
+}
+.preach-layout > .preach-top { grid-area:top; }
+.preach-layout > .preach-message-title {
+  grid-area:title;
+  position:sticky;
+  top:0;
+  align-self:start;
+  display:grid;
+  gap:10px;
+}
+.preach-layout > .timer-panel { grid-area:timer; }
+.preach-layout > .preach-content { grid-area:content; }
+.preach-message-reference,
+.preach-message-theme { display:grid; gap:3px; min-width:0; }
+.preach-message-reference .eyebrow,
+.preach-message-theme .eyebrow {
+  display:block;
+  margin:0;
+  font-size:9px;
+  line-height:1.2;
+  letter-spacing:.13em;
+  color:#b9a06c;
+}
+.preach-message-reference strong {
+  color:#f4e8d1;
+  font-size:14px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.preach-message-theme h2 {
+  margin:0;
+  color:#f4c542;
+  font:600 21px/1.3 'Playfair Display',Georgia,serif;
+  overflow-wrap:anywhere;
+}
+.app-shell[data-theme="light"] .preach-message-reference strong { color:#263445; }
+.app-shell[data-theme="light"] .preach-message-theme h2 { color:#765a25; }
+
+@media (max-width:760px) {
+  .preach-layout {
+    grid-template-areas:none !important;
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  .preach-layout > .preach-top { order:1 !important; }
+  .preach-layout > .timer-panel { order:2 !important; }
+  .preach-layout > .preach-message-title {
+    order:3 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 105px) !important;
+    z-index:16 !important;
+    width:100% !important;
+    min-width:0 !important;
+    padding:10px 13px !important;
+    margin:0 !important;
+    gap:7px !important;
+    background:rgba(8,10,15,.98) !important;
+    border:1px solid rgba(244,197,66,.38) !important;
+    border-radius:12px !important;
+    box-shadow:0 8px 22px rgba(0,0,0,.32) !important;
+    backdrop-filter:blur(14px);
+  }
+  .app-shell[data-theme="light"] .preach-layout > .preach-message-title {
+    background:rgba(255,255,255,.98) !important;
+  }
+  .preach-message-reference .eyebrow,
+  .preach-message-theme .eyebrow { font-size:8px; }
+  .preach-message-reference strong { font-size:12px; }
+  .preach-message-theme h2 { font-size:clamp(16px,4.5vw,19px); line-height:1.25; }
+  .preach-layout > .preach-content { order:4 !important; }
+  .preach-continuous-reading .preach-section { scroll-margin-top:220px !important; }
+}
+
+
+/* Safari iOS: manter a barra de tempo e a identificação da pregação durante a leitura */
+@media (max-width:760px) {
+  .preach-layout {
+    overflow-x:clip !important;
+    overflow-y:visible !important;
+  }
+  .preach-layout > .preach-top { order:1 !important; }
+  .preach-layout > .timer-panel {
+    order:2 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    z-index:30 !important;
+  }
+  .preach-layout > .preach-message-title {
+    order:3 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 112px) !important;
+    z-index:29 !important;
+    align-self:stretch !important;
+    display:grid !important;
+    width:100% !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  .preach-layout > .preach-content { order:4 !important; }
+  .preach-layout > .preach-content,
+  .preach-layout > .preach-message-title,
+  .preach-layout > .timer-panel {
+    flex-shrink:0 !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:230px !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 148px) !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:265px !important;
+  }
+}
+
+
+/* Refinamento móvel — cabeçalho compacto no topo e relógio junto ao cronômetro */
+.timer-readouts {
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+  min-width:0;
+}
+.timer-remaining { display:grid; gap:4px; min-width:0; }
+.timer-remaining > strong {
+  font:600 42px 'Playfair Display',Georgia,serif;
+  color:#d7bd8d;
+  font-variant-numeric:tabular-nums;
+}
+.preach-current-time {
+  display:grid;
+  gap:4px;
+  justify-items:end;
+  text-align:right;
+  white-space:nowrap;
+}
+.preach-current-time .eyebrow { font-size:9px; }
+.preach-current-time strong {
+  color:#f4c542;
+  font:600 20px 'DM Sans',sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.5px;
+}
+@media (max-width:760px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto auto auto !important;
+    grid-template-areas:
+      "caption time clock actions"
+      "duration duration duration duration"
+      "alert alert alert alert" !important;
+    gap:6px 8px !important;
+    padding:8px 10px !important;
+    top:calc(env(safe-area-inset-top, 0px) + 4px) !important;
+  }
+  .preach-layout > .timer-panel > .timer-readouts,
+  .preach-layout > .timer-panel .timer-remaining {
+    display:contents !important;
+  }
+  .preach-layout > .timer-panel .timer-remaining > .eyebrow {
+    grid-area:caption;
+    align-self:center;
+    font-size:8px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel .timer-remaining > strong {
+    grid-area:time;
+    align-self:center;
+    font-size:clamp(29px,8.2vw,34px) !important;
+    font-weight:700 !important;
+    line-height:1.05;
+    letter-spacing:.2px;
+  }
+  .preach-layout > .timer-panel .preach-current-time {
+    grid-area:clock;
+    align-self:center;
+    gap:2px;
+  }
+  .preach-layout > .timer-panel .preach-current-time .eyebrow {
+    font-size:7px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel .preach-current-time strong {
+    font-size:13px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel > label {
+    grid-area:duration;
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin:0;
+    font-size:9px;
+    line-height:1.1;
+  }
+  .preach-layout > .timer-panel > label select {
+    min-width:104px;
+    max-width:58%;
+    min-height:30px;
+    padding:4px 7px;
+    font-size:10px;
+  }
+  .preach-layout > .timer-panel > .timer-actions {
+    grid-area:actions;
+    display:flex;
+    flex-wrap:nowrap;
+    justify-content:flex-end;
+    gap:4px;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button {
+    min-width:0;
+    min-height:30px;
+    padding:5px 6px;
+    font-size:9px;
+    gap:3px;
+  }
+  .preach-layout > .timer-panel > .timer-actions .button svg {
+    width:13px;
+    height:13px;
+  }
+  .preach-layout > .timer-panel > .timer-alert-caption,
+  .preach-layout > .timer-panel > .timer-finished {
+    grid-area:alert;
+    margin:0;
+    text-align:center;
+    font-size:8px;
+    line-height:1.1;
+  }
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 82px) !important;
+    grid-template-columns:minmax(0,.78fr) minmax(0,1.5fr) !important;
+    align-items:center !important;
+    gap:7px !important;
+    padding:7px 9px !important;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference,
+  .preach-layout > .preach-message-title .preach-message-theme {
+    min-width:0;
+    gap:2px;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference .eyebrow,
+  .preach-layout > .preach-message-title .preach-message-theme .eyebrow {
+    font-size:7px;
+    line-height:1.1;
+  }
+  .preach-layout > .preach-message-title .preach-message-reference strong {
+    font-size:10px;
+    line-height:1.2;
+  }
+  .preach-layout > .preach-message-title .preach-message-theme h2 {
+    font-size:clamp(13px,3.8vw,16px);
+    line-height:1.15;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:160px !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .timer-panel {
+    grid-template-columns:minmax(0,1fr) auto auto auto !important;
+    grid-template-areas:
+      "caption time clock actions"
+      "duration duration duration duration"
+      "alert alert alert alert" !important;
+  }
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 82px) !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:160px !important;
+  }
+}
+
+/* Preparação de conteúdo bíblico para uso offline */
+.offline-bible-tools {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin-top:12px;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:rgba(245,247,249,.72);
+}
+.offline-bible-status {
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  min-width:0;
+}
+.offline-bible-status > div { min-width:0; }
+.offline-bible-status strong {
+  display:block;
+  color:var(--navy);
+  font-size:11px;
+  line-height:1.35;
+}
+.offline-bible-status small {
+  display:block;
+  margin-top:3px;
+  color:var(--muted);
+  font-size:10px;
+  line-height:1.55;
+}
+.offline-bible-dot {
+  width:8px;
+  height:8px;
+  flex:0 0 8px;
+  margin-top:4px;
+  border-radius:50%;
+  background:#98a2ae;
+}
+.offline-bible-dot.ready {
+  background:#4f9b71;
+  box-shadow:0 0 0 3px rgba(79,155,113,.13);
+}
+.offline-bible-dot.preparing {
+  background:#c5a56c;
+  box-shadow:0 0 0 3px rgba(197,165,108,.15);
+  animation:offline-bible-pulse 1.2s ease-in-out infinite;
+}
+.offline-bible-dot.error { background:#b45d5d; }
+@keyframes offline-bible-pulse {
+  50% { box-shadow:0 0 0 6px rgba(197,165,108,.06); }
+}
+.app-shell[data-theme="dark"] .offline-bible-tools {
+  background:#141c27;
+  border-color:#303b4b;
+}
+.app-shell[data-theme="dark"] .offline-bible-status strong { color:#f1f4f8; }
+.app-shell[data-theme="dark"] .offline-bible-status small { color:#a5afbd; }
+.bible-reader-panel.reader-night .offline-bible-tools {
+  background:#17263a;
+  border-color:#34445a;
+}
+.bible-reader-panel.reader-night .offline-bible-status strong { color:#edf1f7; }
+.bible-reader-panel.reader-night .offline-bible-status small { color:#aab8ca; }
+@media (max-width:760px) {
+  .offline-bible-tools { align-items:stretch; flex-direction:column; }
+  .offline-bible-tools > .button { width:100%; }
 }

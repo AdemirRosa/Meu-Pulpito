@@ -6,7 +6,7 @@ import {
   ArrowLeft, BookMarked, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   ChevronRight, Clock3, Download, FileText, Home, Library, Lightbulb,
   MonitorPlay, NotebookPen, Pause, Play, Plus, Presentation, RotateCcw,
-  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle
+  Search, Settings, MoreHorizontal, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
@@ -32,14 +32,72 @@ type BibleTextSearchResult = { book: { name: string; abbrev: { pt: string; en: s
 type LocalBibleBook = { code: string; slug: string; name: string; nameEn: string; short: string; testament: 'old' | 'new'; chapters: string[][] };
 type LocalBibleData = { version: string; title: string; copyright: string; license: string; licenseUrl: string; sourceUrl: string; sourceArchiveSha256?: string; sourceCommit?: string; sourceSha256?: string; note?: string; books: LocalBibleBook[] };
 type BackupVersion = { id: number; created_at: string; snapshot_reason: string; payload: Record<string, unknown> };
+type LocalMessageSnapshot = { id: string; savedAt: string; messages: Message[] };
+type PendingCloudSync = { userId: string; payload: Record<string, unknown>; baseUpdatedAt: string | null; queuedAt: string };
+type CloudSyncMeta = { userId: string; updatedAt: string };
+type CachedAccessApproval = { userId: string; email: string; status: 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing'; checkedAt: string };
+type CloudWriteResult = { status: 'saved'; updatedAt: string } | { status: 'offline' } | { status: 'conflict' } | { status: 'error'; message: string };
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
   objective: string; context: string; observations: string; interpretation: string;
   application: string; conclusion: string; aiResponse: string; updatedAt: string;
 };
 
-const KEYS = { messages: 'meu-pulpito-messages-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
+const KEYS = { messages: 'meu-pulpito-messages-v1', draft: 'meu-pulpito-unsaved-draft-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
+const LOCAL_MESSAGE_HISTORY_KEY = 'meu-pulpito-message-history-v1';
+const PENDING_CLOUD_SYNC_PREFIX = 'meu-pulpito-pending-cloud-sync-v1:';
+const CLOUD_SYNC_META_PREFIX = 'meu-pulpito-cloud-sync-meta-v1:';
+const ACCESS_APPROVAL_CACHE_PREFIX = 'meu-pulpito-access-approval-v1:';
+function loadCachedAccessApproval(userId: string, email: string): CachedAccessApproval | null {
+  try {
+    const raw = localStorage.getItem(ACCESS_APPROVAL_CACHE_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as CachedAccessApproval;
+    return value?.userId === userId && value.email === email ? value : null;
+  } catch { return null; }
+}
+function saveCachedAccessApproval(userId: string, email: string, status: CachedAccessApproval['status']) {
+  try { localStorage.setItem(ACCESS_APPROVAL_CACHE_PREFIX + userId, JSON.stringify({ userId, email, status, checkedAt: new Date().toISOString() } satisfies CachedAccessApproval)); }
+  catch { /* o acesso online continua funcionando mesmo sem cache local */ }
+}
+function loadPendingCloudSync(userId: string): PendingCloudSync | null {
+  try {
+    const raw = localStorage.getItem(PENDING_CLOUD_SYNC_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as PendingCloudSync;
+    return value?.userId === userId && value.payload && typeof value.payload === 'object' ? value : null;
+  } catch { return null; }
+}
+function queuePendingCloudSync(userId: string, payload: Record<string, unknown>) {
+  const existing = loadPendingCloudSync(userId);
+  const meta = loadCloudSyncMeta(userId);
+  const pending: PendingCloudSync = { userId, payload, baseUpdatedAt: existing ? existing.baseUpdatedAt : (meta?.updatedAt ?? null), queuedAt: existing?.queuedAt || new Date().toISOString() };
+  try { localStorage.setItem(PENDING_CLOUD_SYNC_PREFIX + userId, JSON.stringify(pending)); return true; }
+  catch { return false; }
+}
+function clearPendingCloudSync(userId: string) {
+  try { localStorage.removeItem(PENDING_CLOUD_SYNC_PREFIX + userId); } catch { /* mantém a cópia local principal */ }
+}
+function loadCloudSyncMeta(userId: string): CloudSyncMeta | null {
+  try {
+    const raw = localStorage.getItem(CLOUD_SYNC_META_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as CloudSyncMeta;
+    return value?.userId === userId && typeof value.updatedAt === 'string' ? value : null;
+  } catch { return null; }
+}
+function saveCloudSyncMeta(userId: string, updatedAt: string) {
+  try { localStorage.setItem(CLOUD_SYNC_META_PREFIX + userId, JSON.stringify({ userId, updatedAt } satisfies CloudSyncMeta)); }
+  catch { /* a sincronização continua; a próxima abertura fará nova conferência */ }
+}
 const BIBLE_API = 'https://api.midvash.com/v1';
+const LOCAL_BIBLE_VERSION_IDS = ['onbv', 'jfaal', 'ntbbr', 'bpm', 'blpt'] as const;
+const LOCAL_BIBLE_CACHE_NAME = 'meu-pulpito-biblias-locais';
+const API_BIBLE_CACHE_NAME = 'meu-pulpito-bible-content';
+const BIBLE_BOOKS_API_URL = BIBLE_API + '/books';
+function isLocalBibleVersion(versionId: string) { return (LOCAL_BIBLE_VERSION_IDS as readonly string[]).includes(versionId); }
+function localBibleAssetUrl(versionId: string) { return new URL(import.meta.env.BASE_URL + 'data/' + encodeURIComponent(versionId) + '.json', window.location.origin).toString(); }
+function apiBibleChapterUrl(versionId: string, bookSlug: string, chapter: number) { return BIBLE_API + '/' + encodeURIComponent(versionId) + '/' + encodeURIComponent(bookSlug) + '/' + chapter + '?locale=pt-br'; }
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
   { id: 'almeida-livre', label: 'Bíblia Livre (Almeida 1819)', short: 'BL', testament: 'both', books: 66, chapters: 1189, license: 'CC BY 4.0 Brasil', source: 'https://api.midvash.com/v1/versions/almeida-livre', description: 'Atualizada a partir da tradução de 1819; exige atribuição.' },
@@ -107,6 +165,71 @@ function loadData<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
 }
+const LAST_PAGE_KEY = 'meu-pulpito-last-page-v1';
+const ACTIVE_MESSAGE_KEY = 'meu-pulpito-active-message-v1';
+const PREACH_SECTION_KEY = 'meu-pulpito-preach-section-v1';
+const PREACH_DURATION_KEY = 'meu-pulpito-preach-duration-v1';
+const PREACH_SECONDS_KEY = 'meu-pulpito-preach-seconds-v1';
+const SLIDE_INDEX_KEY = 'meu-pulpito-slide-index-v1';
+function loadLastPage(): Page {
+  const savedPage = loadData<Page | null>(LAST_PAGE_KEY, null);
+  const draft = loadData<Message | null>(KEYS.draft, null);
+  const validPages: Page[] = ['home', 'dashboard', 'messages', 'editor', 'bible', 'favorites', 'artstudio', 'studies', 'agenda', 'notes', 'history', 'settings', 'preach', 'slides', 'exports'];
+  if (!savedPage || !validPages.includes(savedPage)) return draft ? 'editor' : 'home';
+  if (savedPage === 'editor' && !draft) return 'messages';
+  if (savedPage === 'preach' || savedPage === 'slides') {
+    const activeId = loadData<string>(ACTIVE_MESSAGE_KEY, '');
+    const localMessages = loadData<Message[]>(KEYS.messages, []);
+    if (!activeId || (localMessages.length > 0 && !localMessages.some(message => message.id === activeId))) return 'messages';
+  }
+  return savedPage;
+}
+function persistMessagesLocally(messages: Message[]) {
+  const serialized = JSON.stringify(messages);
+  const current = localStorage.getItem(KEYS.messages);
+  if (current && current !== serialized) {
+    try {
+      const previous = JSON.parse(current) as Message[];
+      if (Array.isArray(previous) && previous.length) {
+        const history = loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []);
+        const snapshot: LocalMessageSnapshot = { id: makeId(), savedAt: new Date().toISOString(), messages: previous };
+        const nextHistory = [snapshot, ...history].slice(0, 3);
+        try {
+          localStorage.setItem(LOCAL_MESSAGE_HISTORY_KEY, JSON.stringify(nextHistory));
+        } catch {
+          try { localStorage.setItem(LOCAL_MESSAGE_HISTORY_KEY, JSON.stringify(nextHistory.slice(0, 1))); } catch { /* mantém o salvamento principal */ }
+        }
+      }
+    } catch { /* ignora uma cópia anterior inválida e preserva o salvamento atual */ }
+  }
+  localStorage.setItem(KEYS.messages, serialized);
+}
+
+function mergeMessages(localMessages: Message[], cloudMessages: Message[]) {
+  const byId = new Map<string, Message>();
+  const timestamp = (item: Message) => {
+    const value = Date.parse(item.updatedAt || item.date || '');
+    return Number.isFinite(value) ? value : 0;
+  };
+  cloudMessages.forEach(item => byId.set(item.id, item));
+  localMessages.forEach(item => {
+    const cloudItem = byId.get(item.id);
+    if (!cloudItem || timestamp(item) > timestamp(cloudItem)) byId.set(item.id, item);
+  });
+  return Array.from(byId.values()).sort((a, b) => timestamp(b) - timestamp(a));
+}
+
+function hasNewerLocalMessages(localMessages: Message[], cloudMessages: Message[]) {
+  const cloudById = new Map(cloudMessages.map(item => [item.id, item]));
+  return localMessages.some(item => {
+    const cloudItem = cloudById.get(item.id);
+    if (!cloudItem) return true;
+    const localTime = Date.parse(item.updatedAt || item.date || '') || 0;
+    const cloudTime = Date.parse(cloudItem.updatedAt || cloudItem.date || '') || 0;
+    return localTime > cloudTime;
+  });
+}
+
 function blankTopic(): Topic {
   return { id: makeId(), title: '', verse: '', explanation: '', application: '', illustration: '' };
 }
@@ -139,10 +262,13 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 
 ];
 
+const mobilePrimaryNavIds: Page[] = ['home', 'messages', 'bible', 'studies', 'agenda'];
+
 export default function App() {
-  const [page, setPage] = useState<Page>('home');
+  const [page, setPage] = useState<Page>(() => loadLastPage());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
-  const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
+  const preachAccent = 'red';
   const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
   const [preachVisualAlerts, setPreachVisualAlerts] = useState(() => localStorage.getItem('meu-pulpito-preach-visual-alerts-v1') !== 'false');
   const [clockNow, setClockNow] = useState(() => new Date());
@@ -169,7 +295,11 @@ export default function App() {
   const [syncReady, setSyncReady] = useState(false);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [syncConflict, setSyncConflict] = useState(false);
+  const [syncRetryCount, setSyncRetryCount] = useState(0);
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
+  const [localMessageHistory, setLocalMessageHistory] = useState<LocalMessageSnapshot[]>(() => loadData(LOCAL_MESSAGE_HISTORY_KEY, []));
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [restoringBackupId, setRestoringBackupId] = useState<number | null>(null);
@@ -229,6 +359,8 @@ export default function App() {
   const [compareMeta, setCompareMeta] = useState<BiblePassageMeta | null>(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState('');
+  const [offlineBibleStatus, setOfflineBibleStatus] = useState<'checking' | 'ready' | 'missing' | 'preparing' | 'error'>('checking');
+  const [offlineBibleMessage, setOfflineBibleMessage] = useState('Verificando disponibilidade offline...');
   const [favoriteVerses, setFavoriteVerses] = useState<BibleFavorite[]>(() => loadData(KEYS.favorites, []));
   const [favoriteFolders, setFavoriteFolders] = useState<string[]>(() => loadData('meu-pulpito-favorite-folders-v1', ['Geral', 'Pregações', 'Fé', 'Família', 'Oração', 'Salvação']));
   const [activeFavoriteFolder, setActiveFavoriteFolder] = useState('Todas');
@@ -277,20 +409,20 @@ export default function App() {
   const [studyConclusion, setStudyConclusion] = useState('');
   const [studyAiResponse, setStudyAiResponse] = useState('');
   const [studyPromptPreview, setStudyPromptPreview] = useState('');
-  const [draft, setDraft] = useState<Message | null>(null);
+  const [draft, setDraft] = useState<Message | null>(() => loadData<Message | null>(KEYS.draft, null));
   const [draftVerseText, setDraftVerseText] = useState('');
   const [draftVerseStatus, setDraftVerseStatus] = useState('');
   const [draftVerseLoading, setDraftVerseLoading] = useState(false);
   const [draftVerseLoadedReference, setDraftVerseLoadedReference] = useState('');
-  const [activeMessageId, setActiveMessageId] = useState('');
+  const [activeMessageId, setActiveMessageId] = useState(() => loadData(ACTIVE_MESSAGE_KEY, ''));
   const [search, setSearch] = useState('');
-  const [duration, setDuration] = useState(30);
-  const [secondsLeft, setSecondsLeft] = useState(30 * 60);
+  const [duration, setDuration] = useState(() => loadData(PREACH_DURATION_KEY, 30));
+  const [secondsLeft, setSecondsLeft] = useState(() => loadData(PREACH_SECONDS_KEY, 30 * 60));
   const [timerRunning, setTimerRunning] = useState(false);
-  const [sectionIndex, setSectionIndex] = useState(0);
+  const [sectionIndex, setSectionIndex] = useState(() => loadData(PREACH_SECTION_KEY, 0));
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
-  const [slideIndex, setSlideIndex] = useState(0);
+  const [slideIndex, setSlideIndex] = useState(() => loadData(SLIDE_INDEX_KEY, 0));
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState(today());
   const [eventTime, setEventTime] = useState('');
@@ -303,7 +435,12 @@ export default function App() {
   const [verseNote, setVerseNote] = useState('');
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
-  useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
+  useEffect(() => { try { localStorage.setItem(LAST_PAGE_KEY, JSON.stringify(page)); } catch { /* mantém a navegação atual */ } }, [page]);
+  useEffect(() => { try { localStorage.setItem(ACTIVE_MESSAGE_KEY, JSON.stringify(activeMessageId)); } catch { /* mantém a mensagem atual */ } }, [activeMessageId]);
+  useEffect(() => { try { localStorage.setItem(PREACH_SECTION_KEY, JSON.stringify(sectionIndex)); } catch { /* mantém a seção atual */ } }, [sectionIndex]);
+  useEffect(() => { try { localStorage.setItem(PREACH_DURATION_KEY, JSON.stringify(duration)); } catch { /* mantém a duração atual */ } }, [duration]);
+  useEffect(() => { try { localStorage.setItem(PREACH_SECONDS_KEY, JSON.stringify(secondsLeft)); } catch { /* mantém o cronômetro atual */ } }, [secondsLeft]);
+  useEffect(() => { try { localStorage.setItem(SLIDE_INDEX_KEY, JSON.stringify(slideIndex)); } catch { /* mantém o slide atual */ } }, [slideIndex]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
   useEffect(() => { const clock = window.setInterval(() => setClockNow(new Date()), 1000); return () => window.clearInterval(clock); }, []);
@@ -314,7 +451,22 @@ export default function App() {
     setFiredTimerAlerts(previous => [...previous, secondsLeft]);
     if ('vibrate' in navigator) navigator.vibrate(secondsLeft === 0 ? [250, 120, 250, 120, 400] : [180, 100, 180]);
   }, [secondsLeft, timerRunning, preachVibration, firedTimerAlerts]);
-  useEffect(() => { localStorage.setItem(KEYS.messages, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => {
+    try {
+      persistMessagesLocally(messages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+    } catch (error) {
+      console.error('Não foi possível guardar a biblioteca localmente.', error);
+    }
+  }, [messages]);
+  useEffect(() => {
+    try {
+      if (draft) localStorage.setItem(KEYS.draft, JSON.stringify(draft));
+      else localStorage.removeItem(KEYS.draft);
+    } catch (error) {
+      console.error('Não foi possível guardar o rascunho localmente.', error);
+    }
+  }, [draft]);
   useEffect(() => { localStorage.setItem('meu-pulpito-message-folders-v1', JSON.stringify(messageFolders)); }, [messageFolders]);
   useEffect(() => { localStorage.setItem(KEYS.events, JSON.stringify(events)); }, [events]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preaching-history-v1', JSON.stringify(preachingHistory)); }, [preachingHistory]);
@@ -333,6 +485,38 @@ export default function App() {
   useEffect(() => { localStorage.setItem(KEYS.favorites, JSON.stringify(favoriteVerses)); }, [favoriteVerses]);
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
+  useEffect(() => {
+    let retryTimer: number | undefined;
+    const handleOnline = () => {
+      setIsOnline(true); setSyncReady(false);
+      setCloudStatus('Conexão restaurada. Conferindo alterações pendentes...');
+      setSyncRetryCount(value => value + 1);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setCloudStatus('Sem internet. Suas alterações continuam salvas neste dispositivo.');
+    };
+    const retryWhenVisible = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        if (retryTimer) window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => {
+          setIsOnline(true); setSyncReady(false);
+          setSyncRetryCount(value => value + 1);
+        }, 300);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', retryWhenVisible);
+    document.addEventListener('visibilitychange', retryWhenVisible);
+    return () => {
+      if (retryTimer) window.clearTimeout(retryTimer);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', retryWhenVisible);
+      document.removeEventListener('visibilitychange', retryWhenVisible);
+    };
+  }, []);
   useEffect(() => {
     let mounted = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -358,15 +542,26 @@ export default function App() {
     async function checkAccess() {
       if (!authUser) { setAccessApprovalStatus('missing'); return; }
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
+      const email = (authUser.email || '').toLowerCase();
+      const cached = loadCachedAccessApproval(authUser.id, email);
+      if (!isOnline || !navigator.onLine) {
+        setAccessApprovalStatus(cached?.status || 'error');
+        return;
+      }
       setAccessApprovalStatus('checking');
-      const { data, error } = await supabase.from('access_requests').select('status').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase.from('access_requests').select('status').eq('email', email).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
-      if (error) { setAccessApprovalStatus('error'); return; }
-      setAccessApprovalStatus(data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing');
+      if (error) {
+        setAccessApprovalStatus(cached?.status || 'error');
+        return;
+      }
+      const status = data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing';
+      saveCachedAccessApproval(authUser.id, email, status);
+      setAccessApprovalStatus(status);
     }
     void checkAccess();
     return () => { active = false; };
-  }, [authUser?.id, authUser?.email]);
+  }, [authUser?.id, authUser?.email, isOnline, syncRetryCount]);
 
   useEffect(() => {
     if (authUser?.id === ADMIN_USER_ID) void loadAccessRequests();
@@ -390,6 +585,39 @@ export default function App() {
     setBackupHistory((data || []) as BackupVersion[]);
   }
 
+  async function writeCloudBackup(payload: Record<string, unknown>): Promise<CloudWriteResult> {
+    if (!authUser) return { status: 'error', message: 'Entre na sua conta para sincronizar.' };
+    if (!queuePendingCloudSync(authUser.id, payload)) return { status: 'error', message: 'Não foi possível guardar a fila de sincronização neste dispositivo. Libere espaço no navegador e tente novamente.' };
+    if (!navigator.onLine) return { status: 'offline' };
+    const pending = loadPendingCloudSync(authUser.id);
+    const baseUpdatedAt = pending ? pending.baseUpdatedAt : (loadCloudSyncMeta(authUser.id)?.updatedAt ?? null);
+    const { data: current, error: readError } = await supabase.from('user_backups').select('updated_at').eq('user_id', authUser.id).maybeSingle();
+    if (readError) return { status: 'error', message: readError.message };
+    if ((current && (!baseUpdatedAt || current.updated_at !== baseUpdatedAt)) || (!current && baseUpdatedAt)) {
+      setSyncConflict(true);
+      return { status: 'conflict' };
+    }
+    const { data: saved, error } = await supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).select('updated_at').single();
+    if (error) return { status: 'error', message: error.message };
+    if (!saved?.updated_at) return { status: 'error', message: 'A nuvem não confirmou a data da atualização.' };
+    saveCloudSyncMeta(authUser.id, saved.updated_at);
+    clearPendingCloudSync(authUser.id);
+    setSyncConflict(false);
+    return { status: 'saved', updatedAt: saved.updated_at };
+  }
+  function restoreLocalMessageSnapshot(snapshot: LocalMessageSnapshot) {
+    if (!window.confirm('Recuperar esta cópia local? A biblioteca atual será guardada antes da restauração.')) return;
+    try {
+      persistMessagesLocally(snapshot.messages);
+      setMessages(snapshot.messages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+      setCloudStatus('Cópia local recuperada neste dispositivo.');
+      if (authUser && syncReady) setCloudStatus(isOnline ? 'Cópia local recuperada. Preparando sincronização segura...' : 'Cópia local recuperada e aguardando internet para sincronizar.');
+    } catch {
+      window.alert('Não foi possível recuperar esta cópia local.');
+    }
+  }
+
   async function restoreBackupVersion(version: BackupVersion) {
     if (!authUser) return;
     const confirmed = window.confirm('Restaurar esta versão? O conteúdo atual será preservado no histórico antes da restauração.');
@@ -398,16 +626,7 @@ export default function App() {
     setCloudError('');
     setSyncReady(false);
     const payload = version.payload;
-    const { error } = await supabase.from('user_backups').upsert(
-      { user_id: authUser.id, payload },
-      { onConflict: 'user_id' }
-    );
-    if (error) {
-      setCloudError(error.message);
-      setCloudStatus('Não foi possível restaurar esta versão.');
-      setRestoringBackupId(null);
-      return;
-    }
+
     if (Array.isArray(payload.messages)) setMessages(payload.messages as Message[]);
     if (Array.isArray(payload.events)) setEvents(payload.events as AgendaEvent[]);
     if (Array.isArray(payload.notes)) setNotes(payload.notes as Note[]);
@@ -416,84 +635,144 @@ export default function App() {
     if (Array.isArray(payload.favoriteFolders)) setFavoriteFolders(payload.favoriteFolders as string[]);
     if (Array.isArray(payload.studies)) setSavedStudies(payload.studies as StudyRecord[]);
     setSyncReady(true);
-    setCloudStatus('Versão anterior restaurada e sincronizada.');
+    setCloudStatus(isOnline ? 'Versão anterior restaurada neste dispositivo. Preparando sincronização...' : 'Versão restaurada neste dispositivo e aguardando internet para sincronizar.');
     setRestoringBackupId(null);
     await refreshBackupHistory();
   }
 
   useEffect(() => {
-    if (!authUser) { setSyncReady(false); return; }
+    if (!authUser) { setSyncReady(false); setSyncConflict(false); return; }
     let active = true;
     async function loadCloudBackup() {
+      if (!isOnline || !navigator.onLine) {
+        setCloudError('');
+        setCloudStatus('Sem internet. Seus dados locais estão disponíveis; alterações serão sincronizadas quando a conexão voltar.');
+        setSyncReady(true);
+        return;
+      }
+      const pending = loadPendingCloudSync(authUser!.id);
+      if (pending) {
+        setCloudStatus('Enviando alterações que ficaram pendentes...');
+        const result = await writeCloudBackup(pending.payload);
+        if (!active) return;
+        if (result.status === 'saved') {
+          setCloudError('');
+          setCloudStatus('Alterações pendentes sincronizadas com sucesso.');
+          const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+          if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+          await refreshBackupHistory();
+        } else if (result.status === 'conflict') {
+          setCloudError('A cópia na nuvem foi alterada em outro dispositivo desde a última sincronização. Seus dados locais foram preservados e a nuvem não foi sobrescrita.');
+          setCloudStatus('Sincronização pausada para proteger seus dados.');
+        } else if (result.status === 'offline') {
+          setCloudStatus('Sem internet. As alterações continuam na fila deste dispositivo.');
+        } else {
+          setCloudError(result.message);
+          setCloudStatus('Não foi possível enviar as alterações pendentes. Elas continuam guardadas neste dispositivo.');
+        }
+        setSyncReady(true);
+        return;
+      }
       setCloudStatus('Buscando seus dados na nuvem...');
       setCloudError('');
       const { data, error } = await supabase
         .from('user_backups')
-        .select('payload')
+        .select('payload, updated_at')
         .eq('user_id', authUser!.id)
         .maybeSingle();
       if (!active) return;
       if (error) {
         setCloudError(error.message);
-        setCloudStatus('Não foi possível acessar a nuvem. Verifique a configuração do banco.');
+        setCloudStatus('Não foi possível acessar a nuvem agora. Seus dados locais foram preservados e uma nova tentativa será feita ao reconectar.');
+        setSyncReady(true);
         return;
       }
+      setSyncConflict(false);
       if (data?.payload && typeof data.payload === 'object') {
+        if (data.updated_at) saveCloudSyncMeta(authUser!.id, data.updated_at);
         const cloud = data.payload as Record<string, unknown>;
-        if (Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]);
+        const cloudMessages = Array.isArray(cloud.messages) ? cloud.messages as Message[] : [];
+        const localMessages = loadData<Message[]>(KEYS.messages, messages);
+        const reconciledMessages = mergeMessages(localMessages, cloudMessages);
+        setMessages(reconciledMessages);
+        try {
+          persistMessagesLocally(reconciledMessages);
+          setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+        } catch (storageError) {
+          console.error('Não foi possível atualizar a cópia local conciliada.', storageError);
+        }
         if (Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]);
         if (Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]);
         if (Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]);
         if (Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]);
         if (Array.isArray(cloud.favoriteFolders) && cloud.favoriteFolders.length) setFavoriteFolders(cloud.favoriteFolders as string[]);
         if (Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]);
-        setCloudStatus('Biblioteca recuperada da nuvem.');
-      } else {
-        const initialPayload = {
-          messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies
-        };
-        const { error: saveError } = await supabase.from('user_backups').upsert(
-          { user_id: authUser!.id, payload: initialPayload },
-          { onConflict: 'user_id' }
-        );
-        if (!active) return;
-        if (saveError) {
-          setCloudError(saveError.message);
-          setCloudStatus('Não foi possível criar seu primeiro backup na nuvem.');
-          return;
+        if (hasNewerLocalMessages(localMessages, cloudMessages)) {
+          const result = await writeCloudBackup({ ...cloud, messages: reconciledMessages });
+          if (!active) return;
+          if (result.status === 'saved') setCloudStatus('Biblioteca local e nuvem conciliadas sem descartar mensagens.');
+          else if (result.status === 'conflict') {
+            setCloudError('A nuvem recebeu outra atualização durante a conferência. Suas mensagens locais foram preservadas.');
+            setCloudStatus('Conferência pausada para proteger seus dados.');
+          } else if (result.status === 'offline') setCloudStatus('Biblioteca local disponível; conciliação aguardando internet.');
+          else { setCloudError(result.message); setCloudStatus('As mensagens locais foram preservadas; a conciliação será repetida.'); }
+        } else {
+          setCloudStatus('Biblioteca recuperada e conferida com a cópia local.');
         }
-        setCloudStatus('Seus dados deste dispositivo foram enviados para a nuvem.');
+      } else {
+        const initialPayload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+        const result = await writeCloudBackup(initialPayload);
+        if (!active) return;
+        if (result.status === 'saved') setCloudStatus('Seus dados deste dispositivo foram enviados para a nuvem.');
+        else if (result.status === 'conflict') {
+          setCloudError('A nuvem mudou durante a criação do backup. Seus dados locais foram preservados e nenhum dado foi sobrescrito.');
+          setCloudStatus('Sincronização pausada para proteger seus dados.');
+        } else if (result.status === 'offline') setCloudStatus('Seus dados estão guardados neste dispositivo e aguardam internet.');
+        else { setCloudError(result.message); setCloudStatus('Não foi possível criar seu primeiro backup na nuvem. A cópia local foi preservada.'); }
       }
       if (active) {
-        const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
-        if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
-        await refreshBackupHistory();
+        if (!loadPendingCloudSync(authUser!.id)) {
+          const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+          if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+          await refreshBackupHistory();
+        }
         setSyncReady(true);
       }
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id]);
+  }, [authUser?.id, isOnline, syncRetryCount]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
+    const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+    if (!queuePendingCloudSync(authUser.id, payload)) {
+      setCloudError('Não foi possível guardar a fila de sincronização. Seus dados principais continuam salvos neste dispositivo.');
+      return;
+    }
+    if (!isOnline || !navigator.onLine) {
+      setCloudStatus('Sem internet. Alterações salvas neste dispositivo e aguardando sincronização.');
+      return;
+    }
+    if (syncConflict) return;
     const timer = window.setTimeout(async () => {
       setCloudStatus('Sincronizando alterações...');
-      const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      const { error } = await supabase.from('user_backups').upsert(
-        { user_id: authUser.id, payload },
-        { onConflict: 'user_id' }
-      );
-      if (error) {
-        setCloudError(error.message);
-        setCloudStatus('Falha na sincronização. Seus dados locais continuam guardados.');
-      } else {
+      const result = await writeCloudBackup(payload);
+      if (result.status === 'saved') {
         setCloudError('');
         setCloudStatus('Tudo sincronizado com a nuvem.');
+      } else if (result.status === 'offline') {
+        setCloudStatus('Sem internet. Alterações mantidas na fila deste dispositivo.');
+      } else if (result.status === 'conflict') {
+        setCloudError('A nuvem foi alterada em outro dispositivo. A sincronização foi pausada para evitar perda de dados.');
+        setCloudStatus('Conflito de versões: suas alterações locais estão protegidas.');
+      } else {
+        setCloudError(result.message);
+        setCloudStatus('Falha na sincronização. As alterações continuam guardadas para nova tentativa.');
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [authUser?.id, syncReady, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  }, [authUser?.id, syncReady, isOnline, syncConflict, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
 
   useEffect(() => {
     localStorage.setItem('meu-pulpito-art-bible-version-v1', JSON.stringify(artBibleVersion));
@@ -907,6 +1186,53 @@ export default function App() {
   const visibleBibleBooks = useMemo(() => readerVersionInfo.testament === 'new' ? bibleBooks.filter(book => book.testament === 'new') : bibleBooks, [bibleBooks, readerVersion]);
   const selectedBook = visibleBibleBooks.find(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug) ?? null;
   useEffect(() => {
+    if (page !== 'bible') return;
+    let active = true;
+    async function checkOfflineBibleAvailability() {
+      if (!booksLoaded || chapterLoading || !chapterData) {
+        setOfflineBibleStatus('checking');
+        setOfflineBibleMessage('Aguardando a passagem bíblica para verificar a disponibilidade offline...');
+        return;
+      }
+      if (typeof caches === 'undefined') {
+        setOfflineBibleStatus('error');
+        setOfflineBibleMessage('Este navegador não oferece armazenamento de conteúdo offline.');
+        return;
+      }
+      setOfflineBibleStatus('checking');
+      try {
+        const apiCache = await caches.open(API_BIBLE_CACHE_NAME);
+        const booksAvailable = Boolean(await apiCache.match(BIBLE_BOOKS_API_URL));
+        const primaryIsLocal = isLocalBibleVersion(readerVersion);
+        const primaryCache = primaryIsLocal ? await caches.open(LOCAL_BIBLE_CACHE_NAME) : apiCache;
+        const primaryUrl = primaryIsLocal ? localBibleAssetUrl(readerVersion) : apiBibleChapterUrl(readerVersion, selectedBookSlug, selectedChapter);
+        const primaryAvailable = Boolean(await primaryCache.match(primaryUrl));
+        let comparisonAvailable = true;
+        if (compareEnabled && compareVersion !== readerVersion) {
+          const comparisonIsLocal = isLocalBibleVersion(compareVersion);
+          const comparisonCache = comparisonIsLocal ? await caches.open(LOCAL_BIBLE_CACHE_NAME) : apiCache;
+          const comparisonUrl = comparisonIsLocal ? localBibleAssetUrl(compareVersion) : apiBibleChapterUrl(compareVersion, selectedBookSlug, selectedChapter);
+          comparisonAvailable = Boolean(await comparisonCache.match(comparisonUrl));
+        }
+        const available = booksAvailable && primaryAvailable && comparisonAvailable;
+        if (!active) return;
+        setOfflineBibleStatus(available ? 'ready' : 'missing');
+        if (available) {
+          const mainLabel = primaryIsLocal ? 'Bíblia completa ' + readerVersionInfo.short : chapterData.bookName + ' ' + chapterData.chapter + ' (' + readerVersionInfo.short + ')';
+          setOfflineBibleMessage(mainLabel + ' preparada neste dispositivo' + (compareEnabled ? ' com a tradução de comparação.' : '.'));
+        } else {
+          setOfflineBibleMessage('Ainda não preparado. Conecte-se à internet e toque no botão para guardar este conteúdo neste dispositivo.');
+        }
+      } catch {
+        if (!active) return;
+        setOfflineBibleStatus('error');
+        setOfflineBibleMessage('Não foi possível verificar o armazenamento offline neste navegador.');
+      }
+    }
+    void checkOfflineBibleAvailability();
+    return () => { active = false; };
+  }, [page, booksLoaded, chapterLoading, chapterData?.version, chapterData?.bookName, chapterData?.chapter, readerVersion, selectedBookSlug, selectedChapter, compareEnabled, compareVersion, readerVersionInfo.short]);
+  useEffect(() => {
     if (page !== 'bible' || !booksLoaded || visibleBibleBooks.length === 0) return;
     const selectedIsAvailable = visibleBibleBooks.some(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug);
     if (!selectedIsAvailable) {
@@ -933,11 +1259,26 @@ export default function App() {
   function openNewMessage() { setDraft(blankMessage()); setPage('editor'); }
   function openEditor(item: Message) { setDraft({ ...item, topics: item.topics.map(topic => ({ ...topic })) }); setPage('editor'); }
   function saveDraft() {
-    if (!draft || !draft.title.trim()) return;
+    if (!draft) return;
+    if (!draft.title.trim()) {
+      window.alert('Informe um título para a pregação antes de salvar.');
+      return;
+    }
     const saved = { ...draft, updatedAt: new Date().toISOString() };
-    setMessages(current => current.some(item => item.id === saved.id) ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current]);
+    const nextMessages = mergeMessages(messages, [saved]);
+    try {
+      persistMessagesLocally(nextMessages);
+      localStorage.removeItem(KEYS.draft);
+    } catch (error) {
+      window.alert('Não foi possível salvar neste dispositivo. Verifique o espaço disponível no navegador e tente novamente.');
+      return;
+    }
+    setMessages(nextMessages);
     setDraft(null);
     setPage('messages');
+    if (authUser && syncReady) {
+      setCloudStatus(isOnline ? 'Pregação salva neste dispositivo. Preparando sincronização...' : 'Pregação salva neste dispositivo e aguardando internet para sincronizar.');
+    }
   }
   function updateDraft(patch: Partial<Message>) { setDraft(current => current ? { ...current, ...patch } : current); }
   function updateTopic(id: string, patch: Partial<Topic>) {
@@ -945,8 +1286,19 @@ export default function App() {
   }
   function deleteMessage(id: string) {
     if (!window.confirm('Deseja excluir esta mensagem?')) return;
-    setMessages(current => current.filter(item => item.id !== id));
+    const nextMessages = messages.filter(item => item.id !== id);
+    try {
+      persistMessagesLocally(nextMessages);
+      setMessages(nextMessages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+    } catch {
+      window.alert('Não foi possível atualizar a biblioteca neste dispositivo. A mensagem não foi excluída.');
+      return;
+    }
     setEvents(current => current.map(event => event.messageId === id ? { ...event, messageId: '' } : event));
+    if (authUser && syncReady) {
+      setCloudStatus(isOnline ? 'Exclusão salva neste dispositivo. Preparando sincronização...' : 'Exclusão salva neste dispositivo e aguardando internet para sincronizar.');
+    }
   }
   function beginPreaching(id: string) {
     const item = messages.find(message => message.id === id);
@@ -1077,122 +1429,297 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
-  function buildMessagePdf(items: Message[]) {
-    const sourceLines: string[] = [];
-    items.forEach((item, index) => {
-      if (index) sourceLines.push('', '', '------------------------------------------------------------', '');
-      sourceLines.push(item.title || 'Mensagem sem título', item.reference || 'Sem referência bíblica', '');
-      sourceLines.push('INTRODUÇÃO', item.introduction || '', '');
-      item.topics.forEach((topic, i) => {
-        sourceLines.push('TÓPICO ' + (i + 1) + ': ' + (topic.title || ''), topic.verse || '', topic.explanation || '');
-        if (topic.application) sourceLines.push('Aplicação: ' + topic.application);
-        if (topic.illustration) sourceLines.push('Ilustração: ' + topic.illustration);
-        sourceLines.push('');
+  async function createEditorialCoverJpeg(item: Message): Promise<Uint8Array> {
+    const escapeXml = (value:string) => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    const wrapTitle = (value:string, limit=23) => {
+      const lines:string[]=[]; let line='';
+      (value||'Mensagem sem título').split(/\s+/).forEach(word=>{
+        if(line && (line+' '+word).length>limit){lines.push(line);line=word;}
+        else line=line?line+' '+word:word;
       });
-      sourceLines.push('CONCLUSÃO', item.conclusion || '');
-      if (item.notes?.trim()) sourceLines.push('', 'NOTAS PARTICULARES', item.notes);
-    });
-    const wrapped: string[] = [];
-    sourceLines.forEach(line => {
-      const words = line.split(/\s+/);
-      let current = '';
-      words.forEach(word => {
-        if (!word) return;
-        if (current && (current + ' ' + word).length > 88) {
-          wrapped.push(current); current = word;
-        } else current = current ? current + ' ' + word : word;
-      });
-      wrapped.push(current);
-    });
-    const pages: string[][] = [];
-    for (let i = 0; i < wrapped.length; i += 48) pages.push(wrapped.slice(i, i + 48));
-    if (!pages.length) pages.push(['Meu Púlpito']);
-    const pdfEscape = (value: string) => {
-      let result = '';
-      for (const char of value) {
-        const code = char.codePointAt(0) || 63;
-        let byte = code;
-        if (code > 255) {
-          const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
-          byte = cp1252[code] || 63;
-        }
-        if (byte === 40 || byte === 41 || byte === 92) result += '\\' + String.fromCharCode(byte);
-        else if (byte < 32 || byte > 126) result += '\\' + byte.toString(8).padStart(3, '0');
-        else result += String.fromCharCode(byte);
+      if(line) lines.push(line);
+      return lines.slice(0,4);
+    };
+    const titleLines=wrapTitle(item.title);
+    const titleSvg=titleLines.map((line,index)=>'<text x="88" y="'+(490+index*82)+'" fill="#fffaf0" font-family="Georgia,serif" font-size="65" font-weight="bold" letter-spacing="-1.4">'+escapeXml(line)+'</text>').join('');
+    const refY=490+titleLines.length*82+28;
+    const metaDate=escapeXml(item.date||'PREPARAÇÃO E PALAVRA');
+    const category=escapeXml((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'));
+    const reference=escapeXml(item.reference||'MENSAGEM BÍBLICA');
+    const storm=/tempest|mar\b|barco|vento|ondas|naufr|tormenta|chuva/i.test((item.title||'')+' '+(item.reference||''));
+    const stormArt='<g opacity=".98">'+
+      '<path d="M555 485 C650 370 770 410 820 330 C900 235 1040 270 1090 390 C1180 415 1220 510 1200 600 L1200 990 L530 990Z" fill="#102943"/>'+
+      '<path d="M650 530 C720 435 825 468 870 400 C950 330 1055 380 1080 485 C1150 505 1185 580 1170 665 L1170 900 L650 900Z" fill="#183750" opacity=".85"/>'+
+      '<path d="M1000 170 L1160 720 L940 720Z" fill="url(#goldBeam)" opacity=".48"/>'+
+      '<path d="M1140 130 L1050 700 L1195 700Z" fill="url(#goldBeam)" opacity=".28"/>'+
+      '<path d="M0 1050 C190 960 350 1000 520 1080 C700 1165 880 1030 1200 1080 L1200 1697 L0 1697Z" fill="#0b2943"/>'+
+      '<path d="M0 1150 C220 1045 360 1105 540 1170 C760 1250 950 1110 1200 1170 L1200 1697 L0 1697Z" fill="#123b57"/>'+
+      '<path d="M0 1300 C210 1190 370 1265 570 1325 C790 1390 1010 1265 1200 1325" fill="none" stroke="#52758a" stroke-width="8" opacity=".48"/>'+
+      '<path d="M0 1430 C250 1320 390 1410 600 1450 C820 1490 1020 1385 1200 1440" fill="none" stroke="#d5a34c" stroke-width="4" opacity=".48"/>'+
+      '<path d="M720 1215 L1000 1215 L960 1285 Q850 1320 760 1280Z" fill="#071523" stroke="#d6a64e" stroke-width="5"/>'+
+      '<path d="M858 1210 L858 880" stroke="#e6c47c" stroke-width="8"/>'+
+      '<path d="M870 905 L870 1180 L1015 1180Z" fill="#e8d9b5" opacity=".82"/>'+
+      '<path d="M845 945 L845 1180 L750 1180Z" fill="#c8d4d7" opacity=".68"/>'+
+      '<path d="M858 870 L858 815" stroke="#e6c47c" stroke-width="5"/>'+
+      '<circle cx="858" cy="810" r="13" fill="#e6c47c"/>'+
+      '<path d="M740 1320 C830 1285 930 1325 1010 1290" fill="none" stroke="#d9b76b" stroke-width="5" opacity=".65"/>'+
+      '<path d="M580 1510 C760 1440 930 1520 1110 1460" fill="none" stroke="#7893a1" stroke-width="5" opacity=".4"/>'+
+      '</g>';
+    const bibleArt='<g opacity=".98">'+
+      '<path d="M710 370 L1200 170 L1200 1260 L710 1450Z" fill="url(#goldBeam)" opacity=".2"/>'+
+      '<path d="M890 730 C990 650 1080 680 1200 740 L1200 1390 C1090 1300 980 1280 890 1370Z" fill="#d9c9a5" stroke="#e6c47c" stroke-width="9"/>'+
+      '<path d="M890 730 C810 655 720 685 620 745 L620 1390 C730 1300 815 1280 890 1370Z" fill="#f1e4c8" stroke="#e6c47c" stroke-width="9"/>'+
+      '<path d="M890 745 L890 1365" stroke="#987849" stroke-width="8"/>'+
+      '<path d="M650 820 Q770 760 850 830 M650 885 Q770 825 850 895 M650 950 Q770 890 850 960 M650 1015 Q770 955 850 1025 M930 830 Q1030 760 1160 820 M930 895 Q1030 825 1160 885 M930 960 Q1030 890 1160 950 M930 1025 Q1030 955 1160 1015" fill="none" stroke="#9d8968" stroke-width="5" opacity=".62"/>'+
+      '<path d="M600 1390 Q760 1300 890 1380 Q1030 1300 1200 1395 L1200 1500 Q1030 1410 890 1490 Q760 1410 600 1500Z" fill="#071523" stroke="#d6a64e" stroke-width="6"/>'+
+      '<path d="M770 610 L870 745 M1000 560 L910 740 M1120 490 L950 735" stroke="#d9ad5b" stroke-width="8" opacity=".24"/>'+
+      '</g>';
+    const scene=storm?stormArt:bibleArt;
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1697" viewBox="0 0 1200 1697">'+
+      '<defs>'+
+      '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#061321"/><stop offset=".55" stop-color="#0a2037"/><stop offset="1" stop-color="#142f47"/></linearGradient>'+
+      '<linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#061321" stop-opacity=".98"/><stop offset=".58" stop-color="#061321" stop-opacity=".82"/><stop offset="1" stop-color="#061321" stop-opacity=".06"/></linearGradient>'+
+      '<linearGradient id="goldBeam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7df9a" stop-opacity=".08"/><stop offset=".48" stop-color="#e3b65e" stop-opacity=".72"/><stop offset="1" stop-color="#f7df9a" stop-opacity=".04"/></linearGradient>'+
+      '<radialGradient id="glow"><stop offset="0" stop-color="#f1cf83" stop-opacity=".8"/><stop offset="1" stop-color="#e0ad52" stop-opacity="0"/></radialGradient>'+
+      '<pattern id="grain" width="44" height="44" patternUnits="userSpaceOnUse"><circle cx="4" cy="7" r="1" fill="#fff" opacity=".08"/><circle cx="27" cy="31" r=".8" fill="#e4c27d" opacity=".1"/></pattern>'+
+      '</defs>'+
+      '<rect width="1200" height="1697" fill="url(#bg)"/>'+
+      '<circle cx="1010" cy="480" r="420" fill="url(#glow)" opacity=".55"/>'+
+      '<path d="M680 0 L1200 0 L1200 1697 L900 1697Z" fill="#17344d" opacity=".22"/>'+
+      '<g opacity=".18" stroke="#d9b36b" fill="none"><path d="M700 0 L1200 780 M850 0 L1200 600 M1000 0 L1200 420" stroke-width="3"/><circle cx="1020" cy="450" r="300" stroke-width="2"/><circle cx="1020" cy="450" r="360" stroke-width="1"/></g>'+
+      scene+
+      '<rect width="1200" height="1697" fill="url(#shade)"/><rect width="1200" height="1697" fill="url(#grain)"/>'+
+      '<rect x="0" y="0" width="1200" height="13" fill="#d6a64e"/><rect x="78" y="105" width="5" height="54" fill="#d6a64e"/>'+
+      '<text x="105" y="130" fill="#f0d28e" font-family="Arial,sans-serif" font-size="29" font-weight="bold" letter-spacing="5">MEU PÚLPITO 2.0</text>'+
+      '<text x="105" y="173" fill="#bdc8d2" font-family="Arial,sans-serif" font-size="17" letter-spacing="4">REVISTA DE PREGAÇÃO · PREPARAÇÃO E PALAVRA</text>'+
+      '<path d="M88 300 H290" stroke="#d6a64e" stroke-width="5"/>'+
+      '<text x="88" y="365" fill="#e8c77d" font-family="Arial,sans-serif" font-size="22" font-weight="bold" letter-spacing="5">'+category+'</text>'+
+      titleSvg+
+      '<text x="90" y="'+refY+'" fill="#f0d28e" font-family="Georgia,serif" font-size="30" font-weight="bold">'+reference+'</text>'+
+      '<path d="M88 '+(refY+52)+' H720" stroke="#d6a64e" stroke-width="3" opacity=".9"/>'+
+      '<text x="88" y="1575" fill="#e8c77d" font-family="Arial,sans-serif" font-size="18" letter-spacing="3">UMA MENSAGEM · UMA PALAVRA · UM PROPÓSITO</text>'+
+      '<text x="88" y="1618" fill="#b9c4ce" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">'+metaDate+'</text>'+
+      '<rect x="1120" y="0" width="80" height="1697" fill="#061321" opacity=".12"/>'+
+      '</svg>';
+    const objectUrl=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
+    try {
+      const image=new Image();
+      await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('Não foi possível preparar a capa editorial.'));image.src=objectUrl;});
+      const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=1697;
+      const context=canvas.getContext('2d');
+      if(!context) throw new Error('Não foi possível preparar a imagem da capa.');
+      context.drawImage(image,0,0,1200,1697);
+      const jpeg=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Falha ao converter a capa.')),'image/jpeg',0.9));
+      return new Uint8Array(await jpeg.arrayBuffer());
+    } finally { URL.revokeObjectURL(objectUrl); }
+  }
+
+  async function buildMessagePdf(items: Message[]): Promise<Blob> {
+    const encoder=new TextEncoder();
+    const coverImages=await Promise.all(items.map(item=>createEditorialCoverJpeg(item)));
+    const pages:string[][]=[];
+    const bodyPages=new Set<number>();
+    const coverPageItemIndexes=new Map<number,number>();
+    let page=-1, y=0;
+    const add=(command:string)=>pages[page].push(command);
+    const rect=(x:number,top:number,w:number,h:number,color:string)=>add(color+' rg '+x+' '+(842-top-h)+' '+w+' '+h+' re f');
+    const text=(value:string,x:number,top:number,size:number,font='F1',color='0.12 0.17 0.24')=>{
+      let result='';
+      const cp1252:Record<number,number>={8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
+      for(const char of value){
+        const code=char.codePointAt(0)||63, byte=code>255?(cp1252[code]||63):code;
+        if(byte===40||byte===41||byte===92) result+='\\'+String.fromCharCode(byte);
+        else if(byte<32||byte>126) result+='\\'+byte.toString(8).padStart(3,'0');
+        else result+=String.fromCharCode(byte);
       }
+      add('BT /'+font+' '+size+' Tf '+color+' rg 1 0 0 1 '+x+' '+(842-top-size)+' Tm ('+result+') Tj ET');
+    };
+    const wrap=(value:string,max:number)=>{
+      const result:string[]=[];
+      (value||'').split(/\r?\n/).forEach(paragraph=>{
+        if(!paragraph.trim()){result.push('');return;}
+        let current='';
+        paragraph.split(/\s+/).forEach(word=>{
+          if(current&&(current+' '+word).length>max){result.push(current);current=word;}
+          else current=current?current+' '+word:word;
+        });
+        if(current) result.push(current);
+      });
       return result;
     };
-    const objects: string[] = [];
-    const pageIds = pages.map((_, i) => 4 + i * 2);
-    objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-    objects[2] = '<< /Type /Pages /Kids [' + pageIds.map(id => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>';
-    objects[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-    pages.forEach((lines, i) => {
-      const pageId = 4 + i * 2;
-      const contentId = pageId + 1;
-      const commands = ['BT', '/F1 10 Tf', '50 790 Td', '14 TL'];
-      lines.forEach(line => commands.push('(' + pdfEscape(line) + ') Tj', 'T*'));
-      commands.push('ET');
-      const stream = commands.join('\n');
-      objects[pageId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + contentId + ' 0 R >>';
-      objects[contentId] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+    const startCover=(item:Message,itemIndex:number)=>{
+      pages.push([]);page=pages.length-1;
+      coverPageItemIndexes.set(page,itemIndex);
+      add('q 595 0 0 842 0 0 cm /Cover Do Q');
+    };
+    const startBodyPage=()=>{
+      pages.push([]);page=pages.length-1;bodyPages.add(page);
+      rect(0,0,595,47,'0.035 0.075 0.13');
+      rect(0,47,595,3,'0.88 0.63 0.25');
+      rect(42,15,3,18,'0.88 0.63 0.25');
+      text('MEU PÚLPITO 2.0',54,15,8,'F2','0.96 0.79 0.47');
+      text('REVISTA DE PREGAÇÃO',420,16,7,'F1','0.78 0.82 0.88');
+      y=68;
+    };
+    const ensure=(height:number)=>{if(y+height>790)startBodyPage();};
+    const paragraph=(value:string,opts:{size?:number;indent?:number;max?:number;leading?:number;color?:string;bold?:boolean}={})=>{
+      const size=opts.size||10.5,leading=opts.leading||13.5,indent=opts.indent||0,lines=wrap(value,opts.max||94);
+      lines.forEach(part=>{ensure(leading+2);if(part)text(part,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.14 0.18 0.24');y+=leading;});
+      y+=4;
+    };
+    const sectionHeight=(label:string)=>19+wrap(label.toLocaleUpperCase('pt-BR'),74).length*9;
+    const section=(number:string,label:string)=>{
+      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74),h=19+parts.length*9;
+      ensure(h+9);rect(42,y,511,h,'0.055 0.12 0.20');rect(42,y,5,h,'0.88 0.63 0.25');
+      if(number)text(number,56,y+6,8,'F2','0.96 0.79 0.47');
+      parts.forEach((part,i)=>text(part,number?88:58,y+5+i*9,8,'F2','1 1 1'));
+      y+=h+9;
+    };
+    const verseCard=(value:string)=>{
+      const parts=wrap(value,78),h=24+parts.length*12;
+      ensure(h+8);rect(48,y,495,h,'0.96 0.94 0.88');rect(48,y,4,h,'0.88 0.63 0.25');
+      text('REFERÊNCIA BÍBLICA',63,y+6,6.5,'F2','0.55 0.39 0.17');
+      parts.forEach((part,i)=>text(part,63,y+15+i*12,9,i===0?'F2':'F1','0.18 0.20 0.22'));
+      y+=h+8;
+    };
+    const estimateTopic=(topic:Topic)=>{
+      const count=(value:string,max:number)=>wrap(value||'',max).filter(Boolean).length;
+      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+9+
+        (topic.verse?32+count(topic.verse,78)*12:0)+
+        (topic.explanation?count(topic.explanation,94)*13.5+4:0)+
+        (topic.application?12+count(topic.application,88)*13.5+4:0)+
+        (topic.illustration?12+count(topic.illustration,88)*13.5+4:0);
+    };
+    items.forEach((item,index)=>{
+      startCover(item,index);
+      startBodyPage();
+      text('PREPARAÇÃO E PALAVRA',42,y,7,'F2','0.58 0.40 0.18');
+      text('DATA  '+(item.date||'NÃO INFORMADA'),430,y,7,'F1','0.43 0.48 0.55');
+      y+=22;section('01','Introdução');paragraph(item.introduction||'Sem conteúdo registrado.');
+      item.topics.forEach((topic,i)=>{
+        const estimate=estimateTopic(topic);
+        if(y+estimate>790&&estimate<700)startBodyPage();
+        section(String(i+2).padStart(2,'0'),'Tópico '+(i+1)+(topic.title?'  /  '+topic.title:''));
+        if(topic.verse)verseCard(topic.verse);
+        if(topic.explanation)paragraph(topic.explanation);
+        if(topic.application){ensure(12+wrap(topic.application,88).length*13.5+4);text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
+        if(topic.illustration){ensure(12+wrap(topic.illustration,88).length*13.5+4);text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
+      });
+      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*13.5+13;
+      if(y+conclusionHeight>790&&conclusionHeight<700)startBodyPage();
+      section('','Conclusão e apelo');paragraph(item.conclusion||'Sem conteúdo registrado.');
+      if(item.notes?.trim()){
+        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*13.5+13;
+        if(y+noteHeight>790&&noteHeight<700)startBodyPage();
+        section('','Notas particulares');paragraph(item.notes);
+      }
     });
-    let pdf = '%PDF-1.4\n';
-    const offsets = [0];
-    for (let i = 1; i < objects.length; i++) {
-      offsets[i] = pdf.length;
-      pdf += i + ' 0 obj\n' + objects[i] + '\nendobj\n';
+    bodyPages.forEach(pageIndex=>{
+      const commands=pages[pageIndex];
+      commands.push('0.88 0.63 0.25 RG 42 42 m 553 42 l S');
+      commands.push('BT /F1 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 42 27 Tm (MEU PULPITO 2.0  |  REVISTA DE PREGACAO) Tj ET');
+      commands.push('BT /F2 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 520 27 Tm ('+(pageIndex+1)+' / '+pages.length+') Tj ET');
+    });
+    const pageIds=pages.map((_,i)=>7+i*2);
+    const imageIds=items.map((_,i)=>7+pages.length*2+i);
+    type PdfObject=string|{prefix:string;data:Uint8Array;suffix:string};
+    const objects:PdfObject[]=[];
+    objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
+    objects[2]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pages.length+' >>';
+    objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objects[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    objects[5]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
+    objects[6]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
+    pages.forEach((commands,i)=>{
+      const pageId=pageIds[i],contentId=pageId+1,stream=commands.join('\n'),coverIndex=coverPageItemIndexes.get(i);
+      const imageResource=coverIndex===undefined?'':' /XObject << /Cover '+imageIds[coverIndex]+' 0 R >>';
+      objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >>'+imageResource+' >> /Contents '+contentId+' 0 R >>';
+      objects[contentId]='<< /Length '+encoder.encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
+    });
+    coverImages.forEach((image,index)=>{
+      objects[imageIds[index]]={prefix:'<< /Type /XObject /Subtype /Image /Width 1200 /Height 1697 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n',data:image,suffix:'\nendstream'};
+    });
+    const chunks:Uint8Array[]=[];let byteLength=0;
+    const append=(chunk:Uint8Array)=>{chunks.push(chunk);byteLength+=chunk.length;};
+    const ascii=(value:string)=>encoder.encode(value);
+    append(ascii('%PDF-1.4\n'));
+    const offsets:number[]=[0];
+    for(let i=1;i<objects.length;i++){
+      offsets[i]=byteLength;append(ascii(i+' 0 obj\n'));
+      const object=objects[i];
+      if(typeof object==='string')append(ascii(object));
+      else {append(ascii(object.prefix));append(object.data);append(ascii(object.suffix));}
+      append(ascii('\nendobj\n'));
     }
-    const xref = pdf.length;
-    pdf += 'xref\n0 ' + objects.length + '\n0000000000 65535 f \n';
-    for (let i = 1; i < objects.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-    pdf += 'trailer\n<< /Size ' + objects.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
-    return new Blob([new TextEncoder().encode(pdf)], { type: 'application/pdf' });
+    const xref=byteLength;
+    let trailer='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+    for(let i=1;i<objects.length;i++)trailer+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+    trailer+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+    append(ascii(trailer));
+    const pdfBytes=new Uint8Array(byteLength);let cursor=0;
+    chunks.forEach(chunk=>{pdfBytes.set(chunk,cursor);cursor+=chunk.length;});
+    return new Blob([pdfBytes],{type:'application/pdf'});
   }
-  function downloadMessagePdf(item: Message) {
-    const blob = buildMessagePdf([item]);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = (item.title || 'mensagem').replace(/[^a-z0-9]+/gi, '-') + '.pdf'; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  async function downloadMessagePdf(item: Message) {
+    try {
+      const blob=await buildMessagePdf([item]);
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=(item.title||'mensagem').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-')+'.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar PDF editorial.',error);
+      window.alert('Não foi possível gerar o PDF agora. Tente novamente.');
+    }
   }
   async function shareMessagePdfWhatsApp(item: Message) {
-    const blob = buildMessagePdf([item]);
-    const file = new File([blob], (item.title || 'mensagem') + '.pdf', { type: 'application/pdf' });
-    const text = 'Mensagem: ' + (item.title || 'Mensagem') + (item.reference ? ' — ' + item.reference : '');
     try {
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: item.title || 'Meu Púlpito', text });
-        return;
+      const blob=await buildMessagePdf([item]);
+      const file=new File([blob],(item.title||'mensagem')+'.pdf',{type:'application/pdf'});
+      const shareText='Mensagem: '+(item.title||'Mensagem')+(item.reference?' — '+item.reference:'');
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try { await navigator.share({files:[file],title:item.title||'Meu Púlpito',text:shareText});return; }
+        catch(error){if(error instanceof Error&&error.name==='AbortError')return;}
       }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download=(item.title||'mensagem')+'.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+      window.open('https://wa.me/?text='+encodeURIComponent(shareText),'_blank','noopener,noreferrer');
+      window.alert('O PDF foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
+    } catch(error) {
+      console.error('Falha ao preparar PDF para WhatsApp.',error);
+      window.alert('Não foi possível preparar o PDF para compartilhar. Tente novamente.');
     }
-    downloadMessagePdf(item);
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer');
-    window.alert('O PDF foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
   }
-  function downloadAllMessagesPdf() {
-    if (!messages.length) { window.alert('Ainda não há mensagens para exportar.'); return; }
-    const blob = buildMessagePdf(messages);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a'); link.href = url; link.download = 'meu-pulpito-biblioteca.pdf'; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  async function downloadAllMessagesPdf() {
+    if(!messages.length){window.alert('Ainda não há mensagens para exportar.');return;}
+    try {
+      const blob=await buildMessagePdf(messages);
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='meu-pulpito-biblioteca.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar PDF da biblioteca.',error);
+      window.alert('Não foi possível gerar o PDF da biblioteca. Tente novamente.');
+    }
   }
   async function shareAllMessagesPdfWhatsApp() {
-    if (!messages.length) { window.alert('Ainda não há mensagens para compartilhar.'); return; }
-    const blob = buildMessagePdf(messages);
-    const file = new File([blob], 'meu-pulpito-biblioteca.pdf', { type: 'application/pdf' });
+    if(!messages.length){window.alert('Ainda não há mensagens para compartilhar.');return;}
     try {
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Biblioteca Meu Púlpito', text: 'Biblioteca de mensagens do Meu Púlpito' });
-        return;
+      const blob=await buildMessagePdf(messages);
+      const file=new File([blob],'meu-pulpito-biblioteca.pdf',{type:'application/pdf'});
+      if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+        try { await navigator.share({files:[file],title:'Biblioteca Meu Púlpito',text:'Biblioteca de mensagens do Meu Púlpito'});return; }
+        catch(error){if(error instanceof Error&&error.name==='AbortError')return;}
       }
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') return;
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');link.href=url;link.download='meu-pulpito-biblioteca.pdf';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+      window.open('https://wa.me/?text='+encodeURIComponent('Minha biblioteca de mensagens do Meu Púlpito está em PDF.'),'_blank','noopener,noreferrer');
+      window.alert('O PDF da biblioteca foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
+    } catch(error) {
+      console.error('Falha ao preparar biblioteca em PDF.',error);
+      window.alert('Não foi possível preparar o PDF da biblioteca. Tente novamente.');
     }
-    downloadAllMessagesPdf();
-    window.open('https://wa.me/?text=' + encodeURIComponent('Minha biblioteca de mensagens do Meu Púlpito está em PDF.'), '_blank', 'noopener,noreferrer');
-    window.alert('O PDF da biblioteca foi baixado. No WhatsApp, abra a conversa e anexe o arquivo PDF baixado.');
   }
 
   function exportMessageFile(item: Message) {
@@ -1236,11 +1763,16 @@ export default function App() {
         updatedAt: new Date().toISOString()
       };
       if (!imported.topics.length) imported.topics = [blankTopic()];
-      setMessages(current => [imported, ...current]);
+      const nextMessages = mergeMessages(messages, [imported]);
+      persistMessagesLocally(nextMessages);
+      setMessages(nextMessages);
       setMessageFolders(current => current.includes(imported.folder || 'Geral') ? current : [...current, imported.folder || 'Geral']);
       setActiveMessageFolder('Todas');
       setActiveMessageId('');
       setPage('messages');
+      if (authUser && syncReady) {
+        setCloudStatus(isOnline ? 'Pregação importada neste dispositivo. Preparando sincronização...' : 'Pregação importada neste dispositivo e aguardando internet para sincronizar.');
+      }
       window.alert('Pregação importada para sua biblioteca com sucesso!');
     } catch {
       window.alert('Não foi possível importar. Escolha um arquivo de pregação exportado pelo Meu Púlpito.');
@@ -1248,12 +1780,106 @@ export default function App() {
     event.target.value = '';
   }
 
-  function exportMessageWord(item: Message) {
-    const esc = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const body = '<h1>'+esc(item.title)+'</h1><p><b>'+esc(item.reference)+'</b></p><h2>Introdução</h2><p>'+esc(item.introduction)+'</p>' + item.topics.map((t,i)=>'<h2>Tópico '+(i+1)+': '+esc(t.title)+'</h2><p><b>'+esc(t.verse)+'</b></p><p>'+esc(t.explanation)+'</p><h3>Aplicação</h3><p>'+esc(t.application)+'</p><h3>Ilustração</h3><p>'+esc(t.illustration)+'</p>').join('') + '<h2>Conclusão</h2><p>'+esc(item.conclusion)+'</p><h2>Notas particulares</h2><p>'+esc(item.notes)+'</p>';
-    const url=URL.createObjectURL(new Blob(['<!doctype html><html><head><meta charset="utf-8"></head><body>'+body+'</body></html>'],{type:'application/msword'}));
-    const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem')+'.doc';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  async function exportMessageWord(item: Message) {
+    try {
+      const coverImage=await createEditorialCoverJpeg(item);
+      const xmlEsc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+      const run=(value:string,opts:{bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean}={})=>{
+        const props=(opts.bold?'<w:b/>':'')+(opts.italic?'<w:i/>':'')+(opts.color?'<w:color w:val="'+opts.color+'"/>':'')+(opts.size?'<w:sz w:val="'+(opts.size*2)+'"/>':'')+(opts.font?'<w:rFonts w:ascii="'+opts.font+'" w:hAnsi="'+opts.font+'"/>':'');
+        return '<w:r><w:rPr>'+props+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(value)+'</w:t></w:r>';
+      };
+      const para=(value:string,opts:{style?:string;bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean;align?:string;before?:number;after?:number;keep?:boolean;keepLines?:boolean;shade?:string;leftBorder?:string}={})=>{
+        const ppr=(opts.style?'<w:pStyle w:val="'+opts.style+'"/>':'')+
+          '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??90)+'" w:line="300" w:lineRule="auto"/>'+
+          (opts.align?'<w:jc w:val="'+opts.align+'"/>':'')+(opts.keep?'<w:keepNext/>':'')+(opts.keepLines===false?'':'<w:keepLines/>')+
+          (opts.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+opts.shade+'"/>':'')+
+          (opts.leftBorder?'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+opts.leftBorder+'"/></w:pBdr>':'');
+        const pieces=(value||'').split(/\r?\n/);
+        const runs=pieces.map((part,i)=>(i?'<w:r><w:br/></w:r>':'')+run(part,opts)).join('');
+        return '<w:p><w:pPr>'+ppr+'</w:pPr>'+runs+'</w:p>';
+      };
+      const cell=(paragraphs:string[],fill:string,leftColor='D6A544')=>{
+        return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="130" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="130" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
+      };
+      const heading=(label:string,number?:string)=>cell([
+        para((number?number+'   ':'')+label.toLocaleUpperCase('pt-BR'),{bold:true,color:'FFFFFF',size:10,font:'Arial',after:40,keep:true})
+      ],'10243B');
+      const verse=(value:string)=>cell([
+        para('REFERÊNCIA BÍBLICA',{bold:true,color:'98702D',size:8,font:'Arial',after:30,keep:true}),
+        para(value,{bold:true,color:'342C20',size:11,font:'Georgia',after:40})
+      ],'F5F0E5');
+      const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:90});
+      const parts:string[]=[];
+      const coverDrawing='<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing>'+
+        '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="6355080" cy="8961120"/><wp:docPr id="1" name="Capa editorial do sermão"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'+
+        '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="capa-editorial.jpg"/><pic:cNvPicPr/></pic:nvPicPr>'+
+        '<pic:blipFill><a:blip r:embed="rId3"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'+
+        '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6355080" cy="8961120"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'+
+        '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      parts.push(coverDrawing);
+      parts.push('<w:p><w:pPr><w:pageBreakBefore/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:t></w:t></w:r></w:p>');
+      parts.push(para('MEU PÚLPITO 2.0  /  REVISTA DE PREGAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:60}));
+      parts.push(para(item.title||'Mensagem sem título',{bold:true,color:'10243B',size:23,font:'Georgia',after:80,keep:true}));
+      parts.push(para((item.reference||'Sem referência bíblica')+'     ·     '+(item.date||'Data não informada'),{bold:true,color:'98702D',size:10,font:'Arial',after:220}));
+      parts.push(heading('Introdução','01'));
+      parts.push(body(item.introduction));
+      item.topics.forEach((topic,index)=>{
+        parts.push(heading(topic.title||('Tópico '+(index+1)),String(index+2).padStart(2,'0')));
+        if(topic.verse)parts.push(verse(topic.verse));
+        if(topic.explanation){parts.push(para('REFLEXÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.explanation));}
+        if(topic.application){parts.push(para('APLICAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.application));}
+        if(topic.illustration){parts.push(para('ILUSTRAÇÃO OU EXEMPLO',{bold:true,color:'A77724',size:8,font:'Arial',after:40,keep:true}));parts.push(body(topic.illustration));}
+      });
+      parts.push(heading('Conclusão e apelo'));
+      parts.push(body(item.conclusion));
+      if(item.notes?.trim()){parts.push(heading('Notas particulares'));parts.push(body(item.notes));}
+      const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+parts.join('')+
+        '<w:sectPr><w:titlePg/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="780" w:right="820" w:bottom="820" w:left="820" w:header="420" w:footer="420" w:gutter="0"/></w:sectPr></w:body></w:document>';
+      const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:color w:val="263445"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="340" w:lineRule="auto"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+      const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="7" w:color="D6A544"/></w:pBdr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="87909B"/><w:sz w:val="16"/></w:rPr><w:t>MEU PÚLPITO 2.0  •  REVISTA DE PREGAÇÃO     |     </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
+      const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+      const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+      const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/cover.jpg"/></Relationships>';
+      const encoder=new TextEncoder();
+      const crcTable=(()=>{const table:number[]=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);table[n]=c>>>0;}return table;})();
+      const crc32=(data:Uint8Array)=>{let crc=0xFFFFFFFF;for(let i=0;i<data.length;i++)crc=crcTable[(crc^data[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;};
+      const bytes:number[]=[],central:number[]=[];
+      const put16=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255);};
+      const put32=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255);};
+      const files=[
+        {name:'[Content_Types].xml',content:contentTypes},
+        {name:'_rels/.rels',content:rootRels},
+        {name:'word/document.xml',content:documentXml},
+        {name:'word/styles.xml',content:stylesXml},
+        {name:'word/footer1.xml',content:footerXml},
+        {name:'word/_rels/document.xml.rels',content:docRels},
+        {name:'word/media/cover.jpg',content:coverImage}
+      ];
+      files.forEach(file=>{
+        const name=encoder.encode(file.name),data=typeof file.content==='string'?encoder.encode(file.content):file.content,crc=crc32(data),offset=bytes.length;
+        put32(bytes,0x04034B50);put16(bytes,20);put16(bytes,0x0800);put16(bytes,0);put16(bytes,0);put16(bytes,0x21);
+        put32(bytes,crc);put32(bytes,data.length);put32(bytes,data.length);put16(bytes,name.length);put16(bytes,0);
+        for(const byte of name)bytes.push(byte);
+        for(const byte of data)bytes.push(byte);
+        put32(central,0x02014B50);put16(central,20);put16(central,20);put16(central,0x0800);put16(central,0);put16(central,0);put16(central,0x21);
+        put32(central,crc);put32(central,data.length);put32(central,data.length);put16(central,name.length);put16(central,0);put16(central,0);
+        put16(central,0);put16(central,0);put32(central,0);put32(central,offset);central.push(...name);
+      });
+      const centralOffset=bytes.length;
+      bytes.push(...central);
+      put32(bytes,0x06054B50);put16(bytes,0);put16(bytes,0);put16(bytes,files.length);put16(bytes,files.length);
+      put32(bytes,central.length);put32(bytes,centralOffset);put16(bytes,0);
+      const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-')+'.docx';a.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    } catch(error) {
+      console.error('Falha ao gerar DOCX editorial.',error);
+      window.alert('Não foi possível gerar o arquivo Word agora. Tente novamente.');
+    }
   }
+
   function printMessage(item: Message) {
     const esc=(v: string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const content=[item.title,item.reference,'INTRODUÇÃO',item.introduction,...item.topics.flatMap((t,i)=>['TÓPICO '+(i+1)+' — '+t.title,t.verse,t.explanation,'Aplicação: '+t.application,'Ilustração: '+t.illustration]),'CONCLUSÃO',item.conclusion,'NOTAS PARTICULARES',item.notes].filter(Boolean).join(String.fromCharCode(10,10));
@@ -1738,9 +2364,9 @@ export default function App() {
   }
 
   const sections = activeMessage ? [
-    { title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
-    ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', text: [topic.verse, topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
-    { title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
+    { title: 'Introdução', verse: '', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
+    ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', verse: topic.verse || '', text: [topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
+    { title: 'Conclusão', verse: '', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
   ] : [];
   const slideItems = activeMessage ? [
     { title: activeMessage.title, text: activeMessage.reference },
@@ -1916,7 +2542,7 @@ export default function App() {
   function renderEditor() {
     if (!draft) return <EmptyState icon={<FileText />} title="Nenhuma mensagem selecionada" text="Volte à biblioteca e escolha uma mensagem." />;
     return <div className="page-stack editor-page">
-      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint"><CheckCircle2 size={15} /> Salve para manter suas alterações</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
+      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint"><CheckCircle2 size={15} /> Rascunho guardado automaticamente neste dispositivo</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
       <section className="panel form-panel"><span className="eyebrow">EXPORTAR E COMPARTILHAR</span><h3>Esta mensagem</h3><div className="settings-actions"><Button variant="secondary" onClick={() => exportMessageWord(draft)}>Exportar Word</Button><Button variant="secondary" onClick={() => downloadMessagePdf(draft)}><Download size={16}/> Baixar PDF</Button><Button variant="secondary" onClick={() => shareMessagePdfWhatsApp(draft)}><MessageCircle size={16}/> WhatsApp PDF</Button><Button variant="secondary" onClick={() => printMessage(draft)}><Printer size={16}/> Imprimir</Button></div><small className="muted">As notas particulares não são enviadas pelo WhatsApp.</small></section>
       <section className="panel form-panel">
         <span className="eyebrow">IDENTIFICAÇÃO</span><h3>Informações principais</h3>
@@ -1934,7 +2560,7 @@ export default function App() {
       </section>
       <section className="panel form-panel"><span className="eyebrow">ABERTURA</span><h3>Introdução</h3><textarea rows={4} value={draft.introduction} onChange={e => updateDraft({introduction:e.target.value})} placeholder="Apresente o tema, o contexto e a ideia central da mensagem..." /></section>
       <section className="panel form-panel">
-        <div className="section-heading"><div><span className="eyebrow">DESENVOLVIMENTO</span><h3>Tópicos da mensagem</h3></div><Button variant="secondary" onClick={() => updateDraft({topics:[...draft.topics,blankTopic()]})}><Plus size={16} /> Adicionar tópico</Button></div>
+        <div className="section-heading"><div><span className="eyebrow">DESENVOLVIMENTO</span><h3>Tópicos da mensagem</h3></div></div>
         {draft.topics.map((topic,index) => <div className="topic-editor" key={topic.id}>
           <div className="topic-heading"><strong>Tópico {index + 1}</strong><button className="icon-button danger-icon" onClick={() => updateDraft({topics:draft.topics.filter(item => item.id !== topic.id)})} aria-label="Remover tópico"><Trash2 size={16} /></button></div>
           <label className="field-label">Título do tópico<input value={topic.title} onChange={e => updateTopic(topic.id,{title:e.target.value})} placeholder="Ex.: A confiança em Deus" /></label>
@@ -1944,7 +2570,9 @@ export default function App() {
             <label className="field-label">Aplicação<textarea rows={3} value={topic.application} onChange={e => updateTopic(topic.id,{application:e.target.value})} placeholder="Como aplicar à vida?" /></label>
             <label className="field-label">Ilustração ou exemplo<textarea rows={3} value={topic.illustration} onChange={e => updateTopic(topic.id,{illustration:e.target.value})} placeholder="História, exemplo ou comparação..." /></label>
           </div>
+          <div className="topic-add-below"><Button variant="secondary" onClick={() => updateDraft({topics:[...draft.topics.slice(0,index+1),blankTopic(),...draft.topics.slice(index+1)]})}><Plus size={16} /> Adicionar tópico abaixo</Button></div>
         </div>)}
+        {draft.topics.length === 0 && <Button variant="secondary" onClick={() => updateDraft({topics:[blankTopic()]})}><Plus size={16} /> Adicionar primeiro tópico</Button>}
       </section>
       <section className="panel form-panel"><span className="eyebrow">ENCERRAMENTO</span><h3>Conclusão e apelo</h3><textarea rows={4} value={draft.conclusion} onChange={e => updateDraft({conclusion:e.target.value})} placeholder="Registre a conclusão, o convite e os pontos finais..." /></section>
       <section className="panel form-panel"><span className="eyebrow">USO PESSOAL</span><h3>Notas particulares</h3><textarea rows={3} value={draft.notes} onChange={e => updateDraft({notes:e.target.value})} placeholder="Lembretes para sua preparação..." /></section>
@@ -1955,11 +2583,10 @@ export default function App() {
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
-    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
-      <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
+    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-glow' : '')}>
+      <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
-        <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
           {sections.map((section, index) => <button key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
@@ -1968,12 +2595,17 @@ export default function App() {
           {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
             <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
             <h1>{section.title}</h1>
+            {section.verse && <div className="preach-verse-reference" style={{display:"flex",alignItems:"center",gap:12,margin:"18px 0",padding:"14px 18px",borderLeft:"4px solid var(--accent, #c9a45a)",borderRadius:10,background:"rgba(201,164,90,.10)",color:"var(--text, inherit)"}}><BookOpen size={20} /><span style={{display:"grid",gap:5}}><strong style={{fontSize:".72em",letterSpacing:".12em",textTransform:"uppercase"}}>Referência bíblica</strong><span>{section.verse}</span></span></div>}
             <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
           </section>)}
         </div>
       </div>
-      <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
-        <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
+      <div className="preach-message-title">
+        <div className="preach-message-reference"><span className="eyebrow">VERSÍCULO-BASE</span><strong>{activeMessage.reference}</strong></div>
+        <div className="preach-message-theme"><span className="eyebrow">TEMA DA MENSAGEM</span><h2>{activeMessage.title}</h2></div>
+      </div>
+      <aside className={'timer-panel ' + timerTone}>
+        <div className="timer-readouts"><div className="timer-remaining"><span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong></div><div className="preach-current-time"><span className="eyebrow">HORA ATUAL</span><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong></div></div>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
         <label>Duração <select value={duration} onChange={e => resetTimer(Number(e.target.value))}><option value={5}>5 minutos</option><option value={10}>10 minutos</option><option value={15}>15 minutos</option><option value={20}>20 minutos</option><option value={25}>25 minutos</option><option value={30}>30 minutos</option><option value={40}>40 minutos</option><option value={45}>45 minutos</option><option value={60}>60 minutos</option></select></label>
         <div className="timer-actions"><Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={16} /> : <Play size={16} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button><Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={16} /> Zerar</Button></div>
         {secondsLeft === 0 && <p className="timer-finished">Tempo encerrado</p>}
@@ -1991,6 +2623,61 @@ export default function App() {
       <div className="preach-controls"><Button variant="secondary" onClick={() => setSlideIndex(value => Math.max(0,value - 1))} disabled={slideIndex === 0}><ChevronLeft /> Anterior</Button><span>Slide {slideIndex + 1} de {slideItems.length}</span><Button onClick={() => setSlideIndex(value => Math.min(slideItems.length - 1,value + 1))} disabled={slideIndex >= slideItems.length - 1}>Próximo <ChevronRight /></Button></div>
       <p className="muted center-text">Esta versão cria uma prévia local dos slides. A projeção sincronizada entre dispositivos será adicionada na etapa de conexão em nuvem.</p>
     </div>;
+  }
+
+  async function prepareBibleOffline() {
+    if (!chapterData || !booksLoaded) return;
+    if (!isOnline || !navigator.onLine) {
+      setOfflineBibleStatus('missing');
+      setOfflineBibleMessage('Conecte-se à internet para preparar este conteúdo para uso offline.');
+      return;
+    }
+    if (typeof caches === 'undefined') {
+      setOfflineBibleStatus('error');
+      setOfflineBibleMessage('Este navegador não oferece armazenamento de conteúdo offline.');
+      return;
+    }
+    setOfflineBibleStatus('preparing');
+    setOfflineBibleMessage('Preparando a lista de livros e baixando o conteúdo selecionado...');
+    try {
+      const apiCache = await caches.open(API_BIBLE_CACHE_NAME);
+      const booksResponse = await fetch(BIBLE_BOOKS_API_URL);
+      if (!booksResponse.ok) throw new Error('Não foi possível preparar a lista de livros da Bíblia.');
+      const booksCopy = booksResponse.clone();
+      const booksPayload = await booksResponse.json();
+      if (!Array.isArray(booksPayload.data) || booksPayload.data.length === 0) throw new Error('A fonte não retornou a lista de livros.');
+      await apiCache.put(BIBLE_BOOKS_API_URL, booksCopy);
+      const prepareVersion = async (versionId: string) => {
+        const versionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === versionId);
+        if (isLocalBibleVersion(versionId)) {
+          const url = localBibleAssetUrl(versionId);
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Não foi possível baixar o arquivo completo da tradução ' + (versionInfo?.short || versionId) + '.');
+          const copy = response.clone();
+          const payload = await response.json();
+          if (!Array.isArray(payload.books) || !versionInfo || payload.books.length !== versionInfo.books) throw new Error('O arquivo da tradução ' + (versionInfo?.short || versionId) + ' não passou pela validação de integridade.');
+          const localCache = await caches.open(LOCAL_BIBLE_CACHE_NAME);
+          await localCache.put(url, copy);
+          return { short: versionInfo.short, complete: true };
+        }
+        const url = apiBibleChapterUrl(versionId, selectedBookSlug, selectedChapter);
+        const response = await fetch(url);
+        const copy = response.clone();
+        const payload = await response.json();
+        if (!response.ok || !payload?.data) throw new Error(payload?.error?.message || 'Não foi possível baixar o capítulo da tradução ' + (versionInfo?.short || versionId) + '.');
+        await apiCache.put(url, copy);
+        return { short: versionInfo?.short || versionId, complete: false };
+      };
+      const primary = await prepareVersion(readerVersion);
+      const comparison = compareEnabled && compareVersion !== readerVersion ? await prepareVersion(compareVersion) : null;
+      const labels = [primary.complete ? 'Bíblia completa ' + primary.short : chapterData.bookName + ' ' + chapterData.chapter + ' (' + primary.short + ')'];
+      if (comparison) labels.push(comparison.complete ? 'Bíblia completa ' + comparison.short : 'capítulo para comparação ' + comparison.short);
+      setOfflineBibleStatus('ready');
+      setOfflineBibleMessage(labels.join(' e ') + ' disponível para leitura offline neste dispositivo.');
+    } catch (error) {
+      setOfflineBibleStatus('error');
+      setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível preparar o conteúdo offline. Tente novamente.');
+    }
   }
 
   function renderBible() {
@@ -2052,6 +2739,13 @@ export default function App() {
         <div className="reader-tools-row">
           <div className="search-box reader-chapter-search"><Search size={17} /><input value={chapterSearch} onChange={e => setChapterSearch(e.target.value)} placeholder="Buscar palavra neste capítulo..." /></div>
           <label className="compare-toggle"><input type="checkbox" checked={compareEnabled} onChange={e => setCompareEnabled(e.target.checked)} /> Comparar traduções</label>
+        </div>
+        <div className="offline-bible-tools">
+          <div className="offline-bible-status">
+            <span className={'offline-bible-dot ' + offlineBibleStatus} />
+            <div><strong>{offlineBibleStatus === 'ready' ? 'Disponível offline' : offlineBibleStatus === 'preparing' ? 'Preparando conteúdo' : offlineBibleStatus === 'error' ? 'Verificação offline' : 'Disponibilidade offline'}</strong><small>{offlineBibleMessage}</small></div>
+          </div>
+          <Button variant="secondary" onClick={() => void prepareBibleOffline()} disabled={!isOnline || !chapterData || chapterLoading || offlineBibleStatus === 'preparing'}><Download size={15} /> {offlineBibleStatus === 'preparing' ? 'Preparando...' : isLocalBibleVersion(readerVersion) ? 'Preparar Bíblia completa' : 'Salvar capítulo offline'}</Button>
         </div>
         {compareEnabled && <div className="compare-settings">
           <label className="field-label">Comparar com
@@ -2738,29 +3432,38 @@ export default function App() {
   }
 
   async function syncCloudNow() {
-    if (!authUser) {
-      setCloudStatus('Entre na sua conta para sincronizar seus dados.');
-      return;
-    }
+    if (!authUser) { setCloudStatus('Entre na sua conta para sincronizar seus dados.'); return; }
     setCloudError('');
-    setCloudStatus('Enviando seus dados para a nuvem...');
+    setSyncReady(false);
+    setCloudStatus('Preparando sincronização segura...');
     const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-    const { error } = await supabase.from('user_backups').upsert(
-      { user_id: authUser.id, payload },
-      { onConflict: 'user_id' }
-    );
-    if (error) {
-      setCloudError(error.message);
-      setCloudStatus('Não foi possível concluir a sincronização. Seus dados locais permanecem neste dispositivo.');
-      return;
+    const result = await writeCloudBackup(payload);
+    if (result.status === 'saved') {
+      const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+      if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+      await refreshBackupHistory();
+      setSyncReady(true); setCloudError('');
+      setCloudStatus('Backup atualizado na nuvem. Seus dados estão prontos para outros dispositivos.');
+    } else if (result.status === 'offline') {
+      setSyncReady(true);
+      setCloudStatus('Sem internet. Suas alterações foram guardadas na fila e serão enviadas quando a conexão voltar.');
+    } else if (result.status === 'conflict') {
+      setSyncReady(true);
+      setCloudError('A cópia na nuvem foi alterada desde a última sincronização. Nada foi sobrescrito; exporte a cópia local antes de resolver o conflito.');
+      setCloudStatus('Sincronização pausada para proteger seus dados.');
+    } else {
+      setSyncReady(true);
+      setCloudError(result.message);
+      setCloudStatus('Não foi possível concluir a sincronização. A fila local foi preservada.');
     }
-    const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
-    if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
-    await refreshBackupHistory();
-    setSyncReady(true);
-    setCloudStatus('Backup atualizado na nuvem. Seus dados estão prontos para outros dispositivos.');
   }
 
+  function refreshCloudNow() {
+    if (!authUser) return;
+    setSyncReady(false);
+    setCloudStatus('Conferindo a nuvem e eventuais alterações pendentes...');
+    setSyncRetryCount(value => value + 1);
+  }
   function renderSettings() {
     return <div className="page-stack">
       <section className="welcome-strip"><div className="welcome-strip-icon"><Settings size={28} /></div><div><h3>Seu aplicativo, do seu jeito</h3><p>Seus conteúdos ficam neste dispositivo e podem ser sincronizados com sua conta pessoal na nuvem.</p></div></section>
@@ -2802,9 +3505,10 @@ export default function App() {
         <span className="eyebrow">CONTA E SINCRONIZAÇÃO</span>
         <div className="cloud-status-line"><Cloud size={21} /><div><h3>{authUser ? 'Conta conectada' : 'Acesse sua biblioteca em outros dispositivos'}</h3><p className="muted">{authUser?.email || 'Crie sua conta ou entre para ativar o backup em nuvem.'}</p></div></div>
         {authLoading ? <p className="muted">Verificando sua sessão...</p> : authUser ? <>
-          <div className="cloud-sync-status"><span className={syncReady && !cloudError ? 'cloud-status-dot online' : 'cloud-status-dot'} />{cloudStatus}</div>
+          <div className="cloud-sync-status"><span className={isOnline && syncReady && !cloudError ? 'cloud-status-dot online' : 'cloud-status-dot'} />{isOnline ? cloudStatus : 'Sem internet. Alterações locais protegidas e aguardando sincronização.'}</div>
           {cloudError && <p className="cloud-error">{cloudError}</p>}
-          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={() => { setSyncReady(false); setCloudStatus('Reconectando...'); void supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle().then(({data,error}) => { if(error) { setCloudError(error.message); setCloudStatus('Falha ao consultar o backup.'); } else if(data?.payload) { const cloud=data.payload as Record<string,unknown>; if(Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]); if(Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]); if(Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]); if(Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]); if(Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]); if(Array.isArray(cloud.favoriteFolders)) setFavoriteFolders(cloud.favoriteFolders as string[]); if(Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]); setSyncReady(true); setCloudStatus('Biblioteca atualizada da nuvem.'); } else { setSyncReady(true); setCloudStatus('Ainda não existe backup na nuvem.'); } }); }}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
+          {syncConflict && <div className="cloud-error"><strong>Proteção contra conflito entre dispositivos</strong><small>A cópia da nuvem mudou desde a última sincronização. O Meu Púlpito pausou o envio para não apagar alterações. Seus dados locais continuam guardados; exporte um backup antes de escolher qual versão manter.</small></div>}
+          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={refreshCloudNow}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
         </> : <>
           <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com" /></label>
           <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" /></label>
@@ -2826,6 +3530,15 @@ export default function App() {
           </div>)}
         </div>}
         {historyError && <p className="cloud-error">{historyError}</p>}
+      </section>}
+      {localMessageHistory.length > 0 && <section className="panel form-panel backup-history-panel">
+        <div className="section-heading"><div><span className="eyebrow">SEGURANÇA NESTE DISPOSITIVO</span><h3>Cópias locais de pregações</h3><p className="muted">O aplicativo guarda até 3 versões anteriores da biblioteca antes de substituir os dados. Você pode recuperar uma delas sem apagar a cópia atual.</p></div></div>
+        <div className="backup-history-list">
+          {localMessageHistory.map(snapshot => <div className="backup-history-item" key={snapshot.id}>
+            <div className="backup-history-info"><strong>Cópia local anterior</strong><small>{new Date(snapshot.savedAt).toLocaleString('pt-BR')}</small><small>{snapshot.messages.length} mensagens</small></div>
+            <Button variant="secondary" onClick={() => restoreLocalMessageSnapshot(snapshot)}>Recuperar</Button>
+          </div>)}
+        </div>
       </section>}
       <section className="panel form-panel"><span className="eyebrow">DISPONIBILIDADE</span><h3>Instalar no seu dispositivo</h3><p className="muted">No Android e Windows, use a opção de instalar aplicativo no navegador. No iPhone e iPad, abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p><div className="platform-tags"><span>Android</span><span>iPhone e iPad</span><span>Tablet</span><span>Windows</span></div></section>
       <section className="panel form-panel"><span className="eyebrow">EVOLUÇÃO DO APLICATIVO</span><h3>Recursos disponíveis e próximos passos</h3><ul className="roadmap-list"><li><CheckCircle2 size={17} /> Biblioteca pessoal e editor de mensagens</li><li><CheckCircle2 size={17} /> Modo pregação com cronômetro e apresentação</li><li><CheckCircle2 size={17} /> Agenda, anotações, favoritos e backup</li><li><CheckCircle2 size={17} /> Leitor bíblico, navegação e busca de referências</li><li><CheckCircle2 size={17} /> Pesquisa textual em toda a Bíblia (BLIVRE)</li><li><CheckCircle2 size={17} /> Biblioteca temática de estudos e criação de esboços</li><li><CheckCircle2 size={17} /> Roteiro de estudo com ChatGPT</li><li><Clock3 size={17} /> Licenças e integração das seis edições bíblicas escolhidas</li><li><Clock3 size={17} /> Assistente de IA conectado dentro do aplicativo</li><li><Clock3 size={17} /> Sincronização em nuvem e projeção remota por QR Code</li></ul></section>
@@ -2895,7 +3608,16 @@ export default function App() {
         {page === 'settings' && renderSettings()}
         {page === 'exports' && renderExports()}
       </div>
-      <footer className="mobile-nav">{navItems.filter(item => ['home','messages','bible','favorites','artstudio','studies','agenda','notes','settings','exports'].includes(item.id)).map(item => <button key={item.id} className={page === item.id ? 'mobile-active' : ''} onClick={() => setPage(item.id)}>{item.icon}<small>{item.label === 'Minhas mensagens' ? 'Mensagens' : item.label === 'Bíblia e referências' ? 'Bíblia' : item.label === 'Estudos bíblicos' ? 'Estudos' : item.label === 'Versículos favoritos' ? 'Favoritos' : item.label === 'Artes para pregação' ? 'Artes' : item.label === 'Exportações' ? 'Exportar' : item.label}</small></button>)}</footer>
+      {mobileMenuOpen && <div className="mobile-more-backdrop" onClick={() => setMobileMenuOpen(false)}>
+        <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Mais opções de navegação" onClick={event => event.stopPropagation()}>
+          <div className="mobile-more-heading"><div><span className="eyebrow">MEU PÚLPITO 2.0</span><h3>Mais opções</h3></div><button className="mobile-more-close" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu"><X size={18} /></button></div>
+          <div className="mobile-more-grid">{navItems.filter(item => !mobilePrimaryNavIds.includes(item.id)).map(item => <button key={item.id} className={'mobile-more-item ' + (page === item.id ? 'mobile-more-active' : '')} onClick={() => { setPage(item.id); setMobileMenuOpen(false); }}>{item.icon}<span>{item.label}</span></button>)}</div>
+        </section>
+      </div>}
+      <footer className="mobile-nav">
+        {navItems.filter(item => mobilePrimaryNavIds.includes(item.id)).map(item => <button key={item.id} className={page === item.id || (page === 'editor' && item.id === 'messages') ? 'mobile-active' : ''} onClick={() => { setPage(item.id); setMobileMenuOpen(false); }}>{item.icon}<small>{item.label === 'Minhas mensagens' ? 'Mensagens' : item.label === 'Bíblia e referências' ? 'Bíblia' : item.label}</small></button>)}
+        <button className={mobileMenuOpen || !mobilePrimaryNavIds.includes(page) ? 'mobile-active' : ''} onClick={() => setMobileMenuOpen(open => !open)} aria-expanded={mobileMenuOpen}><MoreHorizontal size={20} /><small>Mais</small></button>
+      </footer>
     </main>
   </div>;
 }
