@@ -592,23 +592,55 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (!authUser) { setSyncReady(false); return; }
+    if (!authUser) { setSyncReady(false); setSyncConflict(false); return; }
     let active = true;
     async function loadCloudBackup() {
+      if (!isOnline || !navigator.onLine) {
+        setCloudError('');
+        setCloudStatus('Sem internet. Seus dados locais estão disponíveis; alterações serão sincronizadas quando a conexão voltar.');
+        setSyncReady(true);
+        return;
+      }
+      const pending = loadPendingCloudSync(authUser!.id);
+      if (pending) {
+        setCloudStatus('Enviando alterações que ficaram pendentes...');
+        const result = await writeCloudBackup(pending.payload);
+        if (!active) return;
+        if (result.status === 'saved') {
+          setCloudError('');
+          setCloudStatus('Alterações pendentes sincronizadas com sucesso.');
+          const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+          if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+          await refreshBackupHistory();
+        } else if (result.status === 'conflict') {
+          setCloudError('A cópia na nuvem foi alterada em outro dispositivo desde a última sincronização. Seus dados locais foram preservados e a nuvem não foi sobrescrita.');
+          setCloudStatus('Sincronização pausada para proteger seus dados.');
+        } else if (result.status === 'offline') {
+          setCloudStatus('Sem internet. As alterações continuam na fila deste dispositivo.');
+        } else {
+          setCloudError(result.message);
+          setCloudStatus('Não foi possível enviar as alterações pendentes. Elas continuam guardadas neste dispositivo.');
+        }
+        setSyncReady(true);
+        return;
+      }
       setCloudStatus('Buscando seus dados na nuvem...');
       setCloudError('');
       const { data, error } = await supabase
         .from('user_backups')
-        .select('payload')
+        .select('payload, updated_at')
         .eq('user_id', authUser!.id)
         .maybeSingle();
       if (!active) return;
       if (error) {
         setCloudError(error.message);
-        setCloudStatus('Não foi possível acessar a nuvem. Verifique a configuração do banco.');
+        setCloudStatus('Não foi possível acessar a nuvem agora. Seus dados locais foram preservados e uma nova tentativa será feita ao reconectar.');
+        setSyncReady(true);
         return;
       }
+      setSyncConflict(false);
       if (data?.payload && typeof data.payload === 'object') {
+        if (data.updated_at) saveCloudSyncMeta(authUser!.id, data.updated_at);
         const cloud = data.payload as Record<string, unknown>;
         const cloudMessages = Array.isArray(cloud.messages) ? cloud.messages as Message[] : [];
         const localMessages = loadData<Message[]>(KEYS.messages, messages);
@@ -627,46 +659,40 @@ export default function App() {
         if (Array.isArray(cloud.favoriteFolders) && cloud.favoriteFolders.length) setFavoriteFolders(cloud.favoriteFolders as string[]);
         if (Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]);
         if (hasNewerLocalMessages(localMessages, cloudMessages)) {
-          const { error: reconcileError } = await supabase.from('user_backups').upsert(
-            { user_id: authUser!.id, payload: { ...cloud, messages: reconciledMessages } },
-            { onConflict: 'user_id' }
-          );
+          const result = await writeCloudBackup({ ...cloud, messages: reconciledMessages });
           if (!active) return;
-          if (reconcileError) {
-            setCloudError(reconcileError.message);
-            setCloudStatus('Suas mensagens locais foram preservadas, mas a conciliação com a nuvem precisa ser repetida.');
-          } else {
-            setCloudStatus('Biblioteca local e nuvem conciliadas sem descartar mensagens.');
-          }
+          if (result.status === 'saved') setCloudStatus('Biblioteca local e nuvem conciliadas sem descartar mensagens.');
+          else if (result.status === 'conflict') {
+            setCloudError('A nuvem recebeu outra atualização durante a conferência. Suas mensagens locais foram preservadas.');
+            setCloudStatus('Conferência pausada para proteger seus dados.');
+          } else if (result.status === 'offline') setCloudStatus('Biblioteca local disponível; conciliação aguardando internet.');
+          else { setCloudError(result.message); setCloudStatus('As mensagens locais foram preservadas; a conciliação será repetida.'); }
         } else {
           setCloudStatus('Biblioteca recuperada e conferida com a cópia local.');
         }
       } else {
-        const initialPayload = {
-          messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies
-        };
-        const { error: saveError } = await supabase.from('user_backups').upsert(
-          { user_id: authUser!.id, payload: initialPayload },
-          { onConflict: 'user_id' }
-        );
+        const initialPayload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+        const result = await writeCloudBackup(initialPayload);
         if (!active) return;
-        if (saveError) {
-          setCloudError(saveError.message);
-          setCloudStatus('Não foi possível criar seu primeiro backup na nuvem.');
-          return;
-        }
-        setCloudStatus('Seus dados deste dispositivo foram enviados para a nuvem.');
+        if (result.status === 'saved') setCloudStatus('Seus dados deste dispositivo foram enviados para a nuvem.');
+        else if (result.status === 'conflict') {
+          setCloudError('A nuvem mudou durante a criação do backup. Seus dados locais foram preservados e nenhum dado foi sobrescrito.');
+          setCloudStatus('Sincronização pausada para proteger seus dados.');
+        } else if (result.status === 'offline') setCloudStatus('Seus dados estão guardados neste dispositivo e aguardam internet.');
+        else { setCloudError(result.message); setCloudStatus('Não foi possível criar seu primeiro backup na nuvem. A cópia local foi preservada.'); }
       }
       if (active) {
-        const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
-        if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
-        await refreshBackupHistory();
+        if (!loadPendingCloudSync(authUser!.id)) {
+          const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+          if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+          await refreshBackupHistory();
+        }
         setSyncReady(true);
       }
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id]);
+  }, [authUser?.id, isOnline, syncRetryCount]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
