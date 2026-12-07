@@ -1295,3 +1295,32 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .offline-bible-manager-toolbar { align-items: stretch; }
   .offline-bible-manager-toolbar .button { width: 100%; }
 }
+
+
+/* Indicador de disponibilidade offline no leitor bíblico */
+.reader-offline-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.reader-offline-status svg { flex: 0 0 auto; margin-top: 1px; }
+.reader-offline-status strong { font-weight: 800; }
+.reader-offline-status.ready {
+  color: #356d4d;
+  background: #eaf3ec;
+  border: 1px solid #d4e7d9;
+}
+.reader-offline-status.download-needed {
+  color: #85601e;
+  background: #fbf2df;
+  border: 1px solid #f0e1bc;
+}
+.reader-offline-status.online-only {
+  color: #617083;
+  background: #edf1f5;
+  border: 1px solid #dce3eb;
+}
