@@ -32,6 +32,7 @@ type BibleTextSearchResult = { book: { name: string; abbrev: { pt: string; en: s
 type LocalBibleBook = { code: string; slug: string; name: string; nameEn: string; short: string; testament: 'old' | 'new'; chapters: string[][] };
 type LocalBibleData = { version: string; title: string; copyright: string; license: string; licenseUrl: string; sourceUrl: string; sourceArchiveSha256?: string; sourceCommit?: string; sourceSha256?: string; note?: string; books: LocalBibleBook[] };
 type BackupVersion = { id: number; created_at: string; snapshot_reason: string; payload: Record<string, unknown> };
+type LocalMessageSnapshot = { id: string; savedAt: string; messages: Message[] };
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
   objective: string; context: string; observations: string; interpretation: string;
@@ -39,6 +40,7 @@ type StudyRecord = {
 };
 
 const KEYS = { messages: 'meu-pulpito-messages-v1', draft: 'meu-pulpito-unsaved-draft-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
+const LOCAL_MESSAGE_HISTORY_KEY = 'meu-pulpito-message-history-v1';
 const BIBLE_API = 'https://api.midvash.com/v1';
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
@@ -107,6 +109,52 @@ function loadData<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
 }
+function persistMessagesLocally(messages: Message[]) {
+  const serialized = JSON.stringify(messages);
+  const current = localStorage.getItem(KEYS.messages);
+  if (current && current !== serialized) {
+    try {
+      const previous = JSON.parse(current) as Message[];
+      if (Array.isArray(previous) && previous.length) {
+        const history = loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []);
+        const snapshot: LocalMessageSnapshot = { id: makeId(), savedAt: new Date().toISOString(), messages: previous };
+        const nextHistory = [snapshot, ...history].slice(0, 3);
+        try {
+          localStorage.setItem(LOCAL_MESSAGE_HISTORY_KEY, JSON.stringify(nextHistory));
+        } catch {
+          try { localStorage.setItem(LOCAL_MESSAGE_HISTORY_KEY, JSON.stringify(nextHistory.slice(0, 1))); } catch { /* mantém o salvamento principal */ }
+        }
+      }
+    } catch { /* ignora uma cópia anterior inválida e preserva o salvamento atual */ }
+  }
+  localStorage.setItem(KEYS.messages, serialized);
+}
+
+function mergeMessages(localMessages: Message[], cloudMessages: Message[]) {
+  const byId = new Map<string, Message>();
+  const timestamp = (item: Message) => {
+    const value = Date.parse(item.updatedAt || item.date || '');
+    return Number.isFinite(value) ? value : 0;
+  };
+  cloudMessages.forEach(item => byId.set(item.id, item));
+  localMessages.forEach(item => {
+    const cloudItem = byId.get(item.id);
+    if (!cloudItem || timestamp(item) > timestamp(cloudItem)) byId.set(item.id, item);
+  });
+  return Array.from(byId.values()).sort((a, b) => timestamp(b) - timestamp(a));
+}
+
+function hasNewerLocalMessages(localMessages: Message[], cloudMessages: Message[]) {
+  const cloudById = new Map(cloudMessages.map(item => [item.id, item]));
+  return localMessages.some(item => {
+    const cloudItem = cloudById.get(item.id);
+    if (!cloudItem) return true;
+    const localTime = Date.parse(item.updatedAt || item.date || '') || 0;
+    const cloudTime = Date.parse(cloudItem.updatedAt || cloudItem.date || '') || 0;
+    return localTime > cloudTime;
+  });
+}
+
 function blankTopic(): Topic {
   return { id: makeId(), title: '', verse: '', explanation: '', application: '', illustration: '' };
 }
@@ -170,6 +218,7 @@ export default function App() {
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
+  const [localMessageHistory, setLocalMessageHistory] = useState<LocalMessageSnapshot[]>(() => loadData(LOCAL_MESSAGE_HISTORY_KEY, []));
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [restoringBackupId, setRestoringBackupId] = useState<number | null>(null);
@@ -314,7 +363,14 @@ export default function App() {
     setFiredTimerAlerts(previous => [...previous, secondsLeft]);
     if ('vibrate' in navigator) navigator.vibrate(secondsLeft === 0 ? [250, 120, 250, 120, 400] : [180, 100, 180]);
   }, [secondsLeft, timerRunning, preachVibration, firedTimerAlerts]);
-  useEffect(() => { localStorage.setItem(KEYS.messages, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => {
+    try {
+      persistMessagesLocally(messages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+    } catch (error) {
+      console.error('Não foi possível guardar a biblioteca localmente.', error);
+    }
+  }, [messages]);
   useEffect(() => {
     try {
       if (draft) localStorage.setItem(KEYS.draft, JSON.stringify(draft));
@@ -398,6 +454,30 @@ export default function App() {
     setBackupHistory((data || []) as BackupVersion[]);
   }
 
+  function restoreLocalMessageSnapshot(snapshot: LocalMessageSnapshot) {
+    if (!window.confirm('Recuperar esta cópia local? A biblioteca atual será guardada antes da restauração.')) return;
+    try {
+      persistMessagesLocally(snapshot.messages);
+      setMessages(snapshot.messages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+      setCloudStatus('Cópia local recuperada neste dispositivo.');
+      if (authUser && syncReady) {
+        const payload = { messages: snapshot.messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+        void supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).then(({ error }) => {
+          if (error) {
+            setCloudError(error.message);
+            setCloudStatus('Cópia local recuperada. A sincronização com a nuvem precisa ser repetida.');
+          } else {
+            setCloudError('');
+            setCloudStatus('Cópia local recuperada e sincronizada com a nuvem.');
+          }
+        });
+      }
+    } catch {
+      window.alert('Não foi possível recuperar esta cópia local.');
+    }
+  }
+
   async function restoreBackupVersion(version: BackupVersion) {
     if (!authUser) return;
     const confirmed = window.confirm('Restaurar esta versão? O conteúdo atual será preservado no histórico antes da restauração.');
@@ -448,14 +528,37 @@ export default function App() {
       }
       if (data?.payload && typeof data.payload === 'object') {
         const cloud = data.payload as Record<string, unknown>;
-        if (Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]);
+        const cloudMessages = Array.isArray(cloud.messages) ? cloud.messages as Message[] : [];
+        const localMessages = loadData<Message[]>(KEYS.messages, messages);
+        const reconciledMessages = mergeMessages(localMessages, cloudMessages);
+        setMessages(reconciledMessages);
+        try {
+          persistMessagesLocally(reconciledMessages);
+          setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+        } catch (storageError) {
+          console.error('Não foi possível atualizar a cópia local conciliada.', storageError);
+        }
         if (Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]);
         if (Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]);
         if (Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]);
         if (Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]);
         if (Array.isArray(cloud.favoriteFolders) && cloud.favoriteFolders.length) setFavoriteFolders(cloud.favoriteFolders as string[]);
         if (Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]);
-        setCloudStatus('Biblioteca recuperada da nuvem.');
+        if (hasNewerLocalMessages(localMessages, cloudMessages)) {
+          const { error: reconcileError } = await supabase.from('user_backups').upsert(
+            { user_id: authUser!.id, payload: { ...cloud, messages: reconciledMessages } },
+            { onConflict: 'user_id' }
+          );
+          if (!active) return;
+          if (reconcileError) {
+            setCloudError(reconcileError.message);
+            setCloudStatus('Suas mensagens locais foram preservadas, mas a conciliação com a nuvem precisa ser repetida.');
+          } else {
+            setCloudStatus('Biblioteca local e nuvem conciliadas sem descartar mensagens.');
+          }
+        } else {
+          setCloudStatus('Biblioteca recuperada e conferida com a cópia local.');
+        }
       } else {
         const initialPayload = {
           messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies
@@ -947,11 +1050,9 @@ export default function App() {
       return;
     }
     const saved = { ...draft, updatedAt: new Date().toISOString() };
-    const nextMessages = messages.some(item => item.id === saved.id)
-      ? messages.map(item => item.id === saved.id ? saved : item)
-      : [saved, ...messages];
+    const nextMessages = mergeMessages(messages, [saved]);
     try {
-      localStorage.setItem(KEYS.messages, JSON.stringify(nextMessages));
+      persistMessagesLocally(nextMessages);
       localStorage.removeItem(KEYS.draft);
     } catch (error) {
       window.alert('Não foi possível salvar neste dispositivo. Verifique o espaço disponível no navegador e tente novamente.');
@@ -982,8 +1083,28 @@ export default function App() {
   }
   function deleteMessage(id: string) {
     if (!window.confirm('Deseja excluir esta mensagem?')) return;
-    setMessages(current => current.filter(item => item.id !== id));
+    const nextMessages = messages.filter(item => item.id !== id);
+    try {
+      persistMessagesLocally(nextMessages);
+      setMessages(nextMessages);
+      setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
+    } catch {
+      window.alert('Não foi possível atualizar a biblioteca neste dispositivo. A mensagem não foi excluída.');
+      return;
+    }
     setEvents(current => current.map(event => event.messageId === id ? { ...event, messageId: '' } : event));
+    if (authUser && syncReady) {
+      const payload = { messages: nextMessages, events: events.map(event => event.messageId === id ? { ...event, messageId: '' } : event), notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+      void supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).then(({ error }) => {
+        if (error) {
+          setCloudError(error.message);
+          setCloudStatus('Exclusão salva neste dispositivo, mas a nuvem ainda não confirmou a alteração.');
+        } else {
+          setCloudError('');
+          setCloudStatus('Mensagem excluída e biblioteca sincronizada.');
+        }
+      });
+    }
   }
   function beginPreaching(id: string) {
     const item = messages.find(message => message.id === id);
@@ -1371,11 +1492,27 @@ export default function App() {
         updatedAt: new Date().toISOString()
       };
       if (!imported.topics.length) imported.topics = [blankTopic()];
-      setMessages(current => [imported, ...current]);
+      const nextMessages = mergeMessages(messages, [imported]);
+      persistMessagesLocally(nextMessages);
+      setMessages(nextMessages);
       setMessageFolders(current => current.includes(imported.folder || 'Geral') ? current : [...current, imported.folder || 'Geral']);
       setActiveMessageFolder('Todas');
       setActiveMessageId('');
       setPage('messages');
+      if (authUser && syncReady) {
+        const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+        const { error: syncError } = await supabase.from('user_backups').upsert(
+          { user_id: authUser.id, payload },
+          { onConflict: 'user_id' }
+        );
+        if (syncError) {
+          setCloudError(syncError.message);
+          setCloudStatus('Pregação importada e salva neste dispositivo; a sincronização com a nuvem será repetida.');
+        } else {
+          setCloudError('');
+          setCloudStatus('Pregação importada e sincronizada com a nuvem.');
+        }
+      }
       window.alert('Pregação importada para sua biblioteca com sucesso!');
     } catch {
       window.alert('Não foi possível importar. Escolha um arquivo de pregação exportado pelo Meu Púlpito.');
@@ -2135,7 +2272,7 @@ export default function App() {
   function renderEditor() {
     if (!draft) return <EmptyState icon={<FileText />} title="Nenhuma mensagem selecionada" text="Volte à biblioteca e escolha uma mensagem." />;
     return <div className="page-stack editor-page">
-      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint"><CheckCircle2 size={15} /> Salve para manter suas alterações</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
+      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint"><CheckCircle2 size={15} /> Rascunho guardado automaticamente neste dispositivo</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
       <section className="panel form-panel"><span className="eyebrow">EXPORTAR E COMPARTILHAR</span><h3>Esta mensagem</h3><div className="settings-actions"><Button variant="secondary" onClick={() => exportMessageWord(draft)}>Exportar Word</Button><Button variant="secondary" onClick={() => downloadMessagePdf(draft)}><Download size={16}/> Baixar PDF</Button><Button variant="secondary" onClick={() => shareMessagePdfWhatsApp(draft)}><MessageCircle size={16}/> WhatsApp PDF</Button><Button variant="secondary" onClick={() => printMessage(draft)}><Printer size={16}/> Imprimir</Button></div><small className="muted">As notas particulares não são enviadas pelo WhatsApp.</small></section>
       <section className="panel form-panel">
         <span className="eyebrow">IDENTIFICAÇÃO</span><h3>Informações principais</h3>
@@ -3048,6 +3185,15 @@ export default function App() {
           </div>)}
         </div>}
         {historyError && <p className="cloud-error">{historyError}</p>}
+      </section>}
+      {localMessageHistory.length > 0 && <section className="panel form-panel backup-history-panel">
+        <div className="section-heading"><div><span className="eyebrow">SEGURANÇA NESTE DISPOSITIVO</span><h3>Cópias locais de pregações</h3><p className="muted">O aplicativo guarda até 3 versões anteriores da biblioteca antes de substituir os dados. Você pode recuperar uma delas sem apagar a cópia atual.</p></div></div>
+        <div className="backup-history-list">
+          {localMessageHistory.map(snapshot => <div className="backup-history-item" key={snapshot.id}>
+            <div className="backup-history-info"><strong>Cópia local anterior</strong><small>{new Date(snapshot.savedAt).toLocaleString('pt-BR')}</small><small>{snapshot.messages.length} mensagens</small></div>
+            <Button variant="secondary" onClick={() => restoreLocalMessageSnapshot(snapshot)}>Recuperar</Button>
+          </div>)}
+        </div>
       </section>}
       <section className="panel form-panel"><span className="eyebrow">DISPONIBILIDADE</span><h3>Instalar no seu dispositivo</h3><p className="muted">No Android e Windows, use a opção de instalar aplicativo no navegador. No iPhone e iPad, abra no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p><div className="platform-tags"><span>Android</span><span>iPhone e iPad</span><span>Tablet</span><span>Windows</span></div></section>
       <section className="panel form-panel"><span className="eyebrow">EVOLUÇÃO DO APLICATIVO</span><h3>Recursos disponíveis e próximos passos</h3><ul className="roadmap-list"><li><CheckCircle2 size={17} /> Biblioteca pessoal e editor de mensagens</li><li><CheckCircle2 size={17} /> Modo pregação com cronômetro e apresentação</li><li><CheckCircle2 size={17} /> Agenda, anotações, favoritos e backup</li><li><CheckCircle2 size={17} /> Leitor bíblico, navegação e busca de referências</li><li><CheckCircle2 size={17} /> Pesquisa textual em toda a Bíblia (BLIVRE)</li><li><CheckCircle2 size={17} /> Biblioteca temática de estudos e criação de esboços</li><li><CheckCircle2 size={17} /> Roteiro de estudo com ChatGPT</li><li><Clock3 size={17} /> Licenças e integração das seis edições bíblicas escolhidas</li><li><Clock3 size={17} /> Assistente de IA conectado dentro do aplicativo</li><li><Clock3 size={17} /> Sincronização em nuvem e projeção remota por QR Code</li></ul></section>
