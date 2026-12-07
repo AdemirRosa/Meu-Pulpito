@@ -31,6 +31,15 @@ type BibleFavorite = { id: string; reference: string; text: string; version: str
 type BibleTextSearchResult = { book: { name: string; abbrev: { pt: string; en: string }; testament: string }; chapter: number; number: number; text: string };
 type LocalBibleBook = { code: string; slug: string; name: string; nameEn: string; short: string; testament: 'old' | 'new'; chapters: string[][] };
 type LocalBibleData = { version: string; title: string; copyright: string; license: string; licenseUrl: string; sourceUrl: string; sourceArchiveSha256?: string; sourceCommit?: string; sourceSha256?: string; note?: string; books: LocalBibleBook[] };
+function buildLocalBibleBookCatalog(data: LocalBibleData): BibleBook[] {
+  return data.books.map(book => ({
+    name: { 'pt-br': book.name, en: book.nameEn },
+    slug: { en: book.slug, 'pt-br': book.slug },
+    abbrev: { pt: book.short, en: book.code },
+    chapters: book.chapters.length,
+    testament: book.testament
+  }));
+}
 type BackupVersion = { id: number; created_at: string; snapshot_reason: string; payload: Record<string, unknown> };
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
@@ -290,8 +299,8 @@ export default function App() {
   const [booksLoaded, setBooksLoaded] = useState(false);
   const [booksLoading, setBooksLoading] = useState(false);
   const [booksError, setBooksError] = useState('');
-  const [selectedBookSlug, setSelectedBookSlug] = useState('genesis');
-  const [selectedChapter, setSelectedChapter] = useState(1);
+  const [selectedBookSlug, setSelectedBookSlug] = useState(() => loadData('meu-pulpito-reader-position-v1', { book: 'genesis', chapter: 1 }).book || 'genesis');
+  const [selectedChapter, setSelectedChapter] = useState(() => Math.max(1, Number(loadData('meu-pulpito-reader-position-v1', { book: 'genesis', chapter: 1 }).chapter) || 1));
   const [chapterData, setChapterData] = useState<BiblePassageData | null>(null);
   const [chapterMeta, setChapterMeta] = useState<BiblePassageMeta | null>(null);
   const [chapterLoading, setChapterLoading] = useState(false);
@@ -401,6 +410,14 @@ export default function App() {
   useEffect(() => { localStorage.setItem(KEYS.verses, JSON.stringify(verses)); }, [verses]);
   useEffect(() => { localStorage.setItem(BIBLE_VERSION_KEY, selectedBibleVersion); }, [selectedBibleVersion]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-version-v1', JSON.stringify(readerVersion)); }, [readerVersion]);
+  useEffect(() => {
+    localStorage.setItem('meu-pulpito-reader-position-v1', JSON.stringify({
+      book: selectedBookSlug,
+      chapter: selectedChapter,
+      version: readerVersion,
+      updatedAt: new Date().toISOString()
+    }));
+  }, [selectedBookSlug, selectedChapter, readerVersion]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-night-v1', JSON.stringify(readerNightMode)); }, [readerNightMode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-font-v1', JSON.stringify(readerFontSize)); }, [readerFontSize]);
   useEffect(() => { localStorage.setItem('meu-pulpito-marked-verses-v1', JSON.stringify(markedBibleVerses)); }, [markedBibleVerses]);
@@ -732,6 +749,7 @@ export default function App() {
 
   useEffect(() => {
     if (page !== 'bible' || booksLoaded) return;
+    const isLocalReader = OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion);
     const controller = new AbortController();
     setBooksLoading(true);
     setBooksError('');
@@ -742,18 +760,63 @@ export default function App() {
       })
       .then(payload => {
         const books = Array.isArray(payload.data) ? payload.data as BibleBook[] : [];
+        if (!books.length) throw new Error('A lista de livros recebida está vazia.');
         setBibleBooks(books);
+        const savedBook = books.find(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug);
         const genesis = books.find(book => book.slug.en === 'genesis') ?? books[0];
-        if (genesis) setSelectedBookSlug(genesis.slug.en || genesis.slug['pt-br']);
+        if (!savedBook && genesis) {
+          setSelectedBookSlug(genesis.slug.en || genesis.slug['pt-br']);
+          setSelectedChapter(1);
+        }
       })
       .catch(error => {
-        if (error.name !== 'AbortError') setBooksError('Não foi possível conectar à biblioteca bíblica. Verifique sua internet e tente novamente.');
+        if (error.name !== 'AbortError' && !isLocalReader) {
+          setBooksError('Não foi possível conectar à biblioteca bíblica. Verifique sua internet e tente novamente.');
+        }
       })
       .finally(() => {
-        if (!controller.signal.aborted) { setBooksLoading(false); setBooksLoaded(true); }
+        if (!controller.signal.aborted) {
+          setBooksLoading(false);
+          if (!isLocalReader) setBooksLoaded(true);
+        }
       });
     return () => controller.abort();
-  }, [page, booksLoaded]);
+  }, [page, booksLoaded, readerVersion]);
+
+  useEffect(() => {
+    if (page !== 'bible' || booksLoaded) return;
+    const isLocalReader = OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion);
+    if (!isLocalReader) return;
+    const localData = readerVersion === 'onbv' ? onbvData
+      : readerVersion === 'jfaal' ? jfaalData
+      : readerVersion === 'ntbbr' ? ntbbrData
+      : readerVersion === 'bpm' ? bpmData
+      : blptData;
+    const localError = readerVersion === 'onbv' ? onbvError
+      : readerVersion === 'jfaal' ? jfaalError
+      : readerVersion === 'ntbbr' ? ntbbrError
+      : readerVersion === 'bpm' ? bpmError
+      : blptError;
+    if (localData) {
+      const books = buildLocalBibleBookCatalog(localData);
+      setBibleBooks(books);
+      const savedBook = books.find(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug);
+      const genesis = books.find(book => book.slug.en === 'genesis') ?? books[0];
+      if (!savedBook && genesis) {
+        setSelectedBookSlug(genesis.slug.en || genesis.slug['pt-br']);
+        setSelectedChapter(1);
+      }
+      setBooksError('');
+      setBooksLoading(false);
+      setBooksLoaded(true);
+      return;
+    }
+    if (localError) {
+      setBooksError('Não foi possível abrir o catálogo offline desta tradução. Conecte-se à internet ou baixe a Bíblia no painel acima.');
+      setBooksLoading(false);
+      setBooksLoaded(true);
+    }
+  }, [page, booksLoaded, readerVersion, selectedBookSlug, onbvData, onbvError, jfaalData, jfaalError, ntbbrData, ntbbrError, bpmData, bpmError, blptData, blptError]);
 
   useEffect(() => {
     if (page !== 'bible' || !booksLoaded || !selectedBookSlug) return;
@@ -2356,9 +2419,16 @@ export default function App() {
           <div><span className="eyebrow">LEITURA DAS ESCRITURAS</span><h3>Escolha sua passagem</h3></div>
           <span className="reader-source-pill">Traduções de acesso aberto</span>
         </div>
+        <div className={'reader-offline-status ' + (offlineBibleCached.includes(readerVersion) ? 'ready' : OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion) ? 'download-needed' : 'online-only')}>
+          {offlineBibleCached.includes(readerVersion)
+            ? <><CheckCircle2 size={15}/><span><strong>{OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion)?.short || readerVersion.toUpperCase()} pronta para leitura offline.</strong> Seu último livro e capítulo ficam salvos neste dispositivo.</span></>
+            : OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion)
+              ? <><Download size={15}/><span>Para ler esta tradução sem internet, baixe-a no painel Preparar Bíblias Offline.</span></>
+              : <><BookOpen size={15}/><span>Esta tradução requer conexão e não faz parte dos arquivos bíblicos offline deste dispositivo.</span></>}
+        </div>
         <div className="reader-controls-grid">
           <label className="field-label">Tradução para leitura
-            <select value={readerVersion} onChange={e => { setReaderVersion(e.target.value); setFocusVerseStart(null); setFocusVerseEnd(null); setChapterSearch(''); }}>
+            <select value={readerVersion} onChange={e => { setReaderVersion(e.target.value); if (!bibleBooks.length) { setBooksLoaded(false); setBooksError(''); } setFocusVerseStart(null); setFocusVerseEnd(null); setChapterSearch(''); }}>
               {OPEN_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id}>{version.short} — {version.label} ({version.testament === 'new' ? 'somente NT' : 'AT + NT'})</option>)}
               {PENDING_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id} disabled>{version.short} — {version.label} (importação pendente)</option>)}
             </select>
