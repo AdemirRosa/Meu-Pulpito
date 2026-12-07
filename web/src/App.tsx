@@ -707,7 +707,7 @@ export default function App() {
     const controller = new AbortController();
     setBooksLoading(true);
     setBooksError('');
-    fetch(BIBLE_API + '/books', { signal: controller.signal })
+    fetchBibleAsset(BIBLE_API + '/books', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar a lista de livros.');
         return response.json();
