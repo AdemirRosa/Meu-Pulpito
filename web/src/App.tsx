@@ -1115,9 +1115,9 @@ export default function App() {
   }
 
   function buildMessagePdf(items: Message[]) {
+    const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
     const escPdf = (value: string) => {
       let result = '';
-      const cp1252: Record<number, number> = {8364:128,8218:130,402:131,8222:132,8230:133,8224:134,8225:135,710:136,8240:137,352:138,8249:139,338:140,381:142,8216:145,8217:146,8220:147,8221:148,8226:149,8211:150,8212:151,732:152,8482:153,353:154,8250:155,339:156,382:158,376:159};
       for (const char of value) {
         const code = char.codePointAt(0) || 63;
         const byte = code > 255 ? (cp1252[code] || 63) : code;
@@ -1127,107 +1127,154 @@ export default function App() {
       }
       return result;
     };
-    const pages: string[][] = [[]];
-    let page = 0;
+    const pages: string[][] = [];
+    const bodyPages = new Set<number>();
+    let page = -1;
     let y = 0;
     const add = (command: string) => pages[page].push(command);
+    const pdfY = (top:number) => 842-top;
     const rect = (x:number, top:number, w:number, h:number, color:string) => add(color + ' rg ' + x + ' ' + (842-top-h) + ' ' + w + ' ' + h + ' re f');
+    const line = (x1:number, top1:number, x2:number, top2:number, color:string, width=1) => add(color + ' RG ' + width + ' w ' + x1 + ' ' + pdfY(top1) + ' m ' + x2 + ' ' + pdfY(top2) + ' l S');
     const text = (value:string, x:number, top:number, size:number, font='F1', color='0.12 0.17 0.24') => {
       add('BT /'+font+' '+size+' Tf '+color+' rg 1 0 0 1 '+x+' '+(842-top-size)+' Tm ('+escPdf(value)+') Tj ET');
+    };
+    const circle = (cx:number, top:number, r:number, color:string, width=1) => {
+      const cy=pdfY(top), k=r*0.55228475;
+      add(color+' RG '+width+' w '+(cx+r)+' '+cy+' m '+(cx+r)+' '+(cy+k)+' '+(cx+k)+' '+(cy+r)+' '+cx+' '+(cy+r)+' c '+(cx-k)+' '+(cy+r)+' '+(cx-r)+' '+(cy+k)+' '+(cx-r)+' '+cy+' c '+(cx-r)+' '+(cy-k)+' '+(cx-k)+' '+(cy-r)+' '+cx+' '+(cy-r)+' c '+(cx+k)+' '+(cy-r)+' '+(cx+r)+' '+(cy-k)+' '+(cx+r)+' '+cy+' c S');
     };
     const wrap = (value:string, max:number) => {
       const result:string[]=[];
       (value || '').split(/\r?\n/).forEach(paragraph=>{
         if(!paragraph.trim()){result.push('');return;}
-        let line='';
+        let current='';
         paragraph.split(/\s+/).forEach(word=>{
-          if(line && (line+' '+word).length>max){result.push(line);line=word;}
-          else line=line?line+' '+word:word;
+          if(current && (current+' '+word).length>max){result.push(current);current=word;}
+          else current=current?current+' '+word:word;
         });
-        if(line) result.push(line);
+        if(current) result.push(current);
       });
       return result;
     };
-    const newPage = (continuation=true) => {
-      page++;
-      pages[page]=[];
-      if(continuation){
-        rect(0,0,595,54,'0.035 0.075 0.13');
-        rect(0,54,595,4,'0.86 0.62 0.22');
-        text('MEU PÚLPITO  /  REVISTA DE PREGAÇÃO',42,18,8,'F2','0.94 0.78 0.43');
-        y=82;
-      } else y=0;
+    const startCover = (item:Message) => {
+      pages.push([]); page=pages.length-1;
+      rect(0,0,595,842,'0.035 0.075 0.13');
+      rect(0,0,595,9,'0.88 0.63 0.25');
+      rect(0,9,8,833,'0.88 0.63 0.25');
+      // Ilustração editorial vetorial: luz, Bíblia aberta e ondas, sem depender de internet.
+      circle(440,440,174,'0.28 0.39 0.51',1.2);
+      circle(440,440,142,'0.43 0.34 0.22',1);
+      circle(440,440,112,'0.43 0.34 0.22',0.8);
+      add('0.88 0.63 0.25 RG 2 w 440 500 m 440 650 l S 365 575 m 515 575 l S');
+      add('0.88 0.63 0.25 RG 2 w 390 525 m 490 625 l S 490 525 m 390 625 l S');
+      add('0.09 0.18 0.29 rg 0 0 m 0 170 l 110 195 195 140 292 172 c 390 205 490 140 595 178 c 595 0 l h f');
+      add('0.12 0.24 0.36 rg 0 0 m 0 105 l 115 140 190 90 290 125 c 400 165 490 95 595 130 c 595 0 l h f');
+      add('0.88 0.63 0.25 RG 3 w 215 295 m 250 315 280 315 297 300 c 315 315 345 315 380 295 c 380 225 l 345 245 315 245 297 230 c 280 245 250 245 215 225 c h S');
+      line(297,300,297,230,'0.88 0.63 0.25',1.5);
+      text('MEU PÚLPITO 2.0',46,52,10,'F2','0.96 0.79 0.47');
+      text('REVISTA DE PREGAÇÃO  /  PREPARAÇÃO E PALAVRA',46,70,7,'F1','0.75 0.80 0.87');
+      rect(46,132,4,26,'0.88 0.63 0.25');
+      text((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'),60,137,8,'F2','0.96 0.79 0.47');
+      const titleLines=wrap(item.title||'Mensagem sem título',34).slice(0,4);
+      titleLines.forEach((part,i)=>text(part,46,196+i*32,25,'F4','1 1 1'));
+      const refTop=196+titleLines.length*32+10;
+      text(item.reference||'Sem referência bíblica',46,refTop,12,'F2','0.96 0.79 0.47');
+      line(46,refTop+32,548,refTop+32,'0.88 0.63 0.25',2);
+      text('UMA MENSAGEM  ·  UMA PALAVRA  ·  UM PROPÓSITO',46,782,8,'F2','0.85 0.88 0.92');
+      text(item.date||'Data não informada',46,800,8,'F1','0.68 0.73 0.80');
     };
-    const ensure = (height:number) => { if(y+height>770) newPage(true); };
-    const paragraph = (value:string, opts:{size?:number;color?:string;bold?:boolean;indent?:number;max?:number;leading?:number}={}) => {
-      const size=opts.size||10, leading=opts.leading||15, indent=opts.indent||0;
-      const lines=wrap(value,opts.max||92);
-      ensure(lines.length*leading+10);
-      lines.forEach(line=>{ if(line) text(line,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.12 0.16 0.22'); y+=leading; });
+    const startBodyPage = () => {
+      pages.push([]); page=pages.length-1; bodyPages.add(page);
+      rect(0,0,595,47,'0.035 0.075 0.13');
+      rect(0,47,595,3,'0.88 0.63 0.25');
+      rect(42,15,3,18,'0.88 0.63 0.25');
+      text('MEU PÚLPITO 2.0',54,15,8,'F2','0.96 0.79 0.47');
+      text('REVISTA DE PREGAÇÃO',420,16,7,'F1','0.78 0.82 0.88');
+      y=76;
+    };
+    const ensure = (height:number) => { if(y+height>775) startBodyPage(); };
+    const paragraph = (value:string, opts:{size?:number;indent?:number;max?:number;leading?:number;color?:string;bold?:boolean}={}) => {
+      const size=opts.size||10.5, leading=opts.leading||15, indent=opts.indent||0;
+      const lines=wrap(value,opts.max||94);
+      lines.forEach(part=>{
+        ensure(leading+2);
+        if(part) text(part,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.14 0.18 0.24');
+        y+=leading;
+      });
       y+=7;
     };
+    const sectionHeight = (label:string) => 22+wrap(label.toLocaleUpperCase('pt-BR'),74).length*11;
     const section = (number:string,label:string) => {
-      ensure(48);
-      rect(42,y,511,29,'0.055 0.12 0.20');
-      rect(42,y,5,29,'0.88 0.62 0.20');
-      text(number,58,y+7,9,'F2','0.96 0.76 0.35');
-      text(label.toLocaleUpperCase('pt-BR'),82,y+7,9,'F2','1 1 1');
-      y+=40;
+      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74);
+      const h=22+parts.length*11;
+      ensure(h+10);
+      rect(42,y,511,h,'0.055 0.12 0.20');
+      rect(42,y,5,h,'0.88 0.63 0.25');
+      if(number) text(number,56,y+7,8,'F2','0.96 0.79 0.47');
+      parts.forEach((part,i)=>text(part,number?88:58,y+6+i*11,8,'F2','1 1 1'));
+      y+=h+13;
     };
     const verseCard = (value:string) => {
-      const lines=wrap(value,82), h=Math.max(42,lines.length*14+20);
+      const parts=wrap(value,78), h=29+parts.length*13;
       ensure(h+12);
-      rect(48,y,495,h,'0.96 0.93 0.85');
-      rect(48,y,4,h,'0.86 0.62 0.22');
-      text('REFERÊNCIA BÍBLICA',64,y+8,7,'F2','0.55 0.36 0.10');
-      lines.forEach((line,i)=>text(line,64,y+20+i*14,9,i===0?'F2':'F1','0.20 0.20 0.18'));
-      y+=h+12;
+      rect(48,y,495,h,'0.96 0.94 0.88');
+      rect(48,y,4,h,'0.88 0.63 0.25');
+      text('REFERÊNCIA BÍBLICA',63,y+7,6.5,'F2','0.55 0.39 0.17');
+      parts.forEach((part,i)=>text(part,63,y+17+i*13,9,i===0?'F2':'F1','0.18 0.20 0.22'));
+      y+=h+11;
+    };
+    const estimateTopic = (topic:Topic) => {
+      const count=(value:string,max:number)=>wrap(value||'',max).filter(Boolean).length;
+      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+25+
+        (topic.verse?45+count(topic.verse,78)*13:0)+
+        count(topic.explanation,94)*15+25+
+        (topic.application?count(topic.application,88)*15+30:0)+
+        (topic.illustration?count(topic.illustration,88)*15+30:0);
     };
     items.forEach((item,index)=>{
-      if(index) newPage(false);
-      rect(0,0,595,188,'0.035 0.075 0.13');
-      rect(0,0,595,7,'0.88 0.62 0.20');
-      // Graphic editorial sunrise motif, built as vector artwork for reliable offline PDFs.
-      add('0.88 0.62 0.20 rg 500 690 48 48 re f');
-      add('0.96 0.75 0.38 rg 500 690 34 34 re f');
-      rect(42,27,4,20,'0.88 0.62 0.20');
-      text('MEU PÚLPITO  /  REVISTA DE PREGAÇÃO',56,27,8,'F2','0.96 0.78 0.43');
-      text((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'),42,66,8,'F2','0.96 0.78 0.43');
-      const titleLines=wrap(item.title||'Mensagem sem título',42);
-      titleLines.slice(0,2).forEach((line,i)=>text(line,42,88+i*27,22,'F2','1 1 1'));
-      text(item.reference||'Sem referência bíblica',42,151,11,'F2','0.96 0.78 0.43');
-      rect(42,177,511,3,'0.88 0.62 0.20');
-      y=211;
-      text('PREPARAÇÃO E PALAVRA',42,y,7,'F2','0.55 0.40 0.18');
-      text('Data: '+(item.date||'Não informada'),430,y,8,'F1','0.40 0.44 0.50');
-      y+=26;
+      startCover(item);
+      startBodyPage();
+      text('PREPARAÇÃO E PALAVRA',42,y,7,'F2','0.58 0.40 0.18');
+      text('DATA  '+(item.date||'NÃO INFORMADA'),430,y,7,'F1','0.43 0.48 0.55');
+      y+=22;
       section('01','Introdução');
       paragraph(item.introduction||'Sem conteúdo registrado.');
       item.topics.forEach((topic,i)=>{
+        const estimate=estimateTopic(topic);
+        if(y+estimate>775 && estimate<680) startBodyPage();
         section(String(i+2).padStart(2,'0'),'Tópico '+(i+1)+(topic.title?'  /  '+topic.title:''));
         if(topic.verse) verseCard(topic.verse);
         if(topic.explanation) paragraph(topic.explanation);
-        if(topic.application){text('APLICAÇÃO',48,y,8,'F2','0.58 0.39 0.12');y+=14;paragraph(topic.application,{indent:10});}
-        if(topic.illustration){text('ILUSTRAÇÃO OU EXEMPLO',48,y,8,'F2','0.58 0.39 0.12');y+=14;paragraph(topic.illustration,{indent:10});}
+        if(topic.application){text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
+        if(topic.illustration){text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
       });
+      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*15+50;
+      if(y+conclusionHeight>775 && conclusionHeight<680) startBodyPage();
       section('','Conclusão e apelo');
       paragraph(item.conclusion||'Sem conteúdo registrado.');
-      if(item.notes?.trim()){section('','Notas particulares');paragraph(item.notes);}
-      pages.forEach((commands,pageIndex)=>{
-        commands.push('0.86 0.62 0.20 RG 42 42 m 553 42 l S');
-        commands.push('BT /F1 8 Tf 0.40 0.44 0.50 rg 1 0 0 1 42 27 Tm (MEU PULPITO  |  PREPARACAO E PALAVRA) Tj ET');
-        commands.push('BT /F2 8 Tf 0.40 0.44 0.50 rg 1 0 0 1 520 27 Tm ('+(pageIndex+1)+' / '+pages.length+') Tj ET');
-      });
+      if(item.notes?.trim()){
+        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*15+40;
+        if(y+noteHeight>775 && noteHeight<680) startBodyPage();
+        section('','Notas particulares');
+        paragraph(item.notes);
+      }
+    });
+    bodyPages.forEach(pageIndex=>{
+      const commands=pages[pageIndex];
+      commands.push('0.88 0.63 0.25 RG 42 42 m 553 42 l S');
+      commands.push('BT /F1 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 42 27 Tm (MEU PULPITO 2.0  |  REVISTA DE PREGACAO) Tj ET');
+      commands.push('BT /F2 7 Tf 0.43 0.48 0.55 rg 1 0 0 1 520 27 Tm ('+(pageIndex+1)+' / '+pages.length+') Tj ET');
     });
     const objects:string[]=[];
-    const pageIds=pages.map((_,i)=>5+i*2);
+    const pageIds=pages.map((_,i)=>7+i*2);
     objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
     objects[2]='<< /Type /Pages /Kids ['+pageIds.map(id=>id+' 0 R').join(' ')+'] /Count '+pages.length+' >>';
     objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     objects[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    objects[5]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>';
+    objects[6]='<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>';
     pages.forEach((commands,i)=>{
-      const pageId=5+i*2, contentId=pageId+1, stream=commands.join('\n');
-      objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+contentId+' 0 R >>';
+      const pageId=pageIds[i], contentId=pageId+1, stream=commands.join('\n');
+      objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents '+contentId+' 0 R >>';
       objects[contentId]='<< /Length '+new TextEncoder().encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
     });
     let pdf='%PDF-1.4\n'; const offsets=[0];
@@ -1337,12 +1384,94 @@ export default function App() {
   }
 
   function exportMessageWord(item: Message) {
-    const esc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    const para=(value:string)=>value.trim()?'<p>'+esc(value).replace(/\r?\n/g,'<br>')+'</p>':'<p class="empty">Conteúdo não registrado.</p>';
-    const topics=item.topics.map((topic,index)=>'<section class="topic"><div class="kicker">DESENVOLVIMENTO · TÓPICO '+(index+1)+'</div><h2><span class="number">'+String(index+1).padStart(2,'0')+'</span>'+esc(topic.title||'Tópico '+(index+1))+'</h2>'+(topic.verse?'<div class="verse"><div class="verse-label">REFERÊNCIA BÍBLICA</div>'+para(topic.verse)+'</div>':'')+(topic.explanation?'<h3>Reflexão</h3>'+para(topic.explanation):'')+(topic.application?'<h3>Aplicação</h3>'+para(topic.application):'')+(topic.illustration?'<h3>Ilustração ou exemplo</h3>'+para(topic.illustration):'')+'</section>').join('');
-    const html='<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:Arial,Calibri,sans-serif;color:#182536;line-height:1.62;font-size:10.5pt;margin:0;background:#fff}.hero{background:#0b1d32;color:#fff;padding:34px 38px 30px;border-top:7px solid #d6a544;position:relative}.brand{color:#e8c77d;letter-spacing:2.4px;font-size:8pt;font-weight:bold}.category{display:inline-block;margin-top:28px;background:#d6a544;color:#102238;padding:5px 12px;font-size:8pt;font-weight:bold;letter-spacing:1.5px}.hero h1{font: bold 29pt Georgia,serif;line-height:1.12;margin:16px 0 12px;color:#fff}.hero .reference{font: bold 13pt Georgia,serif;color:#f1d99d;margin:0}.hero-rule{height:5px;background:#d6a544;margin:0 0 25px}.meta{display:flex;justify-content:space-between;color:#697789;font-size:8.5pt;border-bottom:1px solid #dce1e7;padding:0 0 12px;margin:0 0 24px}.kicker{color:#a77724;font-size:8pt;font-weight:bold;letter-spacing:1.7px;margin:0 0 8px}.intro,.closing,.notes{margin:25px 0;page-break-inside:avoid}.intro h2,.closing h2,.notes h2{font: bold 19pt Georgia,serif;color:#10243b;margin:0 0 12px;border-bottom:2px solid #d6a544;padding-bottom:9px}.topic{margin:28px 0 32px;page-break-inside:avoid}.topic h2{display:flex;align-items:center;gap:12px;font: bold 17pt Georgia,serif;color:#10243b;border-bottom:1px solid #d8dee6;padding:0 0 10px;margin:0 0 14px}.number{display:inline-block;background:#d6a544;color:#10243b;border-radius:50%;width:31px;height:31px;text-align:center;line-height:31px;font: bold 11pt Arial}.verse{background:#f5f0e5;border-left:4px solid #d6a544;padding:11px 16px;margin:15px 0 17px;page-break-inside:avoid}.verse-label{font-size:7.5pt;letter-spacing:1.4px;font-weight:bold;color:#98702d}.verse p{font:italic bold 10pt Georgia,serif;color:#473c29;margin:5px 0 0}h3{font-size:9pt;text-transform:uppercase;letter-spacing:1px;color:#a77724;margin:17px 0 4px}p{margin:5px 0 12px;white-space:normal}.empty{color:#9aa2ad;font-style:italic}.closing{background:#f5f2eb;padding:18px 20px;border-bottom:4px solid #d6a544}.notes{border:1px dashed #aab3bf;padding:15px 18px}.footer{border-top:1px solid #d6a544;color:#87909b;font-size:8pt;margin-top:35px;padding-top:9px;display:flex;justify-content:space-between}.page-break{page-break-before:always}</style></head><body><header class="hero"><div class="brand">MEU PÚLPITO 2.0 · PREPARAÇÃO E PALAVRA</div><div class="category">'+esc(item.category||'SERMÃO').toLocaleUpperCase('pt-BR')+'</div><h1>'+esc(item.title||'Mensagem sem título')+'</h1><p class="reference">'+esc(item.reference||'Sem referência bíblica')+'</p></header><div class="hero-rule"></div><div class="meta"><span>Mensagem preparada</span><span>'+esc(item.date||'Data não informada')+'</span></div><section class="intro"><div class="kicker">01 · ABERTURA</div><h2>Introdução</h2>'+para(item.introduction)+'</section>'+topics+'<section class="closing"><div class="kicker">ENCERRAMENTO</div><h2>Conclusão e apelo</h2>'+para(item.conclusion)+'</section>'+(item.notes?.trim()?'<section class="notes"><div class="kicker">USO PESSOAL</div><h2>Notas particulares</h2>'+para(item.notes)+'</section>':'')+'<div class="footer"><span>MEU PÚLPITO 2.0 · REVISTA DE PREGAÇÃO</span><span>PREPARAÇÃO E PALAVRA</span></div></body></html>';
-    const url=URL.createObjectURL(new Blob([html],{type:'application/msword'}));
-    const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem').replace(/[^a-z0-9]+/gi,'-')+'.doc';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const xmlEsc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    const run=(value:string,opts:{bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean}={})=>{
+      const props=(opts.bold?'<w:b/>':'')+(opts.italic?'<w:i/>':'')+(opts.color?'<w:color w:val="'+opts.color+'"/>':'')+(opts.size?'<w:sz w:val="'+(opts.size*2)+'"/>':'')+(opts.font?'<w:rFonts w:ascii="'+opts.font+'" w:hAnsi="'+opts.font+'"/>':'');
+      return '<w:r><w:rPr>'+props+'</w:rPr><w:t xml:space="preserve">'+xmlEsc(value)+'</w:t></w:r>';
+    };
+    const para=(value:string,opts:{style?:string;bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean;align?:string;before?:number;after?:number;keep?:boolean;shade?:string;leftBorder?:string}={})=>{
+      const ppr=(opts.style?'<w:pStyle w:val="'+opts.style+'"/>':'')+
+        '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??120)+'" w:line="340" w:lineRule="auto"/>'+
+        (opts.align?'<w:jc w:val="'+opts.align+'"/>':'')+(opts.keep?'<w:keepNext/>':'')+
+        (opts.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+opts.shade+'"/>':'')+
+        (opts.leftBorder?'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+opts.leftBorder+'"/></w:pBdr>':'');
+      const pieces=(value||'').split(/\r?\n/);
+      const runs=pieces.map((part,i)=>(i?'<w:r><w:br/></w:r>':'')+run(part,opts)).join('');
+      return '<w:p><w:pPr>'+ppr+'</w:pPr>'+runs+'</w:p>';
+    };
+    const cell=(paragraphs:string[],fill:string,leftColor='D6A544')=>{
+      return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="150" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="150" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
+    };
+    const heading=(label:string,number?:string)=>cell([
+      para((number?number+'   ':'')+label.toLocaleUpperCase('pt-BR'),{bold:true,color:'FFFFFF',size:10,font:'Arial',after:40})
+    ],'10243B');
+    const verse=(value:string)=>cell([
+      para('REFERÊNCIA BÍBLICA',{bold:true,color:'98702D',size:8,font:'Arial',after:30}),
+      para(value,{bold:true,color:'342C20',size:11,font:'Georgia',after:40})
+    ],'F5F0E5');
+    const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:150});
+    const parts:string[]=[];
+    parts.push(cell([
+      para('MEU PÚLPITO 2.0  /  REVISTA DE PREGAÇÃO',{bold:true,color:'E8C77D',size:9,font:'Arial',after:420}),
+      para((item.category||'SERMÃO').toLocaleUpperCase('pt-BR'),{bold:true,color:'E8C77D',size:9,font:'Arial',after:180}),
+      para(item.title||'Mensagem sem título',{bold:true,color:'FFFFFF',size:30,font:'Georgia',after:220}),
+      para(item.reference||'Sem referência bíblica',{bold:true,color:'F1D99D',size:14,font:'Georgia',after:420}),
+      para('PREPARAÇÃO E PALAVRA     •     '+(item.date||'Data não informada'),{bold:true,color:'D7DDE5',size:9,font:'Arial',after:100})
+    ],'0B1D32'));
+    parts.push('<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t></w:t></w:r></w:p>');
+    parts.push(para('MEU PÚLPITO 2.0  /  CADERNO DE MENSAGEM',{bold:true,color:'A77724',size:8,font:'Arial',after:70}));
+    parts.push(heading('Introdução','01'));
+    parts.push(body(item.introduction));
+    item.topics.forEach((topic,index)=>{
+      parts.push(heading(topic.title||('Tópico '+(index+1)),String(index+2).padStart(2,'0')));
+      if(topic.verse) parts.push(verse(topic.verse));
+      if(topic.explanation) {parts.push(para('REFLEXÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.explanation));}
+      if(topic.application) {parts.push(para('APLICAÇÃO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.application));}
+      if(topic.illustration) {parts.push(para('ILUSTRAÇÃO OU EXEMPLO',{bold:true,color:'A77724',size:8,font:'Arial',after:40}));parts.push(body(topic.illustration));}
+    });
+    parts.push(heading('Conclusão e apelo'));
+    parts.push(body(item.conclusion));
+    if(item.notes?.trim()){parts.push(heading('Notas particulares'));parts.push(body(item.notes));}
+    const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+parts.join('')+
+      '<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="900" w:bottom="1000" w:left="900" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:color w:val="263445"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="340" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
+    const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="7" w:color="D6A544"/></w:pBdr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="87909B"/><w:sz w:val="16"/></w:rPr><w:t>MEU PÚLPITO 2.0  •  REVISTA DE PREGAÇÃO     |     </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
+    const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
+    const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+    const docRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>';
+    const encoder=new TextEncoder();
+    const crcTable=(()=>{const table:number[]=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);table[n]=c>>>0;}return table;})();
+    const crc32=(data:Uint8Array)=>{let crc=0xFFFFFFFF;for(let i=0;i<data.length;i++)crc=crcTable[(crc^data[i])&0xFF]^(crc>>>8);return (crc^0xFFFFFFFF)>>>0;};
+    const bytes:number[]=[];
+    const central:number[]=[];
+    const put16=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255);};
+    const put32=(target:number[],value:number)=>{target.push(value&255,(value>>>8)&255,(value>>>16)&255,(value>>>24)&255);};
+    const files=[
+      {name:'[Content_Types].xml',content:contentTypes},
+      {name:'_rels/.rels',content:rootRels},
+      {name:'word/document.xml',content:documentXml},
+      {name:'word/styles.xml',content:stylesXml},
+      {name:'word/footer1.xml',content:footerXml},
+      {name:'word/_rels/document.xml.rels',content:docRels}
+    ];
+    files.forEach(file=>{
+      const name=encoder.encode(file.name),data=encoder.encode(file.content),crc=crc32(data),offset=bytes.length;
+      put32(bytes,0x04034B50);put16(bytes,20);put16(bytes,0x0800);put16(bytes,0);put16(bytes,0);put16(bytes,0x21);
+      put32(bytes,crc);put32(bytes,data.length);put32(bytes,data.length);put16(bytes,name.length);put16(bytes,0);
+      bytes.push(...name,...data);
+      put32(central,0x02014B50);put16(central,20);put16(central,20);put16(central,0x0800);put16(central,0);put16(central,0);put16(central,0x21);
+      put32(central,crc);put32(central,data.length);put32(central,data.length);put16(central,name.length);put16(central,0);put16(central,0);
+      put16(central,0);put16(central,0);put32(central,0);put32(central,offset);central.push(...name);
+    });
+    const centralOffset=bytes.length;
+    bytes.push(...central);
+    put32(bytes,0x06054B50);put16(bytes,0);put16(bytes,0);put16(bytes,files.length);put16(bytes,files.length);
+    put32(bytes,central.length);put32(bytes,centralOffset);put16(bytes,0);
+    const blob=new Blob([new Uint8Array(bytes)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=(item.title||'mensagem').replace(/[^a-z0-9]+/gi,'-')+'.docx';a.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1500);
   }
   function printMessage(item: Message) {
     const esc=(v: string)=>v.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
