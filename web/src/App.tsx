@@ -66,6 +66,13 @@ const BIBLE_VERSIONS = [
     contactUrl: 'https://www.sbb.org.br/fale-conosco', contactLabel: 'Falar com a SBB'
   },
   {
+    id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', owner: 'Sociedade Bíblica do Brasil',
+    status: 'Direitos reservados — autorização para uso integral necessária',
+    access: 'A NTLH é uma tradução protegida por direitos autorais da Sociedade Bíblica do Brasil (© 2000). Ela fica catalogada no Meu Púlpito, mas não será copiada, armazenada para leitura offline nem ativada no leitor até obtermos autorização expressa que cubra o aplicativo, o armazenamento local e o uso offline.',
+    permissionUrl: 'https://www.sbb.org.br/fale-conosco', permissionLabel: 'Solicitar autorização à SBB',
+    contactUrl: 'https://www.bible.com/pt/versions/211', contactLabel: 'Consultar NTLH no Bible.com'
+  },
+  {
     id: 'ARA', name: 'Almeida Revista e Atualizada', owner: 'Sociedade Bíblica do Brasil',
     status: 'Licença de uso integral necessária',
     access: 'A API.Bible cataloga a ARA da SBB sob licença Standard. A integração depende de um plano e de acesso autorizados; o texto completo não será copiado de repositórios de terceiros.',
