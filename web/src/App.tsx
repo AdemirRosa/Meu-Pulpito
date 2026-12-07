@@ -548,15 +548,7 @@ export default function App() {
       setMessages(snapshot.messages);
       setLocalMessageHistory(loadData<LocalMessageSnapshot[]>(LOCAL_MESSAGE_HISTORY_KEY, []));
       setCloudStatus('Cópia local recuperada neste dispositivo.');
-      if (authUser && syncReady) {
-        const payload = { messages: snapshot.messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-        void writeCloudBackup(payload).then(result => {
-          if (result.status === 'saved') { setCloudError(''); setCloudStatus('Cópia local recuperada e sincronizada com a nuvem.'); }
-          else if (result.status === 'offline') setCloudStatus('Cópia local recuperada. A sincronização ficará pendente até a internet voltar.');
-          else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Seus dados locais foram preservados.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
-          else { setCloudError(result.message); setCloudStatus('Cópia local recuperada; a sincronização será repetida.'); }
-        });
-      }
+      if (authUser && syncReady) setCloudStatus(isOnline ? 'Cópia local recuperada. Preparando sincronização segura...' : 'Cópia local recuperada e aguardando internet para sincronizar.');
     } catch {
       window.alert('Não foi possível recuperar esta cópia local.');
     }
@@ -570,14 +562,7 @@ export default function App() {
     setCloudError('');
     setSyncReady(false);
     const payload = version.payload;
-    const result = await writeCloudBackup(payload);
-    if (result.status === 'error' || result.status === 'conflict') {
-      setCloudError(result.status === 'error' ? result.message : 'A nuvem mudou desde a última sincronização. Nenhum dado foi sobrescrito.');
-      setCloudStatus('Não foi possível restaurar esta versão na nuvem.');
-      setSyncReady(true);
-      setRestoringBackupId(null);
-      return;
-    }
+
     if (Array.isArray(payload.messages)) setMessages(payload.messages as Message[]);
     if (Array.isArray(payload.events)) setEvents(payload.events as AgendaEvent[]);
     if (Array.isArray(payload.notes)) setNotes(payload.notes as Note[]);
@@ -586,7 +571,7 @@ export default function App() {
     if (Array.isArray(payload.favoriteFolders)) setFavoriteFolders(payload.favoriteFolders as string[]);
     if (Array.isArray(payload.studies)) setSavedStudies(payload.studies as StudyRecord[]);
     setSyncReady(true);
-    setCloudStatus(result.status === 'offline' ? 'Versão restaurada neste dispositivo. A sincronização ficará pendente até a internet voltar.' : 'Versão anterior restaurada e sincronizada.');
+    setCloudStatus(isOnline ? 'Versão anterior restaurada neste dispositivo. Preparando sincronização...' : 'Versão restaurada neste dispositivo e aguardando internet para sincronizar.');
     setRestoringBackupId(null);
     await refreshBackupHistory();
   }
@@ -1182,12 +1167,7 @@ export default function App() {
     setPage('messages');
     if (authUser && syncReady) {
       const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      void writeCloudBackup(payload).then(result => {
-        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Pregação salva e sincronizada com a nuvem.'); }
-        else if (result.status === 'offline') setCloudStatus('Pregação salva neste dispositivo. A sincronização ficará pendente até a internet voltar.');
-        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Seus dados locais foram preservados.'); setCloudStatus('Sincronização pausada para proteger suas pregações.'); }
-        else { setCloudError(result.message); setCloudStatus('Pregação salva neste dispositivo; a sincronização será repetida.'); }
-      });
+      setCloudStatus(isOnline ? 'Pregação salva neste dispositivo. Preparando sincronização...' : 'Pregação salva neste dispositivo e aguardando internet para sincronizar.');
     }
   }
   function updateDraft(patch: Partial<Message>) { setDraft(current => current ? { ...current, ...patch } : current); }
@@ -1208,12 +1188,7 @@ export default function App() {
     setEvents(current => current.map(event => event.messageId === id ? { ...event, messageId: '' } : event));
     if (authUser && syncReady) {
       const payload = { messages: nextMessages, events: events.map(event => event.messageId === id ? { ...event, messageId: '' } : event), notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      void writeCloudBackup(payload).then(result => {
-        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Mensagem excluída e biblioteca sincronizada.'); }
-        else if (result.status === 'offline') setCloudStatus('Exclusão salva neste dispositivo. A sincronização ficará pendente até a internet voltar.');
-        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. A exclusão local foi preservada sem sobrescrever a nuvem.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
-        else { setCloudError(result.message); setCloudStatus('Exclusão salva neste dispositivo; a sincronização será repetida.'); }
-      });
+      setCloudStatus(isOnline ? 'Exclusão salva neste dispositivo. Preparando sincronização...' : 'Exclusão salva neste dispositivo e aguardando internet para sincronizar.');
     }
   }
   function beginPreaching(id: string) {
@@ -1688,11 +1663,7 @@ export default function App() {
       setPage('messages');
       if (authUser && syncReady) {
         const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-        const result = await writeCloudBackup(payload);
-        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Pregação importada e sincronizada com a nuvem.'); }
-        else if (result.status === 'offline') setCloudStatus('Pregação importada neste dispositivo. A sincronização ficará pendente até a internet voltar.');
-        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. A pregação importada foi preservada localmente.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
-        else { setCloudError(result.message); setCloudStatus('Pregação importada e salva neste dispositivo; a sincronização será repetida.'); }
+        setCloudStatus(isOnline ? 'Pregação importada neste dispositivo. Preparando sincronização...' : 'Pregação importada neste dispositivo e aguardando internet para sincronizar.');
       }
       window.alert('Pregação importada para sua biblioteca com sucesso!');
     } catch {
@@ -3293,6 +3264,7 @@ export default function App() {
   async function syncCloudNow() {
     if (!authUser) { setCloudStatus('Entre na sua conta para sincronizar seus dados.'); return; }
     setCloudError('');
+    setSyncReady(false);
     setCloudStatus('Preparando sincronização segura...');
     const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
     const result = await writeCloudBackup(payload);
@@ -3303,11 +3275,14 @@ export default function App() {
       setSyncReady(true); setCloudError('');
       setCloudStatus('Backup atualizado na nuvem. Seus dados estão prontos para outros dispositivos.');
     } else if (result.status === 'offline') {
+      setSyncReady(true);
       setCloudStatus('Sem internet. Suas alterações foram guardadas na fila e serão enviadas quando a conexão voltar.');
     } else if (result.status === 'conflict') {
+      setSyncReady(true);
       setCloudError('A cópia na nuvem foi alterada desde a última sincronização. Nada foi sobrescrito; exporte a cópia local antes de resolver o conflito.');
       setCloudStatus('Sincronização pausada para proteger seus dados.');
     } else {
+      setSyncReady(true);
       setCloudError(result.message);
       setCloudStatus('Não foi possível concluir a sincronização. A fila local foi preservada.');
     }
@@ -3315,18 +3290,8 @@ export default function App() {
 
   function refreshCloudNow() {
     if (!authUser) return;
-    const pending = loadPendingCloudSync(authUser.id);
-    if (pending) {
-      void writeCloudBackup(pending.payload).then(result => {
-        if (result.status === 'saved') { setCloudError(''); setCloudStatus('Alterações pendentes sincronizadas.'); setSyncReady(true); }
-        else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Nenhum dado foi sobrescrito.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
-        else if (result.status === 'offline') setCloudStatus('Sem internet. A fila continua guardada neste dispositivo.');
-        else { setCloudError(result.message); setCloudStatus('A fila continua guardada; tente novamente mais tarde.'); }
-      });
-      return;
-    }
     setSyncReady(false);
-    setCloudStatus('Atualizando a biblioteca a partir da nuvem...');
+    setCloudStatus('Conferindo a nuvem e eventuais alterações pendentes...');
     setSyncRetryCount(value => value + 1);
   }
   function renderSettings() {
