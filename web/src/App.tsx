@@ -40,6 +40,19 @@ type StudyRecord = {
 
 const KEYS = { messages: 'meu-pulpito-messages-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
 const BIBLE_API = 'https://api.midvash.com/v1';
+function formatBibleStorageSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return bytes + ' B';
+  const units = ['KB', 'MB', 'GB'];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return value.toFixed(value >= 10 ? 1 : 2).replace('.', ',') + ' ' + units[unit];
+}
+
 const OFFLINE_BIBLE_CACHE = 'meu-pulpito-biblias-offline-v1';
 const OFFLINE_BIBLE_FILES = [
   { id: 'onbv', label: 'ONBV', title: 'Open Nova Bíblia Viva', file: 'onbv.json', books: 66 },
@@ -242,6 +255,9 @@ export default function App() {
   const [markedBibleVerses, setMarkedBibleVerses] = useState<string[]>(() => loadData('meu-pulpito-marked-verses-v1', []));
   const [offlineBibleCached, setOfflineBibleCached] = useState<string[]>([]);
   const [offlineBibleProgress, setOfflineBibleProgress] = useState<string | null>(null);
+  const [offlineBibleProgressInfo, setOfflineBibleProgressInfo] = useState<{ id: string; loaded: number; total: number } | null>(null);
+  const [offlineBibleSizes, setOfflineBibleSizes] = useState<Record<string, number>>({});
+  const [offlineBibleStorage, setOfflineBibleStorage] = useState<{ usage?: number; quota?: number } | null>(null);
   const [offlineBibleMessage, setOfflineBibleMessage] = useState('');
   const [onbvData, setOnbvData] = useState<LocalBibleData | null>(null);
   const [onbvLoading, setOnbvLoading] = useState(false);
@@ -2048,9 +2064,20 @@ export default function App() {
     if (!('caches' in window)) return;
     try {
       const cache = await caches.open(OFFLINE_BIBLE_CACHE);
-      const keys = await cache.keys();
-      const cachedIds = OFFLINE_BIBLE_FILES.filter(item => keys.some(request => new URL(request.url).pathname.endsWith('/data/' + item.file))).map(item => item.id);
-      setOfflineBibleCached(cachedIds);
+      const cachedEntries = await Promise.all(OFFLINE_BIBLE_FILES.map(async item => {
+        const url = new URL(import.meta.env.BASE_URL + 'data/' + item.file, window.location.origin).toString();
+        const response = await cache.match(url);
+        if (!response) return null;
+        const size = (await response.blob()).size;
+        return { id: item.id, size };
+      }));
+      const savedEntries = cachedEntries.filter((entry): entry is { id: string; size: number } => entry !== null);
+      setOfflineBibleCached(savedEntries.map(entry => entry.id));
+      setOfflineBibleSizes(Object.fromEntries(savedEntries.map(entry => [entry.id, entry.size])));
+      if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+        const estimate = await navigator.storage.estimate();
+        setOfflineBibleStorage({ usage: estimate.usage, quota: estimate.quota });
+      }
     } catch {
       setOfflineBibleMessage('Não foi possível consultar o armazenamento offline neste navegador.');
     }
@@ -2064,23 +2091,49 @@ export default function App() {
       return;
     }
     setOfflineBibleProgress(versionId);
+    setOfflineBibleProgressInfo({ id: versionId, loaded: 0, total: 0 });
     setOfflineBibleMessage('Preparando ' + version.label + ' para uso sem internet…');
     try {
       const url = new URL(import.meta.env.BASE_URL + 'data/' + version.file, window.location.origin).toString();
       const response = await fetch(url, { cache: 'reload' });
       if (!response.ok) throw new Error('O arquivo da tradução não está disponível no servidor.');
-      const payload = await response.clone().json() as LocalBibleData;
+      const total = Number(response.headers.get('content-length')) || 0;
+      let loaded = 0;
+      const chunks: ArrayBuffer[] = [];
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            const chunk = new Uint8Array(value);
+            chunks.push(chunk.buffer as ArrayBuffer);
+            loaded += chunk.byteLength;
+            setOfflineBibleProgressInfo({ id: versionId, loaded, total });
+          }
+        }
+      } else {
+        const buffer = await response.arrayBuffer();
+        chunks.push(buffer);
+        loaded = buffer.byteLength;
+        setOfflineBibleProgressInfo({ id: versionId, loaded, total });
+      }
+      const blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/json' });
+      const payload = JSON.parse(await blob.text()) as LocalBibleData;
       if (!Array.isArray(payload.books) || payload.books.length !== version.books) {
         throw new Error('O arquivo não passou pela validação da quantidade de livros.');
       }
       const cache = await caches.open(OFFLINE_BIBLE_CACHE);
-      await cache.put(url, response);
+      await cache.put(url, new Response(blob, { status: 200, headers: response.headers }));
       setOfflineBibleCached(current => current.includes(versionId) ? current : [...current, versionId]);
-      setOfflineBibleMessage(version.label + ' foi salva neste dispositivo e poderá ser aberta sem internet.');
+      setOfflineBibleSizes(current => ({ ...current, [versionId]: blob.size }));
+      setOfflineBibleMessage(version.label + ' foi salva neste dispositivo (' + formatBibleStorageSize(blob.size) + ') e poderá ser aberta sem internet.');
+      await refreshOfflineBibleCache();
     } catch (error) {
       setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível preparar esta Bíblia offline.');
     } finally {
       setOfflineBibleProgress(null);
+      setOfflineBibleProgressInfo(null);
     }
   }
 
@@ -2091,7 +2144,13 @@ export default function App() {
     const cache = await caches.open(OFFLINE_BIBLE_CACHE);
     await cache.delete(url);
     setOfflineBibleCached(current => current.filter(id => id !== versionId));
+    setOfflineBibleSizes(current => {
+      const next = { ...current };
+      delete next[versionId];
+      return next;
+    });
     setOfflineBibleMessage(version.label + ' foi removida do armazenamento offline.');
+    await refreshOfflineBibleCache();
   }
 
   useEffect(() => {
@@ -2120,19 +2179,35 @@ export default function App() {
           <div><span className="eyebrow">ACESSO SEM INTERNET</span><h3>Preparar Bíblias Offline</h3></div>
           <span className="count-pill">{offlineBibleCached.length}/{OFFLINE_BIBLE_FILES.length}</span>
         </div>
-        <p className="muted">Baixe uma tradução enquanto estiver conectado. O arquivo completo ficará guardado neste aparelho para leitura mesmo depois de fechar o Meu Púlpito. O espaço ocupado depende do tamanho de cada tradução.</p>
+        <p className="muted">Baixe uma tradução enquanto estiver conectado. O arquivo completo ficará guardado neste aparelho para leitura mesmo depois de fechar o Meu Púlpito.</p>
+        <div className="offline-bible-storage-summary">
+          <div><strong>{formatBibleStorageSize(Object.values(offlineBibleSizes).reduce((total, size) => total + size, 0))}</strong><span>ocupados pelas Bíblias salvas</span></div>
+          {offlineBibleStorage?.usage !== undefined && <div><strong>{formatBibleStorageSize(offlineBibleStorage.usage)}{offlineBibleStorage.quota ? ' / ' + formatBibleStorageSize(offlineBibleStorage.quota) : ''}</strong><span>uso total do armazenamento deste site</span></div>}
+        </div>
         <div className="bible-version-grid">
           {OFFLINE_BIBLE_FILES.map(version => {
             const isSaved = offlineBibleCached.includes(version.id);
             const isBusy = offlineBibleProgress === version.id;
+            const progress = offlineBibleProgressInfo?.id === version.id ? offlineBibleProgressInfo : null;
+            const progressPercent = progress && progress.total > 0 ? Math.min(100, Math.round(progress.loaded / progress.total * 100)) : 0;
             return <article className="bible-version-card" key={version.id}>
               <span className="bible-version-code">{version.label}</span>
               <strong>{version.title}</strong>
               <small className="bible-version-owner">{version.books} livros · {version.id === 'blpt' ? 'Novo Testamento' : 'Antigo e Novo Testamento'}</small>
               <span className="bible-version-status">{isSaved ? 'Salva neste dispositivo' : 'Disponível para preparar'}</span>
+              {isSaved && <small className="offline-bible-file-size">Tamanho: {formatBibleStorageSize(offlineBibleSizes[version.id] || 0)}</small>}
+              {isBusy && progress && <div className="offline-bible-progress">
+                <div className="offline-bible-progress-label">
+                  <span>{progress.total > 0 ? progressPercent + '%' : 'Baixando…'}</span>
+                  <small>{formatBibleStorageSize(progress.loaded)}{progress.total > 0 ? ' / ' + formatBibleStorageSize(progress.total) : ' recebidos'}</small>
+                </div>
+                <div className="offline-bible-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.total > 0 ? progressPercent : undefined}>
+                  <div className={progress.total > 0 ? '' : 'indeterminate'} style={progress.total > 0 ? { width: progressPercent + '%' } : undefined}/>
+                </div>
+              </div>}
               <div className="settings-actions">
                 <Button onClick={() => void downloadBibleOffline(version.id)} disabled={!!offlineBibleProgress || isSaved}>
-                  <Download size={15}/>{isBusy ? 'Preparando…' : isSaved ? 'Disponível offline' : 'Baixar para offline'}
+                  <Download size={15}/>{isBusy ? 'Baixando…' : isSaved ? 'Disponível offline' : 'Baixar para offline'}
                 </Button>
                 {isSaved && <Button variant="secondary" onClick={() => void removeBibleOffline(version.id)} disabled={!!offlineBibleProgress}>Remover</Button>}
               </div>
