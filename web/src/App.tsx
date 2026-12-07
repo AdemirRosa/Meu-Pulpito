@@ -265,7 +265,6 @@ export default function App() {
   });
   const [readerNightMode, setReaderNightMode] = useState(() => loadData('meu-pulpito-reader-night-v1', false));
   const [readerFontSize, setReaderFontSize] = useState(() => loadData('meu-pulpito-reader-font-v1', 18));
-  const [markedBibleVerses, setMarkedBibleVerses] = useState<string[]>(() => loadData('meu-pulpito-marked-verses-v1', []));
   const [offlineBibleCached, setOfflineBibleCached] = useState<string[]>([]);
   const [offlineBibleProgress, setOfflineBibleProgress] = useState<string | null>(null);
   const [offlineBibleProgressInfo, setOfflineBibleProgressInfo] = useState<{ id: string; loaded: number; total: number } | null>(null);
@@ -418,7 +417,6 @@ export default function App() {
   }, [selectedBookSlug, selectedChapter, readerVersion]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-night-v1', JSON.stringify(readerNightMode)); }, [readerNightMode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-font-v1', JSON.stringify(readerFontSize)); }, [readerFontSize]);
-  useEffect(() => { localStorage.setItem('meu-pulpito-marked-verses-v1', JSON.stringify(markedBibleVerses)); }, [markedBibleVerses]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData || focusVerseStart === null) return;
     const target = document.getElementById('bible-verse-' + focusVerseStart);
@@ -2513,12 +2511,12 @@ export default function App() {
                 const compareText = compareVerses[item.number - chapterStart] || '';
                 const focus = focusVerseStart !== null && item.number >= focusVerseStart && item.number <= (focusVerseEnd ?? focusVerseStart);
                 return <div id={'bible-verse-' + item.number} className={compareEnabled && compareData ? 'bible-compare-row' : 'bible-verse-row'} key={item.number}>
-                  <div className={'bible-verse-main ' + (focus ? 'focused-verse' : '') + (markedBibleVerses.includes(actualVersion + ':' + reference) ? ' verse-marked' : '')}>
+                  <div className={'bible-verse-main ' + (focus ? 'focused-verse' : '')}>
                     <span className="bible-verse-number">{item.number}</span>
                     <p style={{fontSize:readerFontSize,lineHeight:1.8}}>{item.text}</p>
                     <div className="bible-verse-actions">
                       <button className={'verse-action ' + (favored ? 'is-favorite' : '')} onClick={() => toggleBibleFavorite(reference, item.text, actualVersion, actualVersionName, chapterMeta?.copyright || '')} aria-label={favored ? 'Remover dos favoritos' : 'Adicionar aos favoritos'} title={favored ? 'Remover dos favoritos' : 'Favoritar versículo'}><Star size={15} fill={favored ? 'currentColor' : 'none'} /></button>
-                      <button className={'verse-action verse-mark-action ' + (markedBibleVerses.includes(actualVersion + ':' + reference) ? 'is-marked' : '')} onClick={() => { const key = actualVersion + ':' + reference; setMarkedBibleVerses(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]); }} aria-label={markedBibleVerses.includes(actualVersion + ':' + reference) ? 'Remover marcação' : 'Marcar versículo'} title={markedBibleVerses.includes(actualVersion + ':' + reference) ? 'Remover marcação' : 'Marcar versículo'}>✦</button>
+                      <button className="verse-action" onClick={() => { setArtMessageId(''); setArtTitle('Uma palavra para o seu coração'); setArtSubtitle(''); setArtReference(reference); setArtBibleVersion(actualVersion); setArtVerseText(item.text); setArtPreview(''); setArtReferenceStatus('Versículo selecionado no leitor bíblico.'); setPage('artstudio'); }} aria-label="Criar arte com o versículo" title="Criar arte com o versículo"><Sparkles size={15} /></button>
                       <button className="verse-action" onClick={() => void copyBibleVerse(reference, item.text, actualVersionName)} aria-label="Copiar versículo" title="Copiar versículo"><Copy size={15} /></button>
                       <button className="verse-action" onClick={() => saveBibleVerseToNotebook(reference, item.text, actualVersion)} aria-label="Guardar no caderno pessoal" title="Guardar no Caderno pessoal"><BookMarked size={15} /></button>
                     </div>
