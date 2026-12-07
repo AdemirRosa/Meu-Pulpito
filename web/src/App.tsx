@@ -1996,7 +1996,7 @@ export default function App() {
           {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
             <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
             <h1>{section.title}</h1>
-            {section.verse && <div className="preach-verse-reference"><BookOpen size={18} /><span><strong>Referência bíblica</strong>{section.verse}</span></div>}
+            {section.verse && <div className="preach-verse-reference" style={{display:"flex",alignItems:"center",gap:12,margin:"18px 0",padding:"14px 18px",borderLeft:"4px solid var(--accent, #c9a45a)",borderRadius:10,background:"rgba(201,164,90,.10)",color:"var(--text, inherit)"}}><BookOpen size={20} /><span style={{display:"grid",gap:5}}><strong style={{fontSize:".72em",letterSpacing:".12em",textTransform:"uppercase"}}>Referência bíblica</strong><span>{section.verse}</span></span></div>}
             <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
           </section>)}
         </div>
