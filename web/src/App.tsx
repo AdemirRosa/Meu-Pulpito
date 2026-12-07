@@ -2071,7 +2071,7 @@ export default function App() {
         const size = (await response.blob()).size;
         return { id: item.id, size };
       }));
-      const savedEntries = cachedEntries.filter((entry): entry is { id: string; size: number } => entry !== null);
+      const savedEntries = cachedEntries.filter((entry): entry is { id: typeof OFFLINE_BIBLE_FILES[number]['id']; size: number } => entry !== null);
       setOfflineBibleCached(savedEntries.map(entry => entry.id));
       setOfflineBibleSizes(Object.fromEntries(savedEntries.map(entry => [entry.id, entry.size])));
       if (navigator.storage && typeof navigator.storage.estimate === 'function') {
