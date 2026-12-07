@@ -40,6 +40,33 @@ type StudyRecord = {
 
 const KEYS = { messages: 'meu-pulpito-messages-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
 const BIBLE_API = 'https://api.midvash.com/v1';
+const OFFLINE_BIBLE_CACHE = 'meu-pulpito-biblias-offline-v1';
+const OFFLINE_BIBLE_FILES = [
+  { id: 'onbv', label: 'ONBV', title: 'Open Nova Bíblia Viva', file: 'onbv.json', books: 66 },
+  { id: 'jfaal', label: 'JFAAL', title: 'João Ferreira de Almeida Atualizada Livre', file: 'jfaal.json', books: 66 },
+  { id: 'ntbbr', label: 'NTB-BR', title: 'Nova Tradução BibliaTodo', file: 'ntbbr.json', books: 66 },
+  { id: 'bpm', label: 'BPM', title: 'Bíblia Portuguesa Mundial', file: 'bpm.json', books: 66 },
+  { id: 'blpt', label: 'BLPT', title: 'Bíblia Livre Para Todos (Novo Testamento)', file: 'blpt.json', books: 27 }
+] as const;
+
+async function fetchBibleAsset(path: string, init?: RequestInit): Promise<Response> {
+  const url = new URL(path, window.location.origin).toString();
+  try {
+    const response = await fetch(url, init);
+    if (response.ok && 'caches' in window) {
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      await cache.put(url, response.clone());
+    }
+    return response;
+  } catch (error) {
+    if ('caches' in window) {
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      const cached = await cache.match(url);
+      if (cached) return cached;
+    }
+    throw error;
+  }
+}
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
   { id: 'almeida-livre', label: 'Bíblia Livre (Almeida 1819)', short: 'BL', testament: 'both', books: 66, chapters: 1189, license: 'CC BY 4.0 Brasil', source: 'https://api.midvash.com/v1/versions/almeida-livre', description: 'Atualizada a partir da tradução de 1819; exige atribuição.' },
@@ -213,6 +240,9 @@ export default function App() {
   const [readerNightMode, setReaderNightMode] = useState(() => loadData('meu-pulpito-reader-night-v1', false));
   const [readerFontSize, setReaderFontSize] = useState(() => loadData('meu-pulpito-reader-font-v1', 18));
   const [markedBibleVerses, setMarkedBibleVerses] = useState<string[]>(() => loadData('meu-pulpito-marked-verses-v1', []));
+  const [offlineBibleCached, setOfflineBibleCached] = useState<string[]>([]);
+  const [offlineBibleProgress, setOfflineBibleProgress] = useState<string | null>(null);
+  const [offlineBibleMessage, setOfflineBibleMessage] = useState('');
   const [onbvData, setOnbvData] = useState<LocalBibleData | null>(null);
   const [onbvLoading, setOnbvLoading] = useState(false);
   const [onbvError, setOnbvError] = useState('');
@@ -561,7 +591,7 @@ export default function App() {
     const controller = new AbortController();
     setOnbvLoading(true);
     setOnbvError('');
-    fetch(import.meta.env.BASE_URL + 'data/onbv.json', { signal: controller.signal })
+    fetchBibleAsset(import.meta.env.BASE_URL + 'data/onbv.json', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar o arquivo local da ONBV.');
         const payload = await response.json();
@@ -590,7 +620,7 @@ export default function App() {
     const controller = new AbortController();
     setJfaalLoading(true);
     setJfaalError('');
-    fetch(import.meta.env.BASE_URL + 'data/jfaal.json', { signal: controller.signal })
+    fetchBibleAsset(import.meta.env.BASE_URL + 'data/jfaal.json', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar o arquivo local da JFAAL.');
         const payload = await response.json();
@@ -619,7 +649,7 @@ export default function App() {
     const controller = new AbortController();
     setNtbbrLoading(true);
     setNtbbrError('');
-    fetch(import.meta.env.BASE_URL + 'data/ntbbr.json', { signal: controller.signal })
+    fetchBibleAsset(import.meta.env.BASE_URL + 'data/ntbbr.json', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar o arquivo local da NTB-BR.');
         const payload = await response.json();
@@ -641,7 +671,7 @@ export default function App() {
     if (!needsBpm || bpmData) return;
     const controller = new AbortController();
     setBpmLoading(true); setBpmError('');
-    fetch(import.meta.env.BASE_URL + 'data/bpm.json', { signal: controller.signal })
+    fetchBibleAsset(import.meta.env.BASE_URL + 'data/bpm.json', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar a Bíblia Portuguesa Mundial.');
         const payload = await response.json();
@@ -659,7 +689,7 @@ export default function App() {
     if (!needsBlpt || blptData) return;
     const controller = new AbortController();
     setBlptLoading(true); setBlptError('');
-    fetch(import.meta.env.BASE_URL + 'data/blpt.json', { signal: controller.signal })
+    fetchBibleAsset(import.meta.env.BASE_URL + 'data/blpt.json', { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error('Não foi possível carregar a Biblia Livre Para Todos.');
         const payload = await response.json();
@@ -2014,6 +2044,60 @@ export default function App() {
     </div>;
   }
 
+  async function refreshOfflineBibleCache() {
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      const keys = await cache.keys();
+      const cachedIds = OFFLINE_BIBLE_FILES.filter(item => keys.some(request => new URL(request.url).pathname.endsWith('/data/' + item.file))).map(item => item.id);
+      setOfflineBibleCached(cachedIds);
+    } catch {
+      setOfflineBibleMessage('Não foi possível consultar o armazenamento offline neste navegador.');
+    }
+  }
+
+  async function downloadBibleOffline(versionId: string) {
+    const version = OFFLINE_BIBLE_FILES.find(item => item.id === versionId);
+    if (!version || offlineBibleProgress) return;
+    if (!('caches' in window)) {
+      setOfflineBibleMessage('Este navegador não oferece armazenamento offline compatível.');
+      return;
+    }
+    setOfflineBibleProgress(versionId);
+    setOfflineBibleMessage('Preparando ' + version.label + ' para uso sem internet…');
+    try {
+      const url = new URL(import.meta.env.BASE_URL + 'data/' + version.file, window.location.origin).toString();
+      const response = await fetch(url, { cache: 'reload' });
+      if (!response.ok) throw new Error('O arquivo da tradução não está disponível no servidor.');
+      const payload = await response.clone().json() as LocalBibleData;
+      if (!Array.isArray(payload.books) || payload.books.length !== version.books) {
+        throw new Error('O arquivo não passou pela validação da quantidade de livros.');
+      }
+      const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+      await cache.put(url, response);
+      setOfflineBibleCached(current => current.includes(versionId) ? current : [...current, versionId]);
+      setOfflineBibleMessage(version.label + ' foi salva neste dispositivo e poderá ser aberta sem internet.');
+    } catch (error) {
+      setOfflineBibleMessage(error instanceof Error ? error.message : 'Não foi possível preparar esta Bíblia offline.');
+    } finally {
+      setOfflineBibleProgress(null);
+    }
+  }
+
+  async function removeBibleOffline(versionId: string) {
+    const version = OFFLINE_BIBLE_FILES.find(item => item.id === versionId);
+    if (!version || !('caches' in window)) return;
+    const url = new URL(import.meta.env.BASE_URL + 'data/' + version.file, window.location.origin).toString();
+    const cache = await caches.open(OFFLINE_BIBLE_CACHE);
+    await cache.delete(url);
+    setOfflineBibleCached(current => current.filter(id => id !== versionId));
+    setOfflineBibleMessage(version.label + ' foi removida do armazenamento offline.');
+  }
+
+  useEffect(() => {
+    if (page === 'bible') void refreshOfflineBibleCache();
+  }, [page]);
+
   function renderBible() {
     const currentBookName = selectedBook?.name['pt-br'] || selectedBook?.name.en || chapterData?.bookName || 'Bíblia';
     const actualVersion = chapterData?.version || readerVersion;
@@ -2029,6 +2113,34 @@ export default function App() {
       <section className="welcome-strip">
         <div className="welcome-strip-icon"><BookOpen size={28} /></div>
         <div><h3>Leitor bíblico do Meu Púlpito</h3><p>Abra livros e capítulos, pesquise referências, compare traduções abertas e guarde seus versículos favoritos.</p></div>
+      </section>
+
+      <section className="panel form-panel offline-bible-panel">
+        <div className="section-heading">
+          <div><span className="eyebrow">ACESSO SEM INTERNET</span><h3>Preparar Bíblias Offline</h3></div>
+          <span className="count-pill">{offlineBibleCached.length}/{OFFLINE_BIBLE_FILES.length}</span>
+        </div>
+        <p className="muted">Baixe uma tradução enquanto estiver conectado. O arquivo completo ficará guardado neste aparelho para leitura mesmo depois de fechar o Meu Púlpito. O espaço ocupado depende do tamanho de cada tradução.</p>
+        <div className="bible-version-grid">
+          {OFFLINE_BIBLE_FILES.map(version => {
+            const isSaved = offlineBibleCached.includes(version.id);
+            const isBusy = offlineBibleProgress === version.id;
+            return <article className="bible-version-card" key={version.id}>
+              <span className="bible-version-code">{version.label}</span>
+              <strong>{version.title}</strong>
+              <small className="bible-version-owner">{version.books} livros · {version.id === 'blpt' ? 'Novo Testamento' : 'Antigo e Novo Testamento'}</small>
+              <span className="bible-version-status">{isSaved ? 'Salva neste dispositivo' : 'Disponível para preparar'}</span>
+              <div className="settings-actions">
+                <Button onClick={() => void downloadBibleOffline(version.id)} disabled={!!offlineBibleProgress || isSaved}>
+                  <Download size={15}/>{isBusy ? 'Preparando…' : isSaved ? 'Disponível offline' : 'Baixar para offline'}
+                </Button>
+                {isSaved && <Button variant="secondary" onClick={() => void removeBibleOffline(version.id)} disabled={!!offlineBibleProgress}>Remover</Button>}
+              </div>
+            </article>;
+          })}
+        </div>
+        {offlineBibleMessage && <p className="muted" role="status">{offlineBibleMessage}</p>}
+        <Button variant="secondary" onClick={() => void refreshOfflineBibleCache()}>Atualizar status dos downloads</Button>
       </section>
 
       <section className={'panel bible-reader-panel ' + (readerNightMode ? 'reader-night' : '')}>
