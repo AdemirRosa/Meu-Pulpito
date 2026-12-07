@@ -158,6 +158,25 @@ function loadData<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
 }
+const LAST_PAGE_KEY = 'meu-pulpito-last-page-v1';
+const ACTIVE_MESSAGE_KEY = 'meu-pulpito-active-message-v1';
+const PREACH_SECTION_KEY = 'meu-pulpito-preach-section-v1';
+const PREACH_DURATION_KEY = 'meu-pulpito-preach-duration-v1';
+const PREACH_SECONDS_KEY = 'meu-pulpito-preach-seconds-v1';
+const SLIDE_INDEX_KEY = 'meu-pulpito-slide-index-v1';
+function loadLastPage(): Page {
+  const savedPage = loadData<Page | null>(LAST_PAGE_KEY, null);
+  const draft = loadData<Message | null>(KEYS.draft, null);
+  const validPages: Page[] = ['home', 'dashboard', 'messages', 'editor', 'bible', 'favorites', 'artstudio', 'studies', 'agenda', 'notes', 'history', 'settings', 'preach', 'slides', 'exports'];
+  if (!savedPage || !validPages.includes(savedPage)) return draft ? 'editor' : 'home';
+  if (savedPage === 'editor' && !draft) return 'messages';
+  if (savedPage === 'preach' || savedPage === 'slides') {
+    const activeId = loadData<string>(ACTIVE_MESSAGE_KEY, '');
+    const localMessages = loadData<Message[]>(KEYS.messages, []);
+    if (!activeId || (localMessages.length > 0 && !localMessages.some(message => message.id === activeId))) return 'messages';
+  }
+  return savedPage;
+}
 function persistMessagesLocally(messages: Message[]) {
   const serialized = JSON.stringify(messages);
   const current = localStorage.getItem(KEYS.messages);
@@ -239,7 +258,7 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 const mobilePrimaryNavIds: Page[] = ['home', 'messages', 'bible', 'studies', 'agenda'];
 
 export default function App() {
-  const [page, setPage] = useState<Page>(() => loadData(KEYS.draft, null) ? 'editor' : 'home');
+  const [page, setPage] = useState<Page>(() => loadLastPage());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
   const preachAccent = 'red';
@@ -386,15 +405,15 @@ export default function App() {
   const [draftVerseStatus, setDraftVerseStatus] = useState('');
   const [draftVerseLoading, setDraftVerseLoading] = useState(false);
   const [draftVerseLoadedReference, setDraftVerseLoadedReference] = useState('');
-  const [activeMessageId, setActiveMessageId] = useState('');
+  const [activeMessageId, setActiveMessageId] = useState(() => loadData(ACTIVE_MESSAGE_KEY, ''));
   const [search, setSearch] = useState('');
-  const [duration, setDuration] = useState(30);
-  const [secondsLeft, setSecondsLeft] = useState(30 * 60);
+  const [duration, setDuration] = useState(() => loadData(PREACH_DURATION_KEY, 30));
+  const [secondsLeft, setSecondsLeft] = useState(() => loadData(PREACH_SECONDS_KEY, 30 * 60));
   const [timerRunning, setTimerRunning] = useState(false);
-  const [sectionIndex, setSectionIndex] = useState(0);
+  const [sectionIndex, setSectionIndex] = useState(() => loadData(PREACH_SECTION_KEY, 0));
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
-  const [slideIndex, setSlideIndex] = useState(0);
+  const [slideIndex, setSlideIndex] = useState(() => loadData(SLIDE_INDEX_KEY, 0));
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState(today());
   const [eventTime, setEventTime] = useState('');
@@ -407,6 +426,12 @@ export default function App() {
   const [verseNote, setVerseNote] = useState('');
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+  useEffect(() => { try { localStorage.setItem(LAST_PAGE_KEY, JSON.stringify(page)); } catch { /* mantém a navegação atual */ } }, [page]);
+  useEffect(() => { try { localStorage.setItem(ACTIVE_MESSAGE_KEY, JSON.stringify(activeMessageId)); } catch { /* mantém a mensagem atual */ } }, [activeMessageId]);
+  useEffect(() => { try { localStorage.setItem(PREACH_SECTION_KEY, JSON.stringify(sectionIndex)); } catch { /* mantém a seção atual */ } }, [sectionIndex]);
+  useEffect(() => { try { localStorage.setItem(PREACH_DURATION_KEY, JSON.stringify(duration)); } catch { /* mantém a duração atual */ } }, [duration]);
+  useEffect(() => { try { localStorage.setItem(PREACH_SECONDS_KEY, JSON.stringify(secondsLeft)); } catch { /* mantém o cronômetro atual */ } }, [secondsLeft]);
+  useEffect(() => { try { localStorage.setItem(SLIDE_INDEX_KEY, JSON.stringify(slideIndex)); } catch { /* mantém o slide atual */ } }, [slideIndex]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
   useEffect(() => { const clock = window.setInterval(() => setClockNow(new Date()), 1000); return () => window.clearInterval(clock); }, []);
