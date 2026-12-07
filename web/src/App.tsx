@@ -66,6 +66,20 @@ const BIBLE_VERSIONS = [
     contactUrl: 'https://www.sbb.org.br/fale-conosco', contactLabel: 'Falar com a SBB'
   },
   {
+    id: 'KJA', name: 'King James Atualizada', owner: 'Sociedade Bíblica Ibero-Americana / Abba Press',
+    status: 'Direitos reservados — autorização para uso integral necessária',
+    access: 'A KJA é uma edição protegida. A Sociedade Bíblica Ibero-Americana e a Abba Press informam que a versão foi cedida para aplicativos específicos; essa autorização não se estende automaticamente ao Meu Púlpito. A integração e o uso offline dependem de autorização expressa.',
+    permissionUrl: 'https://www.abbapress.com.br/', permissionLabel: 'Consultar a Abba Press',
+    contactUrl: 'https://bibliajfa.com.br/kja', contactLabel: 'Consultar informações da KJA'
+  },
+  {
+    id: 'KJF', name: 'King James Fiel 1611 (português)', owner: 'BV Books / BV Films',
+    status: 'Direitos reservados — autorização para uso integral necessária',
+    access: 'A edição King James Fiel em português é protegida. O site da versão informa que os direitos da edição em português estão reservados à BV Books. A inclusão no leitor e o armazenamento offline dependem de autorização escrita do titular.',
+    permissionUrl: 'https://www.bkjfiel.com.br/faq-perguntas-frequentes/', permissionLabel: 'Consultar direitos da KJF',
+    contactUrl: 'https://www.bvbooks.com.br/', contactLabel: 'Consultar BV Books'
+  },
+  {
     id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', owner: 'Sociedade Bíblica do Brasil',
     status: 'Direitos reservados — autorização para uso integral necessária',
     access: 'A NTLH é uma tradução protegida por direitos autorais da Sociedade Bíblica do Brasil (© 2000). Ela fica catalogada no Meu Púlpito, mas não será copiada, armazenada para leitura offline nem ativada no leitor até obtermos autorização expressa que cubra o aplicativo, o armazenamento local e o uso offline.',
