@@ -219,6 +219,9 @@ export default function App() {
   const [clockNow, setClockNow] = useState(() => new Date());
   const [firedTimerAlerts, setFiredTimerAlerts] = useState<number[]>([]);
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
+  const [displayName, setDisplayName] = useState('');
+  const [profileNameNotice, setProfileNameNotice] = useState('');
+  const [profileNameError, setProfileNameError] = useState('');
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
@@ -446,14 +449,27 @@ export default function App() {
 
 
   useEffect(() => {
+    if (!authUser) { setDisplayName(''); return; }
+    const metadata = authUser.user_metadata || {};
+    const metadataName = [metadata.full_name, metadata.name, metadata.display_name].find(value => typeof value === 'string' && value.trim());
+    const localName = localStorage.getItem('meu-pulpito-display-name-' + authUser.id) || '';
+    setDisplayName(typeof metadataName === 'string' ? metadataName : localName);
+  }, [authUser?.id, authUser?.email]);
+
+  useEffect(() => {
     let active = true;
     async function checkAccess() {
       if (!authUser) { setAccessApprovalStatus('missing'); return; }
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
       setAccessApprovalStatus('checking');
-      const { data, error } = await supabase.from('access_requests').select('status').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase.from('access_requests').select('status, full_name').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       if (error) { setAccessApprovalStatus('error'); return; }
+      const metadataName = [authUser.user_metadata?.full_name, authUser.user_metadata?.name, authUser.user_metadata?.display_name].find(value => typeof value === 'string' && value.trim());
+      if (data?.full_name && !metadataName) {
+        setDisplayName(data.full_name);
+        localStorage.setItem('meu-pulpito-display-name-' + authUser.id, data.full_name);
+      }
       setAccessApprovalStatus(data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing');
     }
     void checkAccess();
@@ -1072,6 +1088,8 @@ export default function App() {
     return all.map((text, index) => ({ number: firstVerse + index, text }))
       .filter(item => !query || item.text.toLocaleLowerCase('pt-BR').includes(query));
   }, [chapterData, chapterSearch]);
+  const accountName = displayName.trim() || 'Pregador';
+  const accountInitials = accountName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'MP';
   const pageTitle: Record<Page, string> = {
     home: 'Painel inicial', dashboard: 'Painel do Pregador', messages: 'Minhas mensagens', editor: draft?.id && messages.some(m => m.id === draft.id) ? 'Editar mensagem' : 'Nova mensagem',
     bible: 'Bíblia e referências', favorites: 'Versículos favoritos', artstudio: 'Artes para pregação', studies: 'Estudos bíblicos', agenda: 'Agenda de pregações', history: 'Histórico de pregações', notes: 'Minhas anotações', settings: 'Configurações',
@@ -1137,6 +1155,10 @@ export default function App() {
   }
 
   async function signUpWithEmail() {
+    if (!accessName.trim()) {
+      setAuthError('Informe seu nome completo no campo acima antes de criar a conta.');
+      return;
+    }
     if (!authEmail.trim() || authPassword.length < 8) {
       setAuthError('Informe um e-mail válido e uma senha com pelo menos 8 caracteres.');
       return;
@@ -1145,15 +1167,29 @@ export default function App() {
     const { data, error } = await supabase.auth.signUp({
       email: authEmail.trim(),
       password: authPassword,
-      options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
+      options: { data: { full_name: accessName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
     });
     setAuthBusy(false);
     if (error) { setAuthError(error.message); return; }
     if (data.session) {
+      setDisplayName(accessName.trim());
       setAuthNotice('Conta criada! Sua biblioteca será sincronizada.');
     } else {
       setAuthNotice('Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre no Meu Púlpito.');
     }
+  }
+
+  async function saveDisplayName() {
+    if (!authUser) return;
+    const name = displayName.trim();
+    if (name.length < 2) { setProfileNameError('Digite seu nome para exibi-lo no aplicativo.'); return; }
+    setProfileNameError('');
+    setProfileNameNotice('Salvando nome...');
+    const { error } = await supabase.auth.updateUser({ data: { full_name: name } });
+    if (error) { setProfileNameNotice(''); setProfileNameError('Não foi possível salvar o nome: ' + error.message); return; }
+    localStorage.setItem('meu-pulpito-display-name-' + authUser.id, name);
+    setDisplayName(name);
+    setProfileNameNotice('Nome atualizado com sucesso.');
   }
 
   async function signInWithEmail() {
@@ -1952,6 +1988,11 @@ export default function App() {
 
   function renderHome() {
     return <div className="page-stack">
+      <section className="home-greeting">
+        <div className="home-avatar">{accountInitials}</div>
+        <div className="home-greeting-copy"><span className="eyebrow">SEU ESPAÇO DE PREPARAÇÃO</span><h2>Olá, <strong>{accountName}</strong></h2><p>Que bom ter você por aqui. Vamos preparar sua próxima mensagem?</p></div>
+        <div className="home-greeting-date"><span>HOJE</span><strong>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></div>
+      </section>
       <section className="welcome-card">
         <div className="welcome-copy">
           <span className="eyebrow">SEU ESPAÇO DE PREPARAÇÃO</span>
@@ -3191,6 +3232,16 @@ export default function App() {
     return <div className="page-stack">
       <section className="welcome-strip"><div className="welcome-strip-icon"><Settings size={28} /></div><div><h3>Seu aplicativo, do seu jeito</h3><p>Seus conteúdos ficam neste dispositivo e podem ser sincronizados com sua conta pessoal na nuvem.</p></div></section>
 
+      <section className="panel form-panel profile-name-panel">
+        <span className="eyebrow">SEU PERFIL</span>
+        <h3>Nome que aparece no aplicativo</h3>
+        <p className="muted">Esse nome será exibido na saudação e na identificação do seu perfil nos seus dispositivos.</p>
+        <label className="field-label">Nome completo<input value={displayName} onChange={event => { setDisplayName(event.target.value); setProfileNameNotice(''); setProfileNameError(''); }} placeholder="Ex.: Erick França" /></label>
+        <Button onClick={() => void saveDisplayName()} disabled={!displayName.trim()}>Salvar nome</Button>
+        {profileNameNotice && <p className="cloud-notice">{profileNameNotice}</p>}
+        {profileNameError && <p className="cloud-error">{profileNameError}</p>}
+      </section>
+
       <section className="panel form-panel appearance-settings">
         <span className="eyebrow">PERSONALIZAÇÃO</span>
         <h3>Aparência do aplicativo</h3>
@@ -3303,7 +3354,7 @@ export default function App() {
       <div className="sidebar-quote">“Tudo seja feito com decência e ordem.”<small>1 Coríntios 14:40</small></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div><div className="topbar-actions"><span className="device-chip"><span /> Modo pessoal</span>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div></header>
+      <header className="topbar"><div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div><div className="topbar-actions"><div className="profile-chip"><span className="profile-avatar">{accountInitials}</span><span className="profile-chip-name">{accountName}</span></div>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div></header>
       <div className="page-content">
         {page === 'home' && renderHome()}
         {page === 'dashboard' && renderDashboard()}
