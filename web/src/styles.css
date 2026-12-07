@@ -1179,8 +1179,9 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 
 @media (max-width:760px) {
   html, body, #root { width:100%; min-width:320px; max-width:100%; }
-  body { overflow-x:hidden; }
-  .app-shell { width:100%; min-height:100dvh; overflow-x:hidden; }
+  /* clip evita criar um ancestral de rolagem que quebra position:sticky no Safari iOS */
+  body { overflow-x:clip; overflow-y:visible; }
+  .app-shell { width:100%; min-height:100dvh; overflow-x:clip; overflow-y:visible; }
   .main-area { width:100%; max-width:100%; min-width:0; flex:1 1 100%; }
   .topbar {
     width:100%; min-width:0; min-height:0; padding:15px 14px 13px;
@@ -1630,4 +1631,48 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .preach-message-theme h2 { font-size:clamp(16px,4.5vw,19px); line-height:1.25; }
   .preach-layout > .preach-content { order:4 !important; }
   .preach-continuous-reading .preach-section { scroll-margin-top:220px !important; }
+}
+
+
+/* Safari iOS: manter a barra de tempo e a identificação da pregação durante a leitura */
+@media (max-width:760px) {
+  .preach-layout {
+    overflow-x:clip !important;
+    overflow-y:visible !important;
+  }
+  .preach-layout > .preach-top { order:1 !important; }
+  .preach-layout > .timer-panel {
+    order:2 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 8px) !important;
+    z-index:30 !important;
+  }
+  .preach-layout > .preach-message-title {
+    order:3 !important;
+    position:sticky !important;
+    top:calc(env(safe-area-inset-top, 0px) + 112px) !important;
+    z-index:29 !important;
+    align-self:stretch !important;
+    display:grid !important;
+    width:100% !important;
+    max-width:100% !important;
+    box-sizing:border-box !important;
+  }
+  .preach-layout > .preach-content { order:4 !important; }
+  .preach-layout > .preach-content,
+  .preach-layout > .preach-message-title,
+  .preach-layout > .timer-panel {
+    flex-shrink:0 !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:230px !important;
+  }
+}
+@media (max-width:390px) {
+  .preach-layout > .preach-message-title {
+    top:calc(env(safe-area-inset-top, 0px) + 148px) !important;
+  }
+  .preach-continuous-reading .preach-section {
+    scroll-margin-top:265px !important;
+  }
 }
