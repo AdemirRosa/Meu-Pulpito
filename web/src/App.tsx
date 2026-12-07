@@ -6,7 +6,7 @@ import {
   ArrowLeft, BookMarked, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   ChevronRight, Clock3, Download, FileText, Home, Library, Lightbulb,
   MonitorPlay, NotebookPen, Pause, Play, Plus, Presentation, RotateCcw,
-  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle
+  Search, Settings, MoreHorizontal, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
@@ -187,8 +187,11 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 
 ];
 
+const mobilePrimaryNavIds: Page[] = ['home', 'messages', 'bible', 'studies', 'agenda'];
+
 export default function App() {
   const [page, setPage] = useState<Page>(() => loadData(KEYS.draft, null) ? 'editor' : 'home');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
   const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
   const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
@@ -1365,36 +1368,36 @@ export default function App() {
       rect(42,15,3,18,'0.88 0.63 0.25');
       text('MEU PÚLPITO 2.0',54,15,8,'F2','0.96 0.79 0.47');
       text('REVISTA DE PREGAÇÃO',420,16,7,'F1','0.78 0.82 0.88');
-      y=76;
+      y=68;
     };
-    const ensure=(height:number)=>{if(y+height>775)startBodyPage();};
+    const ensure=(height:number)=>{if(y+height>790)startBodyPage();};
     const paragraph=(value:string,opts:{size?:number;indent?:number;max?:number;leading?:number;color?:string;bold?:boolean}={})=>{
-      const size=opts.size||10.5,leading=opts.leading||15,indent=opts.indent||0,lines=wrap(value,opts.max||94);
+      const size=opts.size||10.5,leading=opts.leading||13.5,indent=opts.indent||0,lines=wrap(value,opts.max||94);
       lines.forEach(part=>{ensure(leading+2);if(part)text(part,48+indent,y,size,opts.bold?'F2':'F1',opts.color||'0.14 0.18 0.24');y+=leading;});
-      y+=7;
+      y+=4;
     };
-    const sectionHeight=(label:string)=>22+wrap(label.toLocaleUpperCase('pt-BR'),74).length*11;
+    const sectionHeight=(label:string)=>19+wrap(label.toLocaleUpperCase('pt-BR'),74).length*9;
     const section=(number:string,label:string)=>{
-      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74),h=22+parts.length*11;
-      ensure(h+10);rect(42,y,511,h,'0.055 0.12 0.20');rect(42,y,5,h,'0.88 0.63 0.25');
-      if(number)text(number,56,y+7,8,'F2','0.96 0.79 0.47');
-      parts.forEach((part,i)=>text(part,number?88:58,y+6+i*11,8,'F2','1 1 1'));
-      y+=h+13;
+      const parts=wrap(label.toLocaleUpperCase('pt-BR'),74),h=19+parts.length*9;
+      ensure(h+9);rect(42,y,511,h,'0.055 0.12 0.20');rect(42,y,5,h,'0.88 0.63 0.25');
+      if(number)text(number,56,y+6,8,'F2','0.96 0.79 0.47');
+      parts.forEach((part,i)=>text(part,number?88:58,y+5+i*9,8,'F2','1 1 1'));
+      y+=h+9;
     };
     const verseCard=(value:string)=>{
-      const parts=wrap(value,78),h=29+parts.length*13;
-      ensure(h+12);rect(48,y,495,h,'0.96 0.94 0.88');rect(48,y,4,h,'0.88 0.63 0.25');
-      text('REFERÊNCIA BÍBLICA',63,y+7,6.5,'F2','0.55 0.39 0.17');
-      parts.forEach((part,i)=>text(part,63,y+17+i*13,9,i===0?'F2':'F1','0.18 0.20 0.22'));
-      y+=h+11;
+      const parts=wrap(value,78),h=24+parts.length*12;
+      ensure(h+8);rect(48,y,495,h,'0.96 0.94 0.88');rect(48,y,4,h,'0.88 0.63 0.25');
+      text('REFERÊNCIA BÍBLICA',63,y+6,6.5,'F2','0.55 0.39 0.17');
+      parts.forEach((part,i)=>text(part,63,y+15+i*12,9,i===0?'F2':'F1','0.18 0.20 0.22'));
+      y+=h+8;
     };
     const estimateTopic=(topic:Topic)=>{
       const count=(value:string,max:number)=>wrap(value||'',max).filter(Boolean).length;
-      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+42+
-        (topic.verse?45+count(topic.verse,78)*13:0)+
-        count(topic.explanation,94)*15+32+
-        (topic.application?count(topic.application,88)*15+42:0)+
-        (topic.illustration?count(topic.illustration,88)*15+42:0);
+      return sectionHeight('TÓPICO — '+(topic.title||'Sem título'))+9+
+        (topic.verse?32+count(topic.verse,78)*12:0)+
+        (topic.explanation?count(topic.explanation,94)*13.5+4:0)+
+        (topic.application?12+count(topic.application,88)*13.5+4:0)+
+        (topic.illustration?12+count(topic.illustration,88)*13.5+4:0);
     };
     items.forEach((item,index)=>{
       startCover(item,index);
@@ -1404,19 +1407,19 @@ export default function App() {
       y+=22;section('01','Introdução');paragraph(item.introduction||'Sem conteúdo registrado.');
       item.topics.forEach((topic,i)=>{
         const estimate=estimateTopic(topic);
-        if(y+estimate>775&&estimate<680)startBodyPage();
+        if(y+estimate>790&&estimate<700)startBodyPage();
         section(String(i+2).padStart(2,'0'),'Tópico '+(i+1)+(topic.title?'  /  '+topic.title:''));
         if(topic.verse)verseCard(topic.verse);
         if(topic.explanation)paragraph(topic.explanation);
-        if(topic.application){ensure(25);text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
-        if(topic.illustration){ensure(25);text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
+        if(topic.application){ensure(12+wrap(topic.application,88).length*13.5+4);text('APLICAÇÃO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.application,{indent:9});}
+        if(topic.illustration){ensure(12+wrap(topic.illustration,88).length*13.5+4);text('ILUSTRAÇÃO OU EXEMPLO',48,y,7,'F2','0.58 0.40 0.18');y+=12;paragraph(topic.illustration,{indent:9});}
       });
-      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*15+60;
-      if(y+conclusionHeight>775&&conclusionHeight<680)startBodyPage();
+      const conclusionHeight=sectionHeight('Conclusão e apelo')+wrap(item.conclusion||'Sem conteúdo registrado.',94).length*13.5+13;
+      if(y+conclusionHeight>790&&conclusionHeight<700)startBodyPage();
       section('','Conclusão e apelo');paragraph(item.conclusion||'Sem conteúdo registrado.');
       if(item.notes?.trim()){
-        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*15+50;
-        if(y+noteHeight>775&&noteHeight<680)startBodyPage();
+        const noteHeight=sectionHeight('Notas particulares')+wrap(item.notes,94).length*13.5+13;
+        if(y+noteHeight>790&&noteHeight<700)startBodyPage();
         section('','Notas particulares');paragraph(item.notes);
       }
     });
@@ -1607,7 +1610,7 @@ export default function App() {
       };
       const para=(value:string,opts:{style?:string;bold?:boolean;color?:string;size?:number;font?:string;italic?:boolean;align?:string;before?:number;after?:number;keep?:boolean;keepLines?:boolean;shade?:string;leftBorder?:string}={})=>{
         const ppr=(opts.style?'<w:pStyle w:val="'+opts.style+'"/>':'')+
-          '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??140)+'" w:line="340" w:lineRule="auto"/>'+
+          '<w:spacing w:before="'+(opts.before??0)+'" w:after="'+(opts.after??90)+'" w:line="300" w:lineRule="auto"/>'+
           (opts.align?'<w:jc w:val="'+opts.align+'"/>':'')+(opts.keep?'<w:keepNext/>':'')+(opts.keepLines===false?'':'<w:keepLines/>')+
           (opts.shade?'<w:shd w:val="clear" w:color="auto" w:fill="'+opts.shade+'"/>':'')+
           (opts.leftBorder?'<w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="'+opts.leftBorder+'"/></w:pBdr>':'');
@@ -1616,7 +1619,7 @@ export default function App() {
         return '<w:p><w:pPr>'+ppr+'</w:pPr>'+runs+'</w:p>';
       };
       const cell=(paragraphs:string[],fill:string,leftColor='D6A544')=>{
-        return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="170" w:type="dxa"/><w:left w:w="240" w:type="dxa"/><w:bottom w:w="170" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
+        return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblCellMar><w:top w:w="130" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="130" w:type="dxa"/><w:right w:w="240" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9000"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="9000" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="'+fill+'"/><w:tcBorders><w:left w:val="single" w:sz="28" w:color="'+leftColor+'"/></w:tcBorders></w:tcPr>'+paragraphs.join('')+'</w:tc></w:tr></w:tbl>';
       };
       const heading=(label:string,number?:string)=>cell([
         para((number?number+'   ':'')+label.toLocaleUpperCase('pt-BR'),{bold:true,color:'FFFFFF',size:10,font:'Arial',after:40,keep:true})
@@ -1625,7 +1628,7 @@ export default function App() {
         para('REFERÊNCIA BÍBLICA',{bold:true,color:'98702D',size:8,font:'Arial',after:30,keep:true}),
         para(value,{bold:true,color:'342C20',size:11,font:'Georgia',after:40})
       ],'F5F0E5');
-      const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:150});
+      const body=(value:string)=>para(value||'Conteúdo não registrado.',{size:11,font:'Calibri',color:value?'263445':'8993A0',after:90});
       const parts:string[]=[];
       const coverDrawing='<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r><w:drawing>'+
         '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="6355080" cy="8961120"/><wp:docPr id="1" name="Capa editorial do sermão"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'+
@@ -1652,7 +1655,7 @@ export default function App() {
       if(item.notes?.trim()){parts.push(heading('Notas particulares'));parts.push(body(item.notes));}
       const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>'+parts.join('')+
-        '<w:sectPr><w:titlePg/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="900" w:bottom="1000" w:left="900" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr></w:body></w:document>';
+        '<w:sectPr><w:titlePg/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="780" w:right="820" w:bottom="820" w:left="820" w:header="420" w:footer="420" w:gutter="0"/></w:sectPr></w:body></w:document>';
       const stylesXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/><w:color w:val="263445"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="340" w:lineRule="auto"/><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
       const footerXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="8" w:space="7" w:color="D6A544"/></w:pBdr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="87909B"/><w:sz w:val="16"/></w:rPr><w:t>MEU PÚLPITO 2.0  •  REVISTA DE PREGAÇÃO     |     </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>';
       const contentTypes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>';
@@ -3350,7 +3353,16 @@ export default function App() {
         {page === 'settings' && renderSettings()}
         {page === 'exports' && renderExports()}
       </div>
-      <footer className="mobile-nav">{navItems.filter(item => ['home','messages','bible','favorites','artstudio','studies','agenda','notes','settings','exports'].includes(item.id)).map(item => <button key={item.id} className={page === item.id ? 'mobile-active' : ''} onClick={() => setPage(item.id)}>{item.icon}<small>{item.label === 'Minhas mensagens' ? 'Mensagens' : item.label === 'Bíblia e referências' ? 'Bíblia' : item.label === 'Estudos bíblicos' ? 'Estudos' : item.label === 'Versículos favoritos' ? 'Favoritos' : item.label === 'Artes para pregação' ? 'Artes' : item.label === 'Exportações' ? 'Exportar' : item.label}</small></button>)}</footer>
+      {mobileMenuOpen && <div className="mobile-more-backdrop" onClick={() => setMobileMenuOpen(false)}>
+        <section className="mobile-more-sheet" role="dialog" aria-modal="true" aria-label="Mais opções de navegação" onClick={event => event.stopPropagation()}>
+          <div className="mobile-more-heading"><div><span className="eyebrow">MEU PÚLPITO 2.0</span><h3>Mais opções</h3></div><button className="mobile-more-close" onClick={() => setMobileMenuOpen(false)} aria-label="Fechar menu"><X size={18} /></button></div>
+          <div className="mobile-more-grid">{navItems.filter(item => !mobilePrimaryNavIds.includes(item.id)).map(item => <button key={item.id} className={'mobile-more-item ' + (page === item.id ? 'mobile-more-active' : '')} onClick={() => { setPage(item.id); setMobileMenuOpen(false); }}>{item.icon}<span>{item.label}</span></button>)}</div>
+        </section>
+      </div>}
+      <footer className="mobile-nav">
+        {navItems.filter(item => mobilePrimaryNavIds.includes(item.id)).map(item => <button key={item.id} className={page === item.id || (page === 'editor' && item.id === 'messages') ? 'mobile-active' : ''} onClick={() => { setPage(item.id); setMobileMenuOpen(false); }}>{item.icon}<small>{item.label === 'Minhas mensagens' ? 'Mensagens' : item.label === 'Bíblia e referências' ? 'Bíblia' : item.label}</small></button>)}
+        <button className={mobileMenuOpen || !mobilePrimaryNavIds.includes(page) ? 'mobile-active' : ''} onClick={() => setMobileMenuOpen(open => !open)} aria-expanded={mobileMenuOpen}><MoreHorizontal size={20} /><small>Mais</small></button>
+      </footer>
     </main>
   </div>;
 }
