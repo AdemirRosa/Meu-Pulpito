@@ -972,3 +972,25 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .app-shell[data-theme] .message-card,
   .app-shell[data-theme] .button { transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease; }
 }
+
+
+/* Relógio e alertas do Modo Pregação */
+.preach-clock { display:flex; flex-direction:column; align-items:center; gap:2px; margin-left:auto; margin-right:12px; text-align:center; }
+.preach-clock strong { color:#f4c542; font:600 15px 'DM Sans',sans-serif; letter-spacing:1px; font-variant-numeric:tabular-nums; }
+.preach-clock small { color:#a5afbd; font-size:9px; text-transform:capitalize; }
+.timer-alert-caption { color:#f4c542; font-size:10px; font-weight:800; letter-spacing:1.2px; }
+.timer-alert-pulse { animation: preach-timer-pulse 1.8s ease-in-out infinite; }
+.preach-layout.preach-accent-red .timer-alert-pulse { border-color:#d92332; box-shadow:0 0 0 1px rgba(217,35,50,.35),0 0 22px rgba(217,35,50,.28); }
+.preach-layout.preach-accent-gold .timer-alert-pulse { border-color:#f4c542; box-shadow:0 0 0 1px rgba(244,197,66,.35),0 0 22px rgba(244,197,66,.25); }
+@keyframes preach-timer-pulse {
+  0%,100% { transform:scale(1); filter:brightness(1); }
+  50% { transform:scale(1.012); filter:brightness(1.22); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .timer-alert-pulse { animation:none; }
+}
+@media (max-width:760px) {
+  .preach-clock { margin:0; }
+  .preach-clock strong { font-size:13px; }
+  .preach-clock small { font-size:8px; }
+}
