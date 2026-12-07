@@ -452,6 +452,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
   useEffect(() => {
+    let retryTimer: number | undefined;
     const handleOnline = () => {
       setIsOnline(true); setSyncReady(false);
       setCloudStatus('Conexão restaurada. Conferindo alterações pendentes...');
@@ -463,8 +464,11 @@ export default function App() {
     };
     const retryWhenVisible = () => {
       if (typeof navigator !== 'undefined' && navigator.onLine) {
-        setIsOnline(true); setSyncReady(false);
-        setSyncRetryCount(value => value + 1);
+        if (retryTimer) window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => {
+          setIsOnline(true); setSyncReady(false);
+          setSyncRetryCount(value => value + 1);
+        }, 300);
       }
     };
     window.addEventListener('online', handleOnline);
@@ -472,6 +476,7 @@ export default function App() {
     window.addEventListener('focus', retryWhenVisible);
     document.addEventListener('visibilitychange', retryWhenVisible);
     return () => {
+      if (retryTimer) window.clearTimeout(retryTimer);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('focus', retryWhenVisible);
@@ -1191,7 +1196,6 @@ export default function App() {
     setDraft(null);
     setPage('messages');
     if (authUser && syncReady) {
-      const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
       setCloudStatus(isOnline ? 'Pregação salva neste dispositivo. Preparando sincronização...' : 'Pregação salva neste dispositivo e aguardando internet para sincronizar.');
     }
   }
@@ -1212,7 +1216,6 @@ export default function App() {
     }
     setEvents(current => current.map(event => event.messageId === id ? { ...event, messageId: '' } : event));
     if (authUser && syncReady) {
-      const payload = { messages: nextMessages, events: events.map(event => event.messageId === id ? { ...event, messageId: '' } : event), notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
       setCloudStatus(isOnline ? 'Exclusão salva neste dispositivo. Preparando sincronização...' : 'Exclusão salva neste dispositivo e aguardando internet para sincronizar.');
     }
   }
@@ -1687,7 +1690,6 @@ export default function App() {
       setActiveMessageId('');
       setPage('messages');
       if (authUser && syncReady) {
-        const payload = { messages: nextMessages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
         setCloudStatus(isOnline ? 'Pregação importada neste dispositivo. Preparando sincronização...' : 'Pregação importada neste dispositivo e aguardando internet para sincronizar.');
       }
       window.alert('Pregação importada para sua biblioteca com sucesso!');
