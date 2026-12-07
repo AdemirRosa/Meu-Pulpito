@@ -1104,7 +1104,7 @@ export default function App() {
       (value || '').split(/\r?\n/).forEach(paragraph=>{
         if(!paragraph.trim()){result.push('');return;}
         let line='';
-        paragraph.split(/\\s+/).forEach(word=>{
+        paragraph.split(/\s+/).forEach(word=>{
           if(line && (line+' '+word).length>max){result.push(line);line=word;}
           else line=line?line+' '+word:word;
         });
