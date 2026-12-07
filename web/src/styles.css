@@ -2070,3 +2070,78 @@ button:disabled { cursor: not-allowed; opacity: .5; }
     border-width:8px;
   }
 }
+
+
+/* Cabeçalho mobile: cronômetro e tema em uma única linha equilibrada */
+@media (max-width:760px) {
+  .topbar-actions {
+    width:auto;
+    max-width:100%;
+    min-height:38px;
+    flex-wrap:nowrap;
+    align-self:center;
+    justify-content:center;
+    align-items:center;
+    gap:9px;
+  }
+  .topbar-utility-button,
+  .topbar-timer-button,
+  .topbar-actions .profile-chip {
+    height:38px;
+    min-height:38px;
+    flex:0 0 auto;
+    box-sizing:border-box;
+    border-radius:11px;
+    align-self:center;
+  }
+  .topbar-utility-button {
+    width:38px;
+    min-width:38px;
+    padding:0;
+  }
+  .topbar-timer-button {
+    min-width:112px;
+    padding:0 11px;
+    display:inline-flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    line-height:1;
+  }
+  .topbar-timer-button svg { flex:0 0 auto; }
+  .topbar-timer-button strong {
+    min-width:43px;
+    font-size:13px;
+    line-height:1;
+    text-align:center;
+  }
+  .topbar-timer-button span {
+    min-width:28px;
+    font-size:9px;
+    line-height:1;
+    text-align:center;
+  }
+  .topbar-actions .profile-chip {
+    width:38px;
+    min-width:38px;
+    padding:2px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .topbar-actions .profile-avatar {
+    width:32px;
+    height:32px;
+    margin:0;
+  }
+}
+@media (max-width:390px) {
+  .topbar-actions { gap:7px; }
+  .topbar-timer-button { min-width:105px; padding:0 9px; gap:6px; }
+}
+@media (max-width:350px) {
+  .topbar-actions { gap:6px; }
+  .topbar-timer-button { min-width:76px; padding:0 8px; gap:6px; }
+  .topbar-timer-button span { display:none; }
+}
