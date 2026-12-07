@@ -1101,7 +1101,7 @@ export default function App() {
     };
     const wrap = (value:string, max:number) => {
       const result:string[]=[];
-      (value || '').split(/\\r?\\n/).forEach(paragraph=>{
+      (value || '').split(/\r?\n/).forEach(paragraph=>{
         if(!paragraph.trim()){result.push('');return;}
         let line='';
         paragraph.split(/\\s+/).forEach(word=>{
@@ -1162,15 +1162,15 @@ export default function App() {
     objects[3]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
     objects[4]='<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
     pages.forEach((commands,i)=>{
-      const pageId=5+i*2, contentId=pageId+1, stream=commands.join('\\n');
+      const pageId=5+i*2, contentId=pageId+1, stream=commands.join('\n');
       objects[pageId]='<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+contentId+' 0 R >>';
-      objects[contentId]='<< /Length '+stream.length+' >>\\nstream\\n'+stream+'\\nendstream';
+      objects[contentId]='<< /Length '+new TextEncoder().encode(stream).length+' >>\nstream\n'+stream+'\nendstream';
     });
-    let pdf='%PDF-1.4\\n'; const offsets=[0];
-    for(let i=1;i<objects.length;i++){offsets[i]=pdf.length;pdf+=i+' 0 obj\\n'+objects[i]+'\\nendobj\\n';}
-    const xref=pdf.length; pdf+='xref\\n0 '+objects.length+'\\n0000000000 65535 f \\n';
-    for(let i=1;i<objects.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \\n';
-    pdf+='trailer\\n<< /Size '+objects.length+' /Root 1 0 R >>\\nstartxref\\n'+xref+'\\n%%EOF';
+    let pdf='%PDF-1.4\n'; const offsets=[0];
+    for(let i=1;i<objects.length;i++){offsets[i]=pdf.length;pdf+=i+' 0 obj\n'+objects[i]+'\nendobj\n';}
+    const xref=pdf.length; pdf+='xref\n0 '+objects.length+'\n0000000000 65535 f \n';
+    for(let i=1;i<objects.length;i++) pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+    pdf+='trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
     return new Blob([new TextEncoder().encode(pdf)],{type:'application/pdf'});
   }
   function downloadMessagePdf(item: Message) {
@@ -1274,7 +1274,7 @@ export default function App() {
 
   function exportMessageWord(item: Message) {
     const esc=(value:string)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-    const para=(value:string)=>value.trim()?'<p>'+esc(value).replace(/\\r?\\n/g,'<br>')+'</p>':'<p class="empty">Não preenchido</p>';
+    const para=(value:string)=>value.trim()?'<p>'+esc(value).replace(/\r?\n/g,'<br>')+'</p>':'<p class="empty">Não preenchido</p>';
     const topics=item.topics.map((topic,index)=>'<section class="topic"><div class="section-label">DESENVOLVIMENTO · TÓPICO '+(index+1)+'</div><h2>'+esc(topic.title||'Tópico '+(index+1))+'</h2>'+(topic.verse?'<p class="verse">'+esc(topic.verse)+'</p>':'')+'<h3>Explicação e observações</h3>'+para(topic.explanation)+'<h3>Aplicação</h3>'+para(topic.application)+'<h3>Ilustração ou exemplo</h3>'+para(topic.illustration)+'</section>').join('');
     const html='<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:20mm}body{font-family:Calibri,Arial,sans-serif;color:#202b39;line-height:1.65;font-size:11pt;margin:0}.brand{background:#14243b;color:#fff;padding:24px 30px;border-left:6px solid #c9a45a}.brand small{color:#e4c982;letter-spacing:2px;font-weight:bold}.brand h1{font: bold 25pt Georgia,serif;margin:12px 0 5px}.brand p{color:#e4c982;margin:0}.meta{color:#667386;font-size:9pt;margin:16px 0 26px}.section-label{color:#a27d37;font-size:9pt;font-weight:bold;letter-spacing:1.5px;margin-bottom:7px}h2{font: bold 17pt Georgia,serif;color:#14243b;border-bottom:1px solid #d9c89e;padding-bottom:7px;margin:0 0 12px}h3{font-size:11pt;color:#14243b;margin:17px 0 4px}p{margin:5px 0 12px;white-space:normal}.verse{background:#f4f0e6;border-left:3px solid #c9a45a;padding:10px 13px;color:#66512b}.topic{page-break-inside:avoid;margin:25px 0}.intro,.closing,.notes{page-break-inside:avoid;margin:24px 0}.empty{color:#9aa2ad;font-style:italic}.footer{border-top:1px solid #d9c89e;color:#87909b;font-size:8pt;margin-top:35px;padding-top:9px}</style></head><body><header class="brand"><small>MEU PÚLPITO · PREPARAÇÃO E PALAVRA</small><h1>'+esc(item.title||'Mensagem sem título')+'</h1><p>'+esc(item.reference||'Sem referência bíblica')+'</p></header><div class="meta">'+esc(item.category||'Mensagem')+' · '+esc(item.date||'Data não informada')+'</div><section class="intro"><div class="section-label">01 · ABERTURA</div><h2>Introdução</h2>'+para(item.introduction)+'</section>'+topics+'<section class="closing"><div class="section-label">ENCERRAMENTO</div><h2>Conclusão e apelo</h2>'+para(item.conclusion)+'</section>'+(item.notes?.trim()?'<section class="notes"><div class="section-label">USO PESSOAL</div><h2>Notas particulares</h2>'+para(item.notes)+'</section>':'')+'<div class="footer">Meu Púlpito · Preparação e Palavra</div></body></html>';
     const url=URL.createObjectURL(new Blob([html],{type:'application/msword'}));
