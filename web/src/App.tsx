@@ -216,6 +216,7 @@ export default function App() {
   const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
   const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
   const [preachVisualAlerts, setPreachVisualAlerts] = useState(() => localStorage.getItem('meu-pulpito-preach-visual-alerts-v1') !== 'false');
+  const [preachPulseOnly, setPreachPulseOnly] = useState(() => localStorage.getItem('meu-pulpito-preach-pulse-only-v1') === 'true');
   const [clockNow, setClockNow] = useState(() => new Date());
   const [firedTimerAlerts, setFiredTimerAlerts] = useState<number[]>([]);
   const [authUser, setAuthUser] = useState<SupabaseUser | null>(null);
@@ -394,6 +395,7 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
+  useEffect(() => { localStorage.setItem('meu-pulpito-preach-pulse-only-v1', String(preachPulseOnly)); }, [preachPulseOnly]);
   useEffect(() => { const clock = window.setInterval(() => setClockNow(new Date()), 1000); return () => window.clearInterval(clock); }, []);
   useEffect(() => {
     if (!preachVibration || ![300, 120, 60, 0].includes(secondsLeft)) return;
@@ -2144,7 +2146,7 @@ export default function App() {
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
-    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
+    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachPulseOnly ? ' preach-pulse-only' : '') + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
       <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
@@ -2161,8 +2163,8 @@ export default function App() {
           </section>)}
         </div>
       </div>
-      <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 ? ' timer-alert-pulse' : '')}>
-        <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
+      <aside className={'timer-panel ' + timerTone + (preachVisualAlerts && secondsLeft <= 300 && !preachPulseOnly ? ' timer-alert-pulse' : '')}>
+        <span className="eyebrow">TEMPO RESTANTE</span><strong>{timerLabel}</strong>{preachVisualAlerts && secondsLeft <= 300 && secondsLeft > 0 && !preachPulseOnly && <span className="timer-alert-caption">{secondsLeft <= 60 ? 'ÚLTIMO MINUTO' : secondsLeft <= 120 ? 'FALTAM 2 MINUTOS' : 'FALTAM 5 MINUTOS'}</span>}
         <label>Duração <select value={duration} onChange={e => resetTimer(Number(e.target.value))}><option value={5}>5 minutos</option><option value={10}>10 minutos</option><option value={15}>15 minutos</option><option value={20}>20 minutos</option><option value={25}>25 minutos</option><option value={30}>30 minutos</option><option value={40}>40 minutos</option><option value={45}>45 minutos</option><option value={60}>60 minutos</option></select></label>
         <div className="timer-actions"><Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={16} /> : <Play size={16} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button><Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={16} /> Zerar</Button></div>
         {secondsLeft === 0 && <p className="timer-finished">Tempo encerrado</p>}
@@ -3253,9 +3255,10 @@ export default function App() {
 
         <div className="settings-actions">
           <Button variant={preachVisualAlerts ? 'primary' : 'secondary'} onClick={() => setPreachVisualAlerts(value => !value)}>{preachVisualAlerts ? 'Alertas visuais ativados' : 'Ativar alertas visuais'}</Button>
+          <Button variant={preachPulseOnly ? 'primary' : 'secondary'} onClick={() => setPreachPulseOnly(value => !value)}>{preachPulseOnly ? 'Somente pulsar luz vermelha: ativado' : 'Somente pulsar luz vermelha'}</Button>
           <Button variant={preachVibration ? 'primary' : 'secondary'} onClick={() => setPreachVibration(value => !value)}>{preachVibration ? 'Vibração ativada' : 'Ativar vibração'}</Button>
         </div>
-        <p className="muted">Alertas aos 5, 2 e 1 minuto e ao finalizar. A vibração depende do suporte do aparelho e do navegador.</p>
+        <p className="muted">Alertas aos 5, 2 e 1 minuto e ao finalizar. No modo somente pulsar, apenas a moldura vermelha pulsa com brilho intenso, sem piscar o conteúdo nem o cronômetro. A vibração depende do suporte do aparelho e do navegador.</p>
       </section>
 
       <section className="panel form-panel">
