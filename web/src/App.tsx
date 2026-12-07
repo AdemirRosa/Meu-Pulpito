@@ -696,23 +696,34 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
+    const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+    if (!queuePendingCloudSync(authUser.id, payload)) {
+      setCloudError('Não foi possível guardar a fila de sincronização. Seus dados principais continuam salvos neste dispositivo.');
+      return;
+    }
+    if (!isOnline || !navigator.onLine) {
+      setCloudStatus('Sem internet. Alterações salvas neste dispositivo e aguardando sincronização.');
+      return;
+    }
+    if (syncConflict) return;
     const timer = window.setTimeout(async () => {
       setCloudStatus('Sincronizando alterações...');
-      const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-      const { error } = await supabase.from('user_backups').upsert(
-        { user_id: authUser.id, payload },
-        { onConflict: 'user_id' }
-      );
-      if (error) {
-        setCloudError(error.message);
-        setCloudStatus('Falha na sincronização. Seus dados locais continuam guardados.');
-      } else {
+      const result = await writeCloudBackup(payload);
+      if (result.status === 'saved') {
         setCloudError('');
         setCloudStatus('Tudo sincronizado com a nuvem.');
+      } else if (result.status === 'offline') {
+        setCloudStatus('Sem internet. Alterações mantidas na fila deste dispositivo.');
+      } else if (result.status === 'conflict') {
+        setCloudError('A nuvem foi alterada em outro dispositivo. A sincronização foi pausada para evitar perda de dados.');
+        setCloudStatus('Conflito de versões: suas alterações locais estão protegidas.');
+      } else {
+        setCloudError(result.message);
+        setCloudStatus('Falha na sincronização. As alterações continuam guardadas para nova tentativa.');
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [authUser?.id, syncReady, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  }, [authUser?.id, syncReady, isOnline, syncConflict, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
 
   useEffect(() => {
     localStorage.setItem('meu-pulpito-art-bible-version-v1', JSON.stringify(artBibleVersion));
