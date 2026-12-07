@@ -550,14 +550,11 @@ export default function App() {
       setCloudStatus('Cópia local recuperada neste dispositivo.');
       if (authUser && syncReady) {
         const payload = { messages: snapshot.messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
-        void supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).then(({ error }) => {
-          if (error) {
-            setCloudError(error.message);
-            setCloudStatus('Cópia local recuperada. A sincronização com a nuvem precisa ser repetida.');
-          } else {
-            setCloudError('');
-            setCloudStatus('Cópia local recuperada e sincronizada com a nuvem.');
-          }
+        void writeCloudBackup(payload).then(result => {
+          if (result.status === 'saved') { setCloudError(''); setCloudStatus('Cópia local recuperada e sincronizada com a nuvem.'); }
+          else if (result.status === 'offline') setCloudStatus('Cópia local recuperada. A sincronização ficará pendente até a internet voltar.');
+          else if (result.status === 'conflict') { setCloudError('A nuvem foi alterada em outro dispositivo. Seus dados locais foram preservados.'); setCloudStatus('Sincronização pausada para proteger seus dados.'); }
+          else { setCloudError(result.message); setCloudStatus('Cópia local recuperada; a sincronização será repetida.'); }
         });
       }
     } catch {
@@ -573,13 +570,11 @@ export default function App() {
     setCloudError('');
     setSyncReady(false);
     const payload = version.payload;
-    const { error } = await supabase.from('user_backups').upsert(
-      { user_id: authUser.id, payload },
-      { onConflict: 'user_id' }
-    );
-    if (error) {
-      setCloudError(error.message);
-      setCloudStatus('Não foi possível restaurar esta versão.');
+    const result = await writeCloudBackup(payload);
+    if (result.status === 'error' || result.status === 'conflict') {
+      setCloudError(result.status === 'error' ? result.message : 'A nuvem mudou desde a última sincronização. Nenhum dado foi sobrescrito.');
+      setCloudStatus('Não foi possível restaurar esta versão na nuvem.');
+      setSyncReady(true);
       setRestoringBackupId(null);
       return;
     }
@@ -591,7 +586,7 @@ export default function App() {
     if (Array.isArray(payload.favoriteFolders)) setFavoriteFolders(payload.favoriteFolders as string[]);
     if (Array.isArray(payload.studies)) setSavedStudies(payload.studies as StudyRecord[]);
     setSyncReady(true);
-    setCloudStatus('Versão anterior restaurada e sincronizada.');
+    setCloudStatus(result.status === 'offline' ? 'Versão restaurada neste dispositivo. A sincronização ficará pendente até a internet voltar.' : 'Versão anterior restaurada e sincronizada.');
     setRestoringBackupId(null);
     await refreshBackupHistory();
   }
