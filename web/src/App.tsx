@@ -38,7 +38,7 @@ type StudyRecord = {
   application: string; conclusion: string; aiResponse: string; updatedAt: string;
 };
 
-const KEYS = { messages: 'meu-pulpito-messages-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
+const KEYS = { messages: 'meu-pulpito-messages-v1', draft: 'meu-pulpito-unsaved-draft-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
 const BIBLE_API = 'https://api.midvash.com/v1';
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
@@ -140,7 +140,7 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 ];
 
 export default function App() {
-  const [page, setPage] = useState<Page>('home');
+  const [page, setPage] = useState<Page>(() => loadData(KEYS.draft, null) ? 'editor' : 'home');
   const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
   const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
   const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
@@ -277,7 +277,7 @@ export default function App() {
   const [studyConclusion, setStudyConclusion] = useState('');
   const [studyAiResponse, setStudyAiResponse] = useState('');
   const [studyPromptPreview, setStudyPromptPreview] = useState('');
-  const [draft, setDraft] = useState<Message | null>(null);
+  const [draft, setDraft] = useState<Message | null>(() => loadData<Message | null>(KEYS.draft, null));
   const [draftVerseText, setDraftVerseText] = useState('');
   const [draftVerseStatus, setDraftVerseStatus] = useState('');
   const [draftVerseLoading, setDraftVerseLoading] = useState(false);
@@ -315,6 +315,14 @@ export default function App() {
     if ('vibrate' in navigator) navigator.vibrate(secondsLeft === 0 ? [250, 120, 250, 120, 400] : [180, 100, 180]);
   }, [secondsLeft, timerRunning, preachVibration, firedTimerAlerts]);
   useEffect(() => { localStorage.setItem(KEYS.messages, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => {
+    try {
+      if (draft) localStorage.setItem(KEYS.draft, JSON.stringify(draft));
+      else localStorage.removeItem(KEYS.draft);
+    } catch (error) {
+      console.error('Não foi possível guardar o rascunho localmente.', error);
+    }
+  }, [draft]);
   useEffect(() => { localStorage.setItem('meu-pulpito-message-folders-v1', JSON.stringify(messageFolders)); }, [messageFolders]);
   useEffect(() => { localStorage.setItem(KEYS.events, JSON.stringify(events)); }, [events]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preaching-history-v1', JSON.stringify(preachingHistory)); }, [preachingHistory]);
@@ -933,11 +941,28 @@ export default function App() {
   function openNewMessage() { setDraft(blankMessage()); setPage('editor'); }
   function openEditor(item: Message) { setDraft({ ...item, topics: item.topics.map(topic => ({ ...topic })) }); setPage('editor'); }
   function saveDraft() {
-    if (!draft || !draft.title.trim()) return;
+    if (!draft) return;
+    if (!draft.title.trim()) {
+      window.alert('Informe um título para a pregação antes de salvar.');
+      return;
+    }
     const saved = { ...draft, updatedAt: new Date().toISOString() };
-    setMessages(current => current.some(item => item.id === saved.id) ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current]);
+    const nextMessages = messages.some(item => item.id === saved.id)
+      ? messages.map(item => item.id === saved.id ? saved : item)
+      : [saved, ...messages];
+    try {
+      localStorage.setItem(KEYS.messages, JSON.stringify(nextMessages));
+      localStorage.removeItem(KEYS.draft);
+    } catch (error) {
+      window.alert('Não foi possível salvar neste dispositivo. Verifique o espaço disponível no navegador e tente novamente.');
+      return;
+    }
+    setMessages(nextMessages);
     setDraft(null);
     setPage('messages');
+    window.setTimeout(() => {
+      if (authUser && syncReady) void syncCloudNow();
+    }, 0);
   }
   function updateDraft(patch: Partial<Message>) { setDraft(current => current ? { ...current, ...patch } : current); }
   function updateTopic(id: string, patch: Partial<Topic>) {
