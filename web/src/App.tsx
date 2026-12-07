@@ -35,6 +35,7 @@ type BackupVersion = { id: number; created_at: string; snapshot_reason: string; 
 type LocalMessageSnapshot = { id: string; savedAt: string; messages: Message[] };
 type PendingCloudSync = { userId: string; payload: Record<string, unknown>; baseUpdatedAt: string | null; queuedAt: string };
 type CloudSyncMeta = { userId: string; updatedAt: string };
+type CachedAccessApproval = { userId: string; email: string; status: 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing'; checkedAt: string };
 type CloudWriteResult = { status: 'saved'; updatedAt: string } | { status: 'offline' } | { status: 'conflict' } | { status: 'error'; message: string };
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
@@ -46,6 +47,19 @@ const KEYS = { messages: 'meu-pulpito-messages-v1', draft: 'meu-pulpito-unsaved-
 const LOCAL_MESSAGE_HISTORY_KEY = 'meu-pulpito-message-history-v1';
 const PENDING_CLOUD_SYNC_PREFIX = 'meu-pulpito-pending-cloud-sync-v1:';
 const CLOUD_SYNC_META_PREFIX = 'meu-pulpito-cloud-sync-meta-v1:';
+const ACCESS_APPROVAL_CACHE_PREFIX = 'meu-pulpito-access-approval-v1:';
+function loadCachedAccessApproval(userId: string, email: string): CachedAccessApproval | null {
+  try {
+    const raw = localStorage.getItem(ACCESS_APPROVAL_CACHE_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as CachedAccessApproval;
+    return value?.userId === userId && value.email === email ? value : null;
+  } catch { return null; }
+}
+function saveCachedAccessApproval(userId: string, email: string, status: CachedAccessApproval['status']) {
+  try { localStorage.setItem(ACCESS_APPROVAL_CACHE_PREFIX + userId, JSON.stringify({ userId, email, status, checkedAt: new Date().toISOString() } satisfies CachedAccessApproval)); }
+  catch { /* o acesso online continua funcionando mesmo sem cache local */ }
+}
 function loadPendingCloudSync(userId: string): PendingCloudSync | null {
   try {
     const raw = localStorage.getItem(PENDING_CLOUD_SYNC_PREFIX + userId);
@@ -489,15 +503,26 @@ export default function App() {
     async function checkAccess() {
       if (!authUser) { setAccessApprovalStatus('missing'); return; }
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
+      const email = (authUser.email || '').toLowerCase();
+      const cached = loadCachedAccessApproval(authUser.id, email);
+      if (!isOnline || !navigator.onLine) {
+        setAccessApprovalStatus(cached?.status || 'error');
+        return;
+      }
       setAccessApprovalStatus('checking');
-      const { data, error } = await supabase.from('access_requests').select('status').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase.from('access_requests').select('status').eq('email', email).order('created_at', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
-      if (error) { setAccessApprovalStatus('error'); return; }
-      setAccessApprovalStatus(data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing');
+      if (error) {
+        setAccessApprovalStatus(cached?.status || 'error');
+        return;
+      }
+      const status = data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing';
+      saveCachedAccessApproval(authUser.id, email, status);
+      setAccessApprovalStatus(status);
     }
     void checkAccess();
     return () => { active = false; };
-  }, [authUser?.id, authUser?.email]);
+  }, [authUser?.id, authUser?.email, isOnline, syncRetryCount]);
 
   useEffect(() => {
     if (authUser?.id === ADMIN_USER_ID) void loadAccessRequests();
