@@ -1171,3 +1171,76 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   .editor-page .editor-toolbar { flex-wrap:wrap; }
   .topic-editor { padding:13px; }
 }
+
+
+/* Gerenciador de armazenamento das Bíblias offline */
+.offline-bible-panel { gap: 14px; }
+.offline-bible-storage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf8f3;
+}
+.offline-bible-storage-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 150px;
+}
+.offline-bible-storage-summary strong {
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 800;
+}
+.offline-bible-storage-summary span,
+.offline-bible-file-size {
+  color: #7d8793;
+  font-size: 10px;
+  line-height: 1.4;
+}
+.offline-bible-progress {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  margin: 3px 0;
+}
+.offline-bible-progress-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 700;
+}
+.offline-bible-progress-label small { color: #7d8793; font-size: 9px; }
+.offline-bible-progress-track {
+  height: 7px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #ece8df;
+}
+.offline-bible-progress-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gold, #b6945a);
+  transition: width .18s ease;
+}
+.offline-bible-progress-track > div.indeterminate {
+  width: 35%;
+  animation: offline-bible-loading 1.15s ease-in-out infinite alternate;
+}
+@keyframes offline-bible-loading {
+  from { transform: translateX(0); }
+  to { transform: translateX(185%); }
+}
+.offline-bible-panel .settings-actions { width: 100%; }
+@media (max-width: 600px) {
+  .offline-bible-storage-summary { display: grid; grid-template-columns: 1fr; }
+  .offline-bible-panel .settings-actions { display: grid; grid-template-columns: 1fr; }
+  .offline-bible-panel .settings-actions .button { width: 100%; }
+}
