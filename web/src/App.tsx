@@ -1990,15 +1990,15 @@ export default function App() {
     return <div className="page-stack">
       <section className="home-greeting">
         <div className="home-avatar">{accountInitials}</div>
-        <div className="home-greeting-copy"><span className="eyebrow">SEU ESPAÇO DE PREPARAÇÃO</span><h2>Olá, <strong>{accountName}</strong></h2><p>Que bom ter você por aqui. Vamos preparar sua próxima mensagem?</p></div>
+        <div className="home-greeting-copy"><span className="eyebrow">BEM-VINDO AO MEU PÚLPITO</span><h2>Olá, <strong>{accountName}</strong></h2><p>Seu espaço para estudar, organizar e ministrar.</p></div>
         <div className="home-greeting-date"><span>HOJE</span><strong>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></div>
       </section>
       <section className="welcome-card">
         <div className="welcome-copy">
-          <span className="eyebrow">SEU ESPAÇO DE PREPARAÇÃO</span>
-          <h2>Prepare a mensagem. <em>Cuide do propósito.</em></h2>
-          <p>Organize seus estudos, guarde suas ideias e tenha tudo à mão quando chegar a hora de ministrar.</p>
-          <Button onClick={openNewMessage}><Plus size={17} /> Criar mensagem</Button>
+          <span className="eyebrow">COMECE POR AQUI</span>
+          <h2>Sua próxima <em>mensagem</em> começa aqui.</h2>
+          <p>Reúna referências, organize suas ideias e prepare-se para ministrar com confiança.</p>
+          <Button onClick={openNewMessage}><Plus size={17} /> Criar nova mensagem</Button>
         </div>
         <div className="welcome-mark"><BookOpen size={74} strokeWidth={1.15} /><span>MEU PÚLPITO</span></div>
       </section>
