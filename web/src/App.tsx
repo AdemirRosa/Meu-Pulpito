@@ -33,6 +33,9 @@ type LocalBibleBook = { code: string; slug: string; name: string; nameEn: string
 type LocalBibleData = { version: string; title: string; copyright: string; license: string; licenseUrl: string; sourceUrl: string; sourceArchiveSha256?: string; sourceCommit?: string; sourceSha256?: string; note?: string; books: LocalBibleBook[] };
 type BackupVersion = { id: number; created_at: string; snapshot_reason: string; payload: Record<string, unknown> };
 type LocalMessageSnapshot = { id: string; savedAt: string; messages: Message[] };
+type PendingCloudSync = { userId: string; payload: Record<string, unknown>; baseUpdatedAt: string | null; queuedAt: string };
+type CloudSyncMeta = { userId: string; updatedAt: string };
+type CloudWriteResult = { status: 'saved'; updatedAt: string } | { status: 'offline' } | { status: 'conflict' } | { status: 'error'; message: string };
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
   objective: string; context: string; observations: string; interpretation: string;
@@ -41,6 +44,38 @@ type StudyRecord = {
 
 const KEYS = { messages: 'meu-pulpito-messages-v1', draft: 'meu-pulpito-unsaved-draft-v1', events: 'meu-pulpito-events-v1', notes: 'meu-pulpito-notes-v1', verses: 'meu-pulpito-verses-v1', favorites: 'meu-pulpito-bible-favorites-v1', studies: 'meu-pulpito-studies-v1' };
 const LOCAL_MESSAGE_HISTORY_KEY = 'meu-pulpito-message-history-v1';
+const PENDING_CLOUD_SYNC_PREFIX = 'meu-pulpito-pending-cloud-sync-v1:';
+const CLOUD_SYNC_META_PREFIX = 'meu-pulpito-cloud-sync-meta-v1:';
+function loadPendingCloudSync(userId: string): PendingCloudSync | null {
+  try {
+    const raw = localStorage.getItem(PENDING_CLOUD_SYNC_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as PendingCloudSync;
+    return value?.userId === userId && value.payload && typeof value.payload === 'object' ? value : null;
+  } catch { return null; }
+}
+function queuePendingCloudSync(userId: string, payload: Record<string, unknown>) {
+  const existing = loadPendingCloudSync(userId);
+  const meta = loadCloudSyncMeta(userId);
+  const pending: PendingCloudSync = { userId, payload, baseUpdatedAt: existing ? existing.baseUpdatedAt : (meta?.updatedAt ?? null), queuedAt: existing?.queuedAt || new Date().toISOString() };
+  try { localStorage.setItem(PENDING_CLOUD_SYNC_PREFIX + userId, JSON.stringify(pending)); return true; }
+  catch { return false; }
+}
+function clearPendingCloudSync(userId: string) {
+  try { localStorage.removeItem(PENDING_CLOUD_SYNC_PREFIX + userId); } catch { /* mantém a cópia local principal */ }
+}
+function loadCloudSyncMeta(userId: string): CloudSyncMeta | null {
+  try {
+    const raw = localStorage.getItem(CLOUD_SYNC_META_PREFIX + userId);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as CloudSyncMeta;
+    return value?.userId === userId && typeof value.updatedAt === 'string' ? value : null;
+  } catch { return null; }
+}
+function saveCloudSyncMeta(userId: string, updatedAt: string) {
+  try { localStorage.setItem(CLOUD_SYNC_META_PREFIX + userId, JSON.stringify({ userId, updatedAt } satisfies CloudSyncMeta)); }
+  catch { /* a sincronização continua; a próxima abertura fará nova conferência */ }
+}
 const BIBLE_API = 'https://api.midvash.com/v1';
 const OPEN_BIBLE_VERSIONS = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
@@ -220,6 +255,9 @@ export default function App() {
   const [syncReady, setSyncReady] = useState(false);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [syncConflict, setSyncConflict] = useState(false);
+  const [syncRetryCount, setSyncRetryCount] = useState(0);
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
   const [localMessageHistory, setLocalMessageHistory] = useState<LocalMessageSnapshot[]>(() => loadData(LOCAL_MESSAGE_HISTORY_KEY, []));
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -400,6 +438,33 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
   useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true); setSyncReady(false);
+      setCloudStatus('Conexão restaurada. Conferindo alterações pendentes...');
+      setSyncRetryCount(value => value + 1);
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setCloudStatus('Sem internet. Suas alterações continuam salvas neste dispositivo.');
+    };
+    const retryWhenVisible = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine) {
+        setIsOnline(true); setSyncReady(false);
+        setSyncRetryCount(value => value + 1);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('focus', retryWhenVisible);
+    document.addEventListener('visibilitychange', retryWhenVisible);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('focus', retryWhenVisible);
+      document.removeEventListener('visibilitychange', retryWhenVisible);
+    };
+  }, []);
+  useEffect(() => {
     let mounted = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
@@ -456,6 +521,26 @@ export default function App() {
     setBackupHistory((data || []) as BackupVersion[]);
   }
 
+  async function writeCloudBackup(payload: Record<string, unknown>): Promise<CloudWriteResult> {
+    if (!authUser) return { status: 'error', message: 'Entre na sua conta para sincronizar.' };
+    if (!queuePendingCloudSync(authUser.id, payload)) return { status: 'error', message: 'Não foi possível guardar a fila de sincronização neste dispositivo. Libere espaço no navegador e tente novamente.' };
+    if (!navigator.onLine) return { status: 'offline' };
+    const pending = loadPendingCloudSync(authUser.id);
+    const baseUpdatedAt = pending ? pending.baseUpdatedAt : (loadCloudSyncMeta(authUser.id)?.updatedAt ?? null);
+    const { data: current, error: readError } = await supabase.from('user_backups').select('updated_at').eq('user_id', authUser.id).maybeSingle();
+    if (readError) return { status: 'error', message: readError.message };
+    if ((current && (!baseUpdatedAt || current.updated_at !== baseUpdatedAt)) || (!current && baseUpdatedAt)) {
+      setSyncConflict(true);
+      return { status: 'conflict' };
+    }
+    const { data: saved, error } = await supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' }).select('updated_at').single();
+    if (error) return { status: 'error', message: error.message };
+    if (!saved?.updated_at) return { status: 'error', message: 'A nuvem não confirmou a data da atualização.' };
+    saveCloudSyncMeta(authUser.id, saved.updated_at);
+    clearPendingCloudSync(authUser.id);
+    setSyncConflict(false);
+    return { status: 'saved', updatedAt: saved.updated_at };
+  }
   function restoreLocalMessageSnapshot(snapshot: LocalMessageSnapshot) {
     if (!window.confirm('Recuperar esta cópia local? A biblioteca atual será guardada antes da restauração.')) return;
     try {
