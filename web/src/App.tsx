@@ -105,7 +105,7 @@ const OPEN_BIBLE_VERSIONS: Array<{ id: string; label: string; short: string; tes
   { id: 'ntbbr', label: 'Nova Tradução BibliaTodo', short: 'NTB-BR', testament: 'both', books: 66, chapters: 1189, license: 'Licença gratuita de uso e distribuição', source: 'https://www.bibliatodo.org/pt/ntb-br/', description: 'Bíblia completa em português brasileiro; preservar a redação e incluir a atribuição oficial da BibliaTodo Bible Society.' },
   { id: 'tb1917', label: 'Tradução Brasileira (1917)', short: 'TB 1917', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://arc.dbs.org/data/scripture/PORTB1/index.html', description: 'Edição histórica de 1917; registro da Digital Bible Society informa cânon protestante completo e domínio público.' }
 ];
-const PENDING_BIBLE_VERSIONS = [] as const;
+const PENDING_BIBLE_VERSIONS: Array<{ id: string; label: string; short: string; books: number; coverage: string; license: string; source: string; status: string; description: string }> = [];
 const BIBLE_VERSION_KEY = 'meu-pulpito-bible-version-v1';
 const BIBLE_VERSIONS = [
   {
