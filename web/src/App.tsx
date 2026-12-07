@@ -95,7 +95,7 @@ async function fetchBibleAsset(path: string, init?: RequestInit): Promise<Respon
     throw error;
   }
 }
-const OPEN_BIBLE_VERSIONS = [
+const OPEN_BIBLE_VERSIONS: Array<{ id: string; label: string; short: string; testament: string; books: number; chapters: number; license: string; source: string; description: string }> = [
   { id: 'alm1911', label: 'Almeida 1911', short: 'ALM1911', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://api.midvash.com/v1/versions/alm1911', description: 'Edição histórica de João Ferreira de Almeida, com grafia da época.' },
   { id: 'almeida-livre', label: 'Bíblia Livre (Almeida 1819)', short: 'BL', testament: 'both', books: 66, chapters: 1189, license: 'CC BY 4.0 Brasil', source: 'https://api.midvash.com/v1/versions/almeida-livre', description: 'Atualizada a partir da tradução de 1819; exige atribuição.' },
   { id: 'bpm', label: 'Bíblia Portuguesa Mundial', short: 'BPM', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://ebible.org/Scriptures/details.php?id=porbrbsl', description: 'Tradução em português brasileiro ainda em revisão; texto de domínio público.' },
@@ -104,7 +104,7 @@ const OPEN_BIBLE_VERSIONS = [
   { id: 'onbv', label: 'Biblica® Open Nova Bíblia Viva 2007', short: 'ONBV', testament: 'both', books: 66, chapters: 1189, license: 'CC BY-SA 4.0', source: 'https://open.bible/bibles/biblica-open-nova-b%C3%ADblia-viva-2007', description: 'Edição aberta da Biblica, distinta da edição comercial NBV.' },
   { id: 'ntbbr', label: 'Nova Tradução BibliaTodo', short: 'NTB-BR', testament: 'both', books: 66, chapters: 1189, license: 'Licença gratuita de uso e distribuição', source: 'https://www.bibliatodo.org/pt/ntb-br/', description: 'Bíblia completa em português brasileiro; preservar a redação e incluir a atribuição oficial da BibliaTodo Bible Society.' },
   { id: 'tb1917', label: 'Tradução Brasileira (1917)', short: 'TB 1917', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://arc.dbs.org/data/scripture/PORTB1/index.html', description: 'Edição histórica de 1917; registro da Digital Bible Society informa cânon protestante completo e domínio público.' }
-] as const;
+];
 const PENDING_BIBLE_VERSIONS = [] as const;
 const BIBLE_VERSION_KEY = 'meu-pulpito-bible-version-v1';
 const BIBLE_VERSIONS = [
