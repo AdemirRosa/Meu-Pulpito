@@ -3513,7 +3513,7 @@ export default function App() {
           <label className="field-label">Logomarca da igreja (opcional)<input type="file" accept="image/*" onChange={e => readArtImage(e, setArtLogoImage)} /><small>PNG transparente recomendado, até 8 MB.</small>{artLogoImage && <button type="button" className="text-link" onClick={() => { setArtLogoImage(''); setArtPreview(''); }}>Remover logomarca</button>}</label>
         </div>
         <div className="settings-actions"><Button onClick={() => void generateSermonArt()} disabled={artGenerating}><Sparkles size={16} /> {artGenerating ? 'Gerando arte...' : 'Gerar prévia da arte'}</Button></div>
-        {artPreview && <div className="art-studio-preview"><img src={artPreview} alt="Prévia da arte para pregação" /><div className="settings-actions"><Button onClick={downloadSermonArt}><Download size={16} /> Baixar PNG</Button><Button variant="secondary" onClick={() => void shareGeneratedArt(artPreview)}><Upload size={16} /> Compartilhar</Button></div></div>}
+        {artPreview && <div className="art-studio-preview"><div className="art-studio-preview-heading"><div><span>PRÉVIA FINAL</span><small>Formato vertical · 1080 × 1350 px</small></div><span className="art-preview-format">PNG</span></div><img src={artPreview} alt="Prévia da arte para pregação" /><div className="settings-actions"><Button onClick={downloadSermonArt}><Download size={16} /> Baixar PNG</Button><Button variant="secondary" onClick={() => void shareGeneratedArt(artPreview)}><Upload size={16} /> Compartilhar</Button></div></div>}
       </section>
     </div>;
   }
