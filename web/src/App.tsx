@@ -473,7 +473,8 @@ export default function App() {
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData || focusVerseStart === null) return;
     if (chapterData.chapter !== selectedChapter) return;
-    const expectedBook = selectedBook?.name['pt-br'] || selectedBook?.name.en;
+    const expectedBook = bibleBooks.find(book => book.slug.en === selectedBookSlug)?.name['pt-br']
+      || bibleBooks.find(book => book.slug.en === selectedBookSlug)?.name.en;
     if (expectedBook && normalizeBibleSearchText(chapterData.bookName) !== normalizeBibleSearchText(expectedBook)) return;
     const target = document.getElementById('bible-verse-' + focusVerseStart);
     if (!target) return;
@@ -482,7 +483,7 @@ export default function App() {
       setCurrentReadingVerse(focusVerseStart);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [page, chapterLoading, chapterData, focusVerseStart, selectedChapter, selectedBook]);
+  }, [page, chapterLoading, chapterData, focusVerseStart, selectedChapter, selectedBookSlug]);
   useEffect(() => { localStorage.setItem(KEYS.favorites, JSON.stringify(favoriteVerses)); }, [favoriteVerses]);
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
