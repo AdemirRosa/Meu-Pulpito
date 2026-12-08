@@ -4,7 +4,7 @@ import { inflateRawSync } from 'node:zlib';
 import path from 'node:path';
 
 const SOURCE_URL = 'https://ebible.org/Scriptures/poronbv_usfm.zip';
-const EXPECTED_SHA256 = '7737bf255a0c79d0d802e28d032672e81d275fbddae23da054341ed5e153b79c';
+const EXPECTED_SHA256 = '5c6a40e11c423fd0c36f693a30e99ce8cf06587779493bea8691a2cf9d0612fe';
 const SOURCE_PAGE = 'https://open.bible/bibles/biblica-open-nova-b%C3%ADblia-viva-2007';
 const LICENSE_URL = 'https://creativecommons.org/licenses/by-sa/4.0/';
 const COPYRIGHT = 'Biblica® Open Nova Bíblia Viva™. Copyright © 2007, 2010 by Biblica, Inc. “Biblica” é uma marca registrada na Oficina de Patentes e Marcas dos Estados Unidos por Biblica, Inc. Usado com permissão. A obra original está disponível gratuitamente em www.biblica.com e open.bible.';
