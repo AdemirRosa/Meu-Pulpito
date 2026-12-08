@@ -2396,3 +2396,48 @@ html.meu-pulpito-preach-border-alert::after {
     line-height:1.18;
   }
 }
+
+
+/* Referência bíblica compacta que permanece visível durante a leitura */
+.reader-sticky-reference {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 9px 14px;
+  border: 1px solid rgba(196, 157, 82, .42);
+  border-radius: 12px;
+  background: rgba(20, 24, 31, .96);
+  color: #f5f0e5;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, .16);
+  backdrop-filter: blur(10px);
+}
+.reader-sticky-reference span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.reader-sticky-reference span:first-child { flex: 1; }
+.reader-sticky-reference small {
+  color: #c9a96a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+.reader-sticky-reference strong {
+  overflow: hidden;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .reader-sticky-reference { top: 5px; padding: 8px 10px; gap: 8px; }
+  .reader-sticky-reference strong { font-size: 12px; }
+}
