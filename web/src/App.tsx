@@ -1620,7 +1620,11 @@ export default function App() {
     setNoteTitle(''); setNoteContent('');
   }
   async function goToBibleReference(value = referenceInput) {
-    const rawQuery = value.trim().replace(/\s+/g, ' ').replace(/[–—]/g, '-');
+    // Aceita referência copiada junto com o texto do versículo
+    // (ex.: "João 3:16 — Porque Deus amou..."), usando só a referência.
+    const pastedText = value.trim().replace(/\s+/g, ' ');
+    const referenceOnly = pastedText.split(/\s+[—–]\s+/)[0].trim();
+    const rawQuery = referenceOnly.replace(/[–—]/g, '-');
     if (!rawQuery) {
       setReferenceError('Digite uma referência, como João 3:16 ou Mateus 6:5-15.');
       return;
@@ -2755,7 +2759,11 @@ export default function App() {
         {compareError && compareEnabled && <p className="reader-error">{compareError}</p>}
         {compareLoading && compareEnabled && <div className="reader-loading"><span className="loading-spinner" /> Carregando a segunda tradução...</div>}
         {chapterData && !chapterLoading && <div className="reader-sticky-reference" aria-live="polite">
-          <span><small>LIVRO · {actualVersionInfo?.short || actualVersion.toUpperCase()}</small><strong>{chapterData.bookName}</strong></span>
+          <span>
+            <small>TRADUÇÃO · {actualVersionInfo?.short || actualVersion.toUpperCase()}</small>
+            <strong>{chapterData.bookName}</strong>
+            <small className="reader-sticky-version-name">{actualVersionInfo?.label || actualVersion.toUpperCase()}</small>
+          </span>
           <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
           <span><small>VERSÍCULO</small><strong>{currentReadingVerse}</strong></span>
         </div>}
