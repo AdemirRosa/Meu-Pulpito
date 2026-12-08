@@ -2486,6 +2486,16 @@ html.meu-pulpito-preach-border-alert::after {
   font-weight: 800;
   letter-spacing: .09em;
 }
+.reader-sticky-reference small.reader-sticky-version-name {
+  color: #aeb7c5;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .reader-sticky-reference strong {
   overflow: hidden;
   color: inherit;
@@ -2497,6 +2507,7 @@ html.meu-pulpito-preach-border-alert::after {
 @media (max-width: 520px) {
   .reader-sticky-reference { top: 5px; padding: 8px 10px; gap: 8px; }
   .reader-sticky-reference strong { font-size: 12px; }
+  .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
 }
 
 
