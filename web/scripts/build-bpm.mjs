@@ -6,7 +6,7 @@ import path from 'node:path';
 const SOURCE_URL = 'https://ebible.org/Scriptures/porbrbsl_usfm.zip';
 
 const SOURCE_PAGE = 'https://ebible.org/Scriptures/details.php?id=porbrbsl';
-const LICENSE_URL = 'https://www.bibliatodo.org/pt/ntb-br/';
+const LICENSE_URL = SOURCE_PAGE;
 const COPYRIGHT = 'Bíblia Portuguesa Mundial (BPM). eBible.org. Tradução em português brasileiro, em domínio público. Fonte: https://ebible.org/Scriptures/details.php?id=porbrbsl';
 const LICENSE = 'Domínio público';
 
