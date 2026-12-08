@@ -3217,10 +3217,11 @@ export default function App() {
       if (!ctx) throw new Error('Canvas indisponível');
 
       const palettes: Record<string, { top: string; bottom: string; accent: string; text: string; muted: string; panel: string }> = {
-        oliva: { top: '#101d1b', bottom: '#344b3e', accent: '#d9bd7a', text: '#fffaf0', muted: '#d8dfd3', panel: 'rgba(5, 14, 12, .42)' },
-        azul: { top: '#101d35', bottom: '#355d78', accent: '#e5c78c', text: '#fffdf7', muted: '#dce7ee', panel: 'rgba(5, 14, 28, .42)' },
-        vinho: { top: '#24131f', bottom: '#70434f', accent: '#e7c8a0', text: '#fffaf4', muted: '#eadbd4', panel: 'rgba(22, 8, 17, .42)' },
-        areia: { top: '#f3ecdc', bottom: '#d9c7a7', accent: '#92784e', text: '#342f27', muted: '#655b4c', panel: 'rgba(255, 252, 244, .66)' },
+        // Paletas refinadas: cores mais profundas, dourado mais luminoso e cartões com contraste melhor.
+        oliva: { top: '#14241f', bottom: '#293f34', accent: '#e2c98b', text: '#fffdf7', muted: '#e1e5da', panel: 'rgba(5, 13, 10, .68)' },
+        azul: { top: '#101e38', bottom: '#294663', accent: '#e9cc93', text: '#fffdf8', muted: '#e1e9f1', panel: 'rgba(5, 12, 26, .68)' },
+        vinho: { top: '#281722', bottom: '#583442', accent: '#ebcba5', text: '#fff9f5', muted: '#eadce0', panel: 'rgba(18, 7, 14, .68)' },
+        areia: { top: '#f5f0e5', bottom: '#e4d7c0', accent: '#9b7b4d', text: '#342d25', muted: '#6c6254', panel: 'rgba(255, 253, 248, .82)' },
         preto: { top: '#000000', bottom: '#08090b', accent: '#f4d98f', text: '#fffdf7', muted: '#d8d2c7', panel: 'rgba(0, 0, 0, .82)' }
       };
       const palette = palettes[artTheme] || palettes.oliva;
@@ -3274,7 +3275,11 @@ export default function App() {
         return y;
       };
 
-      const baseGradient = ctx.createLinearGradient(0, 0, 1080, 1350);
+      // Nas paletas coloridas, o degradê vertical mantém a cor uniforme e elegante.
+      // O modelo preto conserva exatamente a direção já aprovada.
+      const baseGradient = artTheme === 'preto'
+        ? ctx.createLinearGradient(0, 0, 1080, 1350)
+        : ctx.createLinearGradient(0, 0, 0, 1350);
       baseGradient.addColorStop(0, palette.top);
       baseGradient.addColorStop(1, palette.bottom);
       ctx.fillStyle = baseGradient;
@@ -3294,22 +3299,20 @@ export default function App() {
           photoOverlay.addColorStop(0, 'rgba(0, 0, 0, .84)');
           photoOverlay.addColorStop(1, 'rgba(0, 0, 0, .92)');
         } else {
-          photoOverlay.addColorStop(0, 'rgba(4, 10, 15, .56)');
-          photoOverlay.addColorStop(1, 'rgba(4, 10, 15, .78)');
+          const photoTints: Record<string, [string, string]> = {
+            oliva: ['rgba(7, 18, 14, .62)', 'rgba(7, 18, 14, .80)'],
+            azul: ['rgba(7, 15, 31, .62)', 'rgba(7, 15, 31, .80)'],
+            vinho: ['rgba(22, 7, 16, .62)', 'rgba(22, 7, 16, .80)']
+          };
+          const tint = photoTints[artTheme] || photoTints.oliva;
+          photoOverlay.addColorStop(0, tint[0]);
+          photoOverlay.addColorStop(1, tint[1]);
         }
         ctx.fillStyle = photoOverlay;
         ctx.fillRect(0, 0, 1080, 1350);
       }
 
-      // Evita gradiente radial no modelo preto: mantém o fundo uniforme
-      // em navegadores e telas diferentes, sem manchas no centro da arte.
-      if (artTheme !== 'preto') {
-        const atmosphere = ctx.createRadialGradient(540, 590, 140, 540, 675, 940);
-        atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.04)');
-        atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : 'rgba(0,0,0,.52)');
-        ctx.fillStyle = atmosphere;
-        ctx.fillRect(0, 0, 1080, 1350);
-      }
+      // Sem gradiente radial: evita manchas no centro e preserva a identidade de cada paleta.
 
       // Moldura dupla e detalhes geométricos discretos.
       ctx.strokeStyle = artTheme === 'preto' ? '#f4d98f' : palette.accent;
