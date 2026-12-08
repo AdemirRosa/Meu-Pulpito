@@ -1555,16 +1555,16 @@ export default function App() {
     setNoteTitle(''); setNoteContent('');
   }
   async function goToBibleReference(value = referenceInput) {
-    const rawQuery = value.trim().replace(/\\s+/g, ' ').replace(/[–—]/g, '-');
+    const rawQuery = value.trim().replace(/\s+/g, ' ').replace(/[–—]/g, '-');
     if (!rawQuery) {
       setReferenceError('Digite uma referência, como João 3:16 ou Mateus 6:5-15.');
       return;
     }
-    const plainReference = rawQuery.match(/^(.+?)\\s+(\\d+)\\s+(\\d+)(?:\\s+(\\d+))?$/);
+    const plainReference = rawQuery.match(/^(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/);
     const query = plainReference
       ? plainReference[1] + ' ' + plainReference[2] + ':' + plainReference[3] + (plainReference[4] ? '-' + plainReference[4] : '')
       : rawQuery;
-    const parsed = query.match(/^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/);
+    const parsed = query.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
     if (!parsed) {
       setReferenceError('Use o formato Livro capítulo:versículo, por exemplo João 3:16.');
       return;
