@@ -2361,7 +2361,7 @@ export default function App() {
       manifestUrl.searchParams.set('check', String(Date.now()));
       const manifestResponse = await fetch(manifestUrl.toString(), { cache: 'no-store' });
       if (!manifestResponse.ok) throw new Error('Não foi possível consultar o catálogo de atualizações.');
-      const manifest = await manifestResponse.json() as { files?: Record<string, { sha256?: string; size?: number }> };
+      const manifest = await manifestResponse.json() as { files?: Record<string, { sha256?: string; size?: number; books?: number; chapters?: number }> };
       const remoteFiles: Record<string, { sha256: string; size: number; books: number; chapters: number }> = {};
       for (const item of OFFLINE_BIBLE_FILES) {
         const entry = manifest.files?.[item.id];
