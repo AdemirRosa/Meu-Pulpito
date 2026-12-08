@@ -2166,6 +2166,16 @@ export default function App() {
       <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
+        <div className={'preach-mini-timer ' + timerTone}>
+          <div className="preach-mini-timer-readout"><span>TEMPO</span><strong>{timerLabel}</strong></div>
+          <select className="preach-mini-timer-duration" aria-label="Duração do cronômetro" value={duration} onChange={e => resetTimer(Number(e.target.value))}>
+            <option value={5}>5 min</option><option value={10}>10 min</option><option value={15}>15 min</option><option value={20}>20 min</option><option value={25}>25 min</option><option value={30}>30 min</option><option value={40}>40 min</option><option value={45}>45 min</option><option value={60}>60 min</option>
+          </select>
+          <div className="preach-mini-timer-actions">
+            <Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={14} /> : <Play size={14} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button>
+            <Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={14} /> Zerar</Button>
+          </div>
+        </div>
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
@@ -3264,17 +3274,6 @@ export default function App() {
         <span className="eyebrow">PERSONALIZAÇÃO</span>
         <h3>Aparência do aplicativo</h3>
         <p className="muted">Escolha como deseja visualizar o Meu Púlpito neste dispositivo. A preferência fica salva e não altera seus conteúdos.</p>
-        <div className="timer-sample-preview" role="img" aria-label="Amostra do cronômetro clássico: 30 minutos, com opções iniciar e zerar">
-          <div className="timer-sample-ident">
-            <span>AMOSTRA DO CRONÔMETRO</span>
-            <strong>30:00</strong>
-          </div>
-          <div className="timer-sample-controls">
-            <span className="timer-sample-duration">Duração · 30 min</span>
-            <span className="timer-sample-button timer-sample-start"><Play size={12}/> Iniciar</span>
-            <span className="timer-sample-button"><RotateCcw size={12}/> Zerar</span>
-          </div>
-        </div>
         <div className="settings-actions">
           <Button variant={appTheme === 'dark' ? 'primary' : 'secondary'} onClick={() => setAppTheme('dark')}>Tema escuro</Button>
           <Button variant={appTheme === 'light' ? 'primary' : 'secondary'} onClick={() => setAppTheme('light')}>Tema claro</Button>
