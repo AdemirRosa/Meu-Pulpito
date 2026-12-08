@@ -3204,7 +3204,8 @@ export default function App() {
         oliva: { top: '#101d1b', bottom: '#344b3e', accent: '#d9bd7a', text: '#fffaf0', muted: '#d8dfd3', panel: 'rgba(5, 14, 12, .42)' },
         azul: { top: '#101d35', bottom: '#355d78', accent: '#e5c78c', text: '#fffdf7', muted: '#dce7ee', panel: 'rgba(5, 14, 28, .42)' },
         vinho: { top: '#24131f', bottom: '#70434f', accent: '#e7c8a0', text: '#fffaf4', muted: '#eadbd4', panel: 'rgba(22, 8, 17, .42)' },
-        areia: { top: '#f3ecdc', bottom: '#d9c7a7', accent: '#92784e', text: '#342f27', muted: '#655b4c', panel: 'rgba(255, 252, 244, .66)' }
+        areia: { top: '#f3ecdc', bottom: '#d9c7a7', accent: '#92784e', text: '#342f27', muted: '#655b4c', panel: 'rgba(255, 252, 244, .66)' },
+        preto: { top: '#08090c', bottom: '#24252b', accent: '#e8c66f', text: '#fffdf7', muted: '#c9c5bb', panel: 'rgba(5, 6, 9, .68)' }
       };
       const palette = palettes[artTheme] || palettes.oliva;
       const isLight = artTheme === 'areia';
@@ -3514,7 +3515,7 @@ export default function App() {
         <label className="field-label">Tradução bíblica<select value={artBibleVersion} onChange={e => { setArtBibleVersion(e.target.value); setArtPreview(''); }}>{OPEN_BIBLE_VERSIONS.map(version => <option key={version.id} value={version.id}>{version.label}</option>)}</select></label>
         <label className="field-label">Referência bíblica<input value={artReference} onChange={e => { setArtReference(e.target.value); setArtPreview(''); }} onBlur={() => void formatArtReference()} placeholder="Ex.: João 3 16 ou Mateus 6 5 15" /><small>Digite com ou sem pontuação. O texto será buscado na tradução escolhida.</small>{artReferenceStatus && <small className="muted">{artReferenceStatus}</small>}</label>
         <label className="field-label">Nome da igreja / rodapé<input value={artFooter} onChange={e => { setArtFooter(e.target.value); setArtPreview(''); }} placeholder="Ex.: Universal Catu III - Aruanha" /></label>
-        <label className="field-label">Modelo de cores<select value={artTheme} onChange={e => { setArtTheme(e.target.value); setArtPreview(''); }}><option value="oliva">Verde oliva e dourado</option><option value="azul">Azul profundo e dourado</option><option value="vinho">Vinho elegante</option><option value="areia">Areia clássico</option></select></label>
+        <label className="field-label">Modelo de cores<select value={artTheme} onChange={e => { setArtTheme(e.target.value); setArtPreview(''); }}><option value="preto">Preto e dourado</option><option value="oliva">Verde oliva e dourado</option><option value="azul">Azul profundo e dourado</option><option value="vinho">Vinho elegante</option><option value="areia">Areia clássico</option></select></label>
         <div className="art-upload-grid">
           <label className="field-label">Foto de fundo (opcional)<input type="file" accept="image/*" onChange={e => readArtImage(e, setArtBackgroundImage)} /><small>JPG ou PNG, até 8 MB. A imagem será ajustada ao formato vertical.</small>{artBackgroundImage && <button type="button" className="text-link" onClick={() => { setArtBackgroundImage(''); setArtPreview(''); }}>Remover foto de fundo</button>}</label>
           <label className="field-label">Logomarca da igreja (opcional)<input type="file" accept="image/*" onChange={e => readArtImage(e, setArtLogoImage)} /><small>PNG transparente recomendado, até 8 MB.</small>{artLogoImage && <button type="button" className="text-link" onClick={() => { setArtLogoImage(''); setArtPreview(''); }}>Remover logomarca</button>}</label>
