@@ -446,17 +446,21 @@ export default function App() {
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData) return;
     let frame = 0;
+    const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
+    if (!verseElements.length) return;
+
+    const getReadingLine = () => {
+      const stickyHeader = document.querySelector<HTMLElement>('.reader-sticky-reference');
+      const headerBottom = stickyHeader?.getBoundingClientRect().bottom ?? 0;
+      return Math.max(headerBottom + 12, Math.min(window.innerHeight * 0.34, 260));
+    };
     const updateCurrentVerse = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
-        if (!verseElements.length) return;
-        const stickyHeader = document.querySelector<HTMLElement>('.reader-sticky-reference');
-        const headerBottom = stickyHeader?.getBoundingClientRect().bottom ?? 0;
-        const threshold = Math.max(headerBottom + 12, Math.min(window.innerHeight * 0.34, 260));
+        const line = getReadingLine();
         let current = verseElements[0];
         for (const element of verseElements) {
-          if (element.getBoundingClientRect().top <= threshold) current = element;
+          if (element.getBoundingClientRect().top <= line) current = element;
           else break;
         }
         const verseNumber = Number(current.id.slice('bible-verse-'.length));
@@ -465,9 +469,9 @@ export default function App() {
         }
       });
     };
+
     const scrollTargets: EventTarget[] = [window, document, document.documentElement, document.body];
-    const firstVerse = document.querySelector<HTMLElement>('[id^="bible-verse-"]');
-    let ancestor = firstVerse?.parentElement ?? null;
+    let ancestor = verseElements[0].parentElement;
     while (ancestor) {
       scrollTargets.push(ancestor);
       ancestor = ancestor.parentElement;
@@ -479,13 +483,32 @@ export default function App() {
     window.addEventListener('resize', updateCurrentVerse);
     window.visualViewport?.addEventListener('scroll', updateCurrentVerse);
     window.visualViewport?.addEventListener('resize', updateCurrentVerse);
+
+    let verseObserver: IntersectionObserver | null = null;
+    const observeVerses = () => {
+      verseObserver?.disconnect();
+      if (!('IntersectionObserver' in window)) return;
+      const line = Math.round(getReadingLine());
+      const bottomInset = Math.max(0, window.innerHeight - line - 3);
+      verseObserver = new IntersectionObserver(() => updateCurrentVerse(), {
+        root: null,
+        rootMargin: '-' + line + 'px 0px -' + bottomInset + 'px 0px',
+        threshold: 0
+      });
+      verseElements.forEach(element => verseObserver?.observe(element));
+    };
+    observeVerses();
+    window.addEventListener('resize', observeVerses);
     updateCurrentVerse();
+
     return () => {
       window.cancelAnimationFrame(frame);
+      verseObserver?.disconnect();
       uniqueTargets.forEach(target => target.removeEventListener('scroll', updateCurrentVerse));
       document.removeEventListener('touchmove', updateCurrentVerse, true);
       document.removeEventListener('touchend', updateCurrentVerse, true);
       window.removeEventListener('resize', updateCurrentVerse);
+      window.removeEventListener('resize', observeVerses);
       window.visualViewport?.removeEventListener('scroll', updateCurrentVerse);
       window.visualViewport?.removeEventListener('resize', updateCurrentVerse);
     };
