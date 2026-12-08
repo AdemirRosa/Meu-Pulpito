@@ -145,7 +145,7 @@ if (!response.ok) throw new Error('Não foi possível baixar a fonte oficial ONB
 const archive = Buffer.from(await response.arrayBuffer());
 const archiveSha = createHash('sha256').update(archive).digest('hex');
 if (archiveSha !== EXPECTED_SHA256) {
-  throw new Error('A fonte ONBV mudou. O SHA-256 recebido não corresponde ao arquivo conferido; interrompendo para revisão.');
+  throw new Error('A fonte ONBV mudou. SHA-256 recebido: ' + archiveSha + '. SHA-256 esperado: ' + EXPECTED_SHA256 + '. Interrompendo para revisão.');
 }
 
 const files = unzip(archive);
