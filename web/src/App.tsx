@@ -2739,7 +2739,7 @@ export default function App() {
         {compareError && compareEnabled && <p className="reader-error">{compareError}</p>}
         {compareLoading && compareEnabled && <div className="reader-loading"><span className="loading-spinner" /> Carregando a segunda tradução...</div>}
         {chapterData && !chapterLoading && <div className="reader-sticky-reference" aria-live="polite">
-          <span><small>LIVRO</small><strong>{chapterData.bookName}</strong></span>
+          <span><small>LIVRO · {actualVersionInfo?.short || actualVersion.toUpperCase()}</small><strong>{chapterData.bookName}</strong></span>
           <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
           <span><small>VERSÍCULO</small><strong>{currentReadingVerse}</strong></span>
         </div>}
