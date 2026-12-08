@@ -3192,63 +3192,46 @@ export default function App() {
       canvas.height = 1350;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas indisponível');
-      const palettes: Record<string, { top: string; bottom: string; accent: string; text: string }> = {
-        oliva: { top: '#172d27', bottom: '#526b50', accent: '#d8c58b', text: '#fffdf5' },
-        azul: { top: '#142b49', bottom: '#47718a', accent: '#e8c98a', text: '#fffdf7' },
-        vinho: { top: '#351c2b', bottom: '#80505a', accent: '#e7c8a0', text: '#fffaf4' },
-        areia: { top: '#f5efdf', bottom: '#d8c5a5', accent: '#92784e', text: '#342f27' }
+
+      const palettes: Record<string, { top: string; bottom: string; accent: string; text: string; muted: string; panel: string }> = {
+        oliva: { top: '#101d1b', bottom: '#344b3e', accent: '#d9bd7a', text: '#fffaf0', muted: '#d8dfd3', panel: 'rgba(5, 14, 12, .42)' },
+        azul: { top: '#101d35', bottom: '#355d78', accent: '#e5c78c', text: '#fffdf7', muted: '#dce7ee', panel: 'rgba(5, 14, 28, .42)' },
+        vinho: { top: '#24131f', bottom: '#70434f', accent: '#e7c8a0', text: '#fffaf4', muted: '#eadbd4', panel: 'rgba(22, 8, 17, .42)' },
+        areia: { top: '#f3ecdc', bottom: '#d9c7a7', accent: '#92784e', text: '#342f27', muted: '#655b4c', panel: 'rgba(255, 252, 244, .66)' }
       };
       const palette = palettes[artTheme] || palettes.oliva;
-      const gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
-      gradient.addColorStop(0, palette.top);
-      gradient.addColorStop(1, palette.bottom);
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, 1080, 1350);
+      const isLight = artTheme === 'areia';
+
       const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
         img.onerror = reject;
         img.src = src;
       });
-      if (artBackgroundImage) {
-        const bg = await loadImage(artBackgroundImage);
-        const scale = Math.max(canvas.width / bg.width, canvas.height / bg.height);
-        const width = bg.width * scale;
-        const height = bg.height * scale;
-        ctx.drawImage(bg, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-        ctx.fillStyle = artTheme === 'areia' ? 'rgba(28, 23, 17, .43)' : 'rgba(8, 17, 19, .56)';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-      ctx.strokeStyle = palette.accent;
-      ctx.globalAlpha = .3;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(930, 160, 180, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(120, 1200, 210, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(92, 92, 86, 5);
-      if (artLogoImage) {
-        const logo = await loadImage(artLogoImage);
-        const maxW = 132, maxH = 132;
-        const scale = Math.min(maxW / logo.width, maxH / logo.height);
-        const w = logo.width * scale, h = logo.height * scale;
-        ctx.drawImage(logo, 856, 76, w, h);
-      }
-      ctx.fillStyle = palette.text;
-      ctx.textAlign = 'left';
-      ctx.font = '600 25px Arial, sans-serif';
-      ctx.fillText('MEU PÚLPITO', 92, 150);
+      const roundedRect = (x: number, y: number, width: number, height: number, radius: number) => {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + width - r, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+        ctx.lineTo(x + width, y + height - r);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+        ctx.lineTo(x + r, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      };
       const wrapText = (text: string, font: string, maxWidth: number) => {
         ctx.font = font;
         const lines: string[] = [];
         for (const paragraph of text.split('\n')) {
-          if (!paragraph.trim()) { lines.push(''); continue; }
+          if (!paragraph.trim()) {
+            if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+            continue;
+          }
           let line = '';
-          for (const word of paragraph.split(/\s+/)) {
+          for (const word of paragraph.trim().split(/\s+/)) {
             const candidate = line ? line + ' ' + word : word;
             if (ctx.measureText(candidate).width > maxWidth && line) {
               lines.push(line);
@@ -3259,53 +3242,224 @@ export default function App() {
         }
         return lines;
       };
-      const titleLines = wrapText(artTitle.trim() || 'Uma palavra para o seu coração', '700 58px Georgia, serif', 890);
-      let y = 330;
+      const drawLines = (lines: string[], x: number, y: number, lineHeight: number, maxWidth: number) => {
+        for (const line of lines) {
+          if (line) ctx.fillText(line, x, y, maxWidth);
+          y += lineHeight;
+        }
+        return y;
+      };
+
+      const baseGradient = ctx.createLinearGradient(0, 0, 1080, 1350);
+      baseGradient.addColorStop(0, palette.top);
+      baseGradient.addColorStop(1, palette.bottom);
+      ctx.fillStyle = baseGradient;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      if (artBackgroundImage) {
+        const bg = await loadImage(artBackgroundImage);
+        const scale = Math.max(canvas.width / bg.width, canvas.height / bg.height);
+        const width = bg.width * scale;
+        const height = bg.height * scale;
+        ctx.drawImage(bg, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+        const photoOverlay = ctx.createLinearGradient(0, 0, 0, 1350);
+        if (isLight) {
+          photoOverlay.addColorStop(0, 'rgba(247, 240, 224, .84)');
+          photoOverlay.addColorStop(1, 'rgba(239, 228, 205, .78)');
+        } else {
+          photoOverlay.addColorStop(0, 'rgba(4, 10, 15, .56)');
+          photoOverlay.addColorStop(1, 'rgba(4, 10, 15, .78)');
+        }
+        ctx.fillStyle = photoOverlay;
+        ctx.fillRect(0, 0, 1080, 1350);
+      }
+
+      const atmosphere = ctx.createRadialGradient(540, 590, 140, 540, 675, 940);
+      atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.07)');
+      atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : 'rgba(0,0,0,.34)');
+      ctx.fillStyle = atmosphere;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      // Moldura dupla e detalhes geométricos discretos.
+      ctx.strokeStyle = palette.accent;
+      ctx.globalAlpha = .58;
+      ctx.lineWidth = 2;
+      roundedRect(34, 34, 1012, 1282, 24);
+      ctx.stroke();
+      ctx.globalAlpha = .24;
+      ctx.lineWidth = 1;
+      roundedRect(49, 49, 982, 1252, 18);
+      ctx.stroke();
+      ctx.globalAlpha = .16;
+      ctx.beginPath();
+      ctx.arc(930, 270, 170, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(930, 270, 205, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Cabeçalho da marca.
       ctx.fillStyle = palette.accent;
-      ctx.font = '700 58px Georgia, serif';
-      for (const line of titleLines.slice(0, 3)) {
-        ctx.fillText(line, 92, y, 890);
-        y += 72;
-      }
-      if (artSubtitle.trim()) {
-        const subLines = wrapText(artSubtitle.trim(), '400 30px Arial, sans-serif', 890);
-        ctx.fillStyle = palette.text;
-        ctx.globalAlpha = .94;
-        ctx.font = '400 30px Arial, sans-serif';
-        for (const line of subLines.slice(0, 3)) {
-          y += 52;
-          ctx.fillText(line, 92, y, 890);
-        }
+      ctx.beginPath();
+      ctx.moveTo(92, 105);
+      ctx.lineTo(106, 119);
+      ctx.lineTo(92, 133);
+      ctx.lineTo(78, 119);
+      ctx.closePath();
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = palette.text;
+      ctx.font = '700 25px Arial, sans-serif';
+      ctx.letterSpacing = '4px';
+      ctx.fillText('MEU PÚLPITO', 126, 127);
+      ctx.letterSpacing = '2.5px';
+      ctx.fillStyle = palette.muted;
+      ctx.font = '500 14px Arial, sans-serif';
+      ctx.fillText('PALAVRA  •  FÉ  •  PROPÓSITO', 126, 157);
+      ctx.letterSpacing = '0px';
+
+      if (artLogoImage) {
+        const logo = await loadImage(artLogoImage);
+        const maxW = 116, maxH = 116;
+        const scale = Math.min(maxW / logo.width, maxH / logo.height);
+        const w = logo.width * scale, h = logo.height * scale;
+        ctx.globalAlpha = .96;
+        ctx.drawImage(logo, 872 + (116 - w) / 2, 76 + (116 - h) / 2, w, h);
         ctx.globalAlpha = 1;
+      } else {
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = .72;
+        ctx.lineWidth = 2;
+        roundedRect(900, 82, 76, 76, 18);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = palette.accent;
+        ctx.font = '600 34px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('✦', 938, 132);
+        ctx.textAlign = 'left';
       }
+
+      // Título com hierarquia editorial.
+      ctx.fillStyle = palette.accent;
+      ctx.font = '700 17px Arial, sans-serif';
+      ctx.letterSpacing = '5px';
+      ctx.fillText('MENSAGEM', 92, 278);
+      ctx.letterSpacing = '0px';
+      ctx.fillRect(92, 300, 64, 3);
+
+      const titleText = artTitle.trim() || 'Uma palavra para o seu coração';
+      let titleSize = 68;
+      let titleLines = wrapText(titleText, '700 ' + titleSize + 'px Georgia, serif', 890);
+      while ((titleLines.length > 3 || titleLines.length * titleSize * 1.12 > 232) && titleSize > 48) {
+        titleSize -= 2;
+        titleLines = wrapText(titleText, '700 ' + titleSize + 'px Georgia, serif', 890);
+      }
+      if (titleLines.length > 3) {
+        titleLines = titleLines.slice(0, 3);
+        titleLines[2] = titleLines[2].replace(/[.,;:]?$/, '…');
+      }
+      const titleLineHeight = titleSize * 1.12;
+      const titleY = 385;
+      ctx.fillStyle = palette.text;
+      ctx.font = '700 ' + titleSize + 'px Georgia, serif';
+      ctx.textAlign = 'left';
+      let y = drawLines(titleLines, 92, titleY, titleLineHeight, 890);
+
+      if (artSubtitle.trim()) {
+        y += 28;
+        let subtitleSize = 28;
+        let subtitleLines = wrapText(artSubtitle.trim(), '400 ' + subtitleSize + 'px Arial, sans-serif', 850);
+        while (subtitleLines.length > 2 && subtitleSize > 22) {
+          subtitleSize -= 2;
+          subtitleLines = wrapText(artSubtitle.trim(), '400 ' + subtitleSize + 'px Arial, sans-serif', 850);
+        }
+        if (subtitleLines.length > 2) {
+          subtitleLines = subtitleLines.slice(0, 2);
+          subtitleLines[1] = subtitleLines[1].replace(/[.,;:]?$/, '…');
+        }
+        ctx.fillStyle = palette.muted;
+        ctx.font = '400 ' + subtitleSize + 'px Arial, sans-serif';
+        y = drawLines(subtitleLines, 92, y, subtitleSize * 1.42, 850);
+      }
+
+      // Cartão de leitura em destaque.
+      let referenceY = 1175;
       if (artVerseText.trim()) {
-        y += 76;
+        const cardY = Math.min(790, Math.max(710, y + 48));
+        const cardBottom = 1110;
+        const cardHeight = cardBottom - cardY;
+        roundedRect(76, cardY, 928, cardHeight, 22);
+        ctx.fillStyle = palette.panel;
+        ctx.fill();
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = .52;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = palette.accent;
+        ctx.font = '700 78px Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('“', 126, cardY + 100);
+
+        let verseSize = 36;
+        let verseLines = wrapText(artVerseText.trim(), '400 ' + verseSize + 'px Georgia, serif', 800);
+        const verseMaxHeight = cardHeight - 145;
+        while (verseLines.length * verseSize * 1.34 > verseMaxHeight && verseSize > 23) {
+          verseSize -= 1;
+          verseLines = wrapText(artVerseText.trim(), '400 ' + verseSize + 'px Georgia, serif', 800);
+        }
+        const maxVerseLines = Math.max(3, Math.floor(verseMaxHeight / (verseSize * 1.34)));
+        if (verseLines.length > maxVerseLines) {
+          verseLines = verseLines.slice(0, maxVerseLines);
+          verseLines[maxVerseLines - 1] = verseLines[maxVerseLines - 1].replace(/[.,;:]?$/, '…');
+        }
+        const verseHeight = verseLines.length * verseSize * 1.34;
+        const verseStartY = cardY + 118 + Math.max(0, (verseMaxHeight - verseHeight) / 2);
         ctx.fillStyle = palette.text;
-        let fontSize = 38;
-        let verseLines = wrapText(artVerseText.trim(), '400 ' + fontSize + 'px Georgia, serif', 890);
-        while (verseLines.length * fontSize * 1.42 > 430 && fontSize > 26) {
-          fontSize -= 2;
-          verseLines = wrapText(artVerseText.trim(), '400 ' + fontSize + 'px Georgia, serif', 890);
-        }
-        ctx.font = '400 ' + fontSize + 'px Georgia, serif';
-        for (const line of verseLines.slice(0, 11)) {
-          y += fontSize * 1.42;
-          ctx.fillText(line, 92, y, 890);
-        }
+        ctx.font = '400 ' + verseSize + 'px Georgia, serif';
+        ctx.textAlign = 'left';
+        drawLines(verseLines, 142, verseStartY, verseSize * 1.34, 800);
+        referenceY = 1175;
       }
+
       if (artReference.trim()) {
         const referenceForArt = artReference.trim().replace(/^(\d+\s*)?([a-zà-ú])/i, (_match: string, number: string = '', initial: string = '') => number + initial.toLocaleUpperCase('pt-BR'));
+        roundedRect(290, referenceY - 42, 500, 62, 31);
+        ctx.fillStyle = isLight ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.16)';
+        ctx.fill();
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = .72;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.fillStyle = palette.accent;
-        ctx.font = '700 32px Arial, sans-serif';
-        ctx.fillText(referenceForArt, 92, 1160, 890);
+        ctx.font = '700 28px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(referenceForArt, 540, referenceY, 460);
       }
-      ctx.fillStyle = palette.text;
-      ctx.globalAlpha = .92;
-      ctx.font = '600 25px Arial, sans-serif';
-      ctx.fillText((artFooter.trim() || 'COMPARTILHE A PALAVRA').toLocaleUpperCase('pt-BR'), 92, 1250, 890);
+
+      // Rodapé discreto para identificação da igreja.
+      ctx.strokeStyle = palette.accent;
+      ctx.globalAlpha = .58;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(92, 1242);
+      ctx.lineTo(988, 1242);
+      ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = palette.accent;
-      ctx.fillRect(92, 1280, 896, 3);
+      ctx.fillStyle = palette.muted;
+      ctx.font = '600 20px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '2px';
+      const footer = (artFooter.trim() || 'COMPARTILHE A PALAVRA').toLocaleUpperCase('pt-BR');
+      ctx.fillText(footer, 540, 1284, 850);
+      ctx.letterSpacing = '0px';
+      ctx.textAlign = 'left';
+
       setArtPreview(canvas.toDataURL('image/png'));
     } catch {
       window.alert('Não foi possível gerar a arte. Verifique as imagens escolhidas e tente novamente.');
