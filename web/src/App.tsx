@@ -1008,6 +1008,17 @@ export default function App() {
     return () => controller.abort();
   }, [page, compareEnabled, booksLoaded, compareVersion, readerVersion, selectedBookSlug, selectedChapter, onbvData, onbvError, jfaalData, jfaalError, ntbbrData, ntbbrError, bpmData, bpmError, tbData, tbError, bibleBooks]);
 
+  const shouldPulsePreachBorder = page === 'preach'
+    && (preachVisualAlerts || preachPulseOnly)
+    && timerRunning
+    && secondsLeft > 0
+    && secondsLeft <= 300;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('meu-pulpito-preach-border-alert', shouldPulsePreachBorder);
+    return () => document.documentElement.classList.remove('meu-pulpito-preach-border-alert');
+  }, [shouldPulsePreachBorder]);
+
   useEffect(() => {
     if (!timerRunning) return;
     const timer = window.setInterval(() => {
@@ -2146,7 +2157,7 @@ export default function App() {
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
-    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '') + (preachPulseOnly ? ' preach-pulse-only' : '') + ((preachVisualAlerts || preachPulseOnly) && timerRunning && secondsLeft > 0 && secondsLeft <= 300 ? (preachPulseOnly ? ' preach-pulse-triggered' : ' timer-alert-pulse') : '')}>
+    return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '')}>
       <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
