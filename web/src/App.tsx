@@ -971,15 +971,19 @@ export default function App() {
       }
       if (!localData) return;
       const currentBook = bibleBooks.find(book => book.slug.en === selectedBookSlug || book.slug['pt-br'] === selectedBookSlug) ?? null;
-      const selectedName = currentBook?.name['pt-br'] || currentBook?.name.en || '';
-      const selectedAbbrev = currentBook?.abbrev.pt || currentBook?.abbrev.en || '';
+      const selectedNamePt = currentBook?.name['pt-br'] || '';
+      const selectedNameEn = currentBook?.name.en || '';
+      const selectedAbbrevPt = currentBook?.abbrev.pt || '';
+      const selectedAbbrevEn = currentBook?.abbrev.en || '';
       const normalizeBook = (value: string) => normalizeBibleSearchText(value).replace(/[^a-z0-9]/g, '');
-      const localBook = localData.books.find(book =>
-        book.slug === selectedBookSlug ||
-        normalizeBook(book.name) === normalizeBook(selectedName) ||
-        normalizeBook(book.short) === normalizeBook(selectedAbbrev) ||
-        normalizeBook(book.code) === normalizeBook(selectedAbbrev)
-      );
+      // Prioriza slug e nomes completos. "Jo" e "Jó" não são identificadores seguros.
+      const localBook = localData.books.find(book => book.slug === selectedBookSlug)
+        || localData.books.find(book =>
+          normalizeBook(book.name) === normalizeBook(selectedNamePt) ||
+          normalizeBook(book.nameEn) === normalizeBook(selectedNameEn)
+        )
+        || localData.books.find(book => normalizeBook(book.short) === normalizeBook(selectedAbbrevPt))
+        || localData.books.find(book => normalizeBook(book.code) === normalizeBook(selectedAbbrevEn));
       const verses = localBook?.chapters[selectedChapter - 1];
       if (!localBook || !verses) {
         setChapterError('Não encontrei esse livro ou capítulo no arquivo local da ' + localShortName + '.');
@@ -1064,15 +1068,19 @@ export default function App() {
       }
       if (!localData) return;
       const currentBook = currentBookForCompare;
-      const selectedName = currentBook?.name['pt-br'] || currentBook?.name.en || '';
-      const selectedAbbrev = currentBook?.abbrev.pt || currentBook?.abbrev.en || '';
+      const selectedNamePt = currentBook?.name['pt-br'] || '';
+      const selectedNameEn = currentBook?.name.en || '';
+      const selectedAbbrevPt = currentBook?.abbrev.pt || '';
+      const selectedAbbrevEn = currentBook?.abbrev.en || '';
       const normalizeBook = (value: string) => normalizeBibleSearchText(value).replace(/[^a-z0-9]/g, '');
-      const localBook = localData.books.find(book =>
-        book.slug === selectedBookSlug ||
-        normalizeBook(book.name) === normalizeBook(selectedName) ||
-        normalizeBook(book.short) === normalizeBook(selectedAbbrev) ||
-        normalizeBook(book.code) === normalizeBook(selectedAbbrev)
-      );
+      // Prioriza slug e nomes completos. "Jo" e "Jó" não são identificadores seguros.
+      const localBook = localData.books.find(book => book.slug === selectedBookSlug)
+        || localData.books.find(book =>
+          normalizeBook(book.name) === normalizeBook(selectedNamePt) ||
+          normalizeBook(book.nameEn) === normalizeBook(selectedNameEn)
+        )
+        || localData.books.find(book => normalizeBook(book.short) === normalizeBook(selectedAbbrevPt))
+        || localData.books.find(book => normalizeBook(book.code) === normalizeBook(selectedAbbrevEn));
       const verses = localBook?.chapters[selectedChapter - 1];
       if (!localBook || !verses) {
         setCompareError('Não encontrei esse livro ou capítulo na ' + localShortName + '.');
