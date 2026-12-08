@@ -3285,11 +3285,15 @@ export default function App() {
         ctx.fillRect(0, 0, 1080, 1350);
       }
 
-      const atmosphere = ctx.createRadialGradient(540, 590, 140, 540, 675, 940);
-      atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : artTheme === 'preto' ? 'rgba(255,255,255,.012)' : 'rgba(255,255,255,.04)');
-      atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : artTheme === 'preto' ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.52)');
-      ctx.fillStyle = atmosphere;
-      ctx.fillRect(0, 0, 1080, 1350);
+      // Evita gradiente radial no modelo preto: mantém o fundo uniforme
+      // em navegadores e telas diferentes, sem manchas no centro da arte.
+      if (artTheme !== 'preto') {
+        const atmosphere = ctx.createRadialGradient(540, 590, 140, 540, 675, 940);
+        atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.04)');
+        atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : 'rgba(0,0,0,.52)');
+        ctx.fillStyle = atmosphere;
+        ctx.fillRect(0, 0, 1080, 1350);
+      }
 
       // Moldura dupla e detalhes geométricos discretos.
       ctx.strokeStyle = artTheme === 'preto' ? '#f4d98f' : palette.accent;
