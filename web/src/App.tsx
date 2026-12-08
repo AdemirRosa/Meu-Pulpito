@@ -500,8 +500,11 @@ export default function App() {
     observeVerses();
     window.addEventListener('resize', observeVerses);
     updateCurrentVerse();
+    // Fallback móvel: calcula pela posição real dos versículos mesmo sem evento de scroll.
+    const mobilePositionPoll = window.setInterval(updateCurrentVerse, 180);
 
     return () => {
+      window.clearInterval(mobilePositionPoll);
       window.cancelAnimationFrame(frame);
       verseObserver?.disconnect();
       uniqueTargets.forEach(target => target.removeEventListener('scroll', updateCurrentVerse));
