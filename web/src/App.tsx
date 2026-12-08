@@ -40,7 +40,7 @@ function validateOfflineBiblePayload(payload: unknown, expected: { id: string; b
   for (const book of data.books) {
     if (!Array.isArray(book.chapters) || book.chapters.length === 0 ||
         book.chapters.some(chapter => !Array.isArray(chapter) || chapter.length === 0 ||
-          chapter.some(verse => typeof verse !== 'string' || !verse.trim()))) {
+          chapter.some(verse => typeof verse !== 'string'))) {
       throw new Error('O arquivo contém livro, capítulo ou versículo vazio/inválido.');
     }
     chapters += book.chapters.length;
