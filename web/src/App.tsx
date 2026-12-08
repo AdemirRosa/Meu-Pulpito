@@ -472,9 +472,17 @@ export default function App() {
   }, [page, chapterLoading, chapterData?.chapter, chapterSearch, compareEnabled, compareData]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData || focusVerseStart === null) return;
+    if (chapterData.chapter !== selectedChapter) return;
+    const expectedBook = selectedBook?.name['pt-br'] || selectedBook?.name.en;
+    if (expectedBook && normalizeBibleSearchText(chapterData.bookName) !== normalizeBibleSearchText(expectedBook)) return;
     const target = document.getElementById('bible-verse-' + focusVerseStart);
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [page, chapterLoading, chapterData, focusVerseStart]);
+    if (!target) return;
+    const frame = window.requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setCurrentReadingVerse(focusVerseStart);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [page, chapterLoading, chapterData, focusVerseStart, selectedChapter, selectedBook]);
   useEffect(() => { localStorage.setItem(KEYS.favorites, JSON.stringify(favoriteVerses)); }, [favoriteVerses]);
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
@@ -1546,73 +1554,86 @@ export default function App() {
     setNoteTitle(''); setNoteContent('');
   }
   async function goToBibleReference(value = referenceInput) {
-    const rawQuery = value.trim().replace(/\s+/g, ' ').replace(/[–—]/g, '-');
-    if (!rawQuery) { setReferenceError('Digite uma referência, como Mateus 6:5-15 ou Mateus 6 5 15.'); return; }
-    // Aceita também a referência digitada apenas com espaços:
-    // "Mateus 6 5" => "Mateus 6:5" e "Mateus 6 5 15" => "Mateus 6:5-15".
-    const plainReference = rawQuery.match(/^(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/);
+    const rawQuery = value.trim().replace(/\\s+/g, ' ').replace(/[–—]/g, '-');
+    if (!rawQuery) {
+      setReferenceError('Digite uma referência, como João 3:16 ou Mateus 6:5-15.');
+      return;
+    }
+    const plainReference = rawQuery.match(/^(.+?)\\s+(\\d+)\\s+(\\d+)(?:\\s+(\\d+))?$/);
     const query = plainReference
       ? plainReference[1] + ' ' + plainReference[2] + ':' + plainReference[3] + (plainReference[4] ? '-' + plainReference[4] : '')
       : rawQuery;
-    setReferenceError('');
-    try {
-      if (OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion)) {
-        const parsed = query.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
-        if (!parsed) throw new Error('Use o formato Livro capítulo:versículo, por exemplo João 3:16.');
-        const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
-        const normalizeBook = (text: string) => normalizeBibleSearchText(text).replace(/[^a-z0-9]/g, '');
-        const normalizedBookQuery = normalizeBook(bookQuery);
-        const matchingBook = bibleBooks.find(book =>
-          [...Object.values(book.name), ...Object.values(book.slug), ...Object.values(book.abbrev)]
-            .some(alias => normalizeBook(alias) === normalizedBookQuery)
-        );
-        if (!matchingBook) throw new Error('Não encontrei esse livro na tradução selecionada.');
-        const chapter = Number(chapterText);
-        if (!Number.isInteger(chapter) || chapter < 1 || chapter > matchingBook.chapters) {
-          throw new Error(matchingBook.name['pt-br'] + ' possui ' + matchingBook.chapters + ' capítulo(s).');
-        }
-        const localData = readerVersion === 'onbv' ? onbvData
-          : readerVersion === 'jfaal' ? jfaalData
-          : readerVersion === 'ntbbr' ? ntbbrData
-          : readerVersion === 'bpm' ? bpmData
-          : tbData;
-        const localBook = localData?.books.find(book => book.slug === matchingBook.slug.en);
-        const chapterVerses = localBook?.chapters[chapter - 1];
-        if (!chapterVerses?.length) throw new Error('Não foi possível validar esse capítulo no arquivo local.');
-        const verseStart = verseStartText ? Number(verseStartText) : null;
-        const verseEnd = verseEndText ? Number(verseEndText) : verseStart;
-        if (verseStart !== null && (!Number.isInteger(verseStart) || verseStart < 1 || verseStart > chapterVerses.length)) {
-          throw new Error('Esse capítulo não possui o versículo ' + verseStartText + '.');
-        }
-        if (verseEnd !== null && (!Number.isInteger(verseEnd) || verseEnd < (verseStart ?? 1) || verseEnd > chapterVerses.length)) {
-          throw new Error('O intervalo de versículos informado não é válido para esse capítulo.');
-        }
-        setSelectedBookSlug(matchingBook.slug.en || matchingBook.slug['pt-br']);
-        setSelectedChapter(chapter);
-        setFocusVerseStart(verseStart);
-        setFocusVerseEnd(verseEnd);
-        setReferenceInput(query);
-        setChapterSearch('');
+    const parsed = query.match(/^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/);
+    if (!parsed) {
+      setReferenceError('Use o formato Livro capítulo:versículo, por exemplo João 3:16.');
+      return;
+    }
+    const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
+    const normalizeBook = (text: string) => normalizeBibleSearchText(text).replace(/[^a-z0-9]/g, '');
+    const normalizedBookQuery = normalizeBook(bookQuery);
+    const explicitBookAliases: Record<string, string[]> = {
+      joao: ['john'],
+      jo: ['job'],
+      salmos: ['psalms'],
+      proverbios: ['proverbs'],
+      apocalipse: ['revelation'],
+      genesis: ['genesis'],
+      exodo: ['exodus']
+    };
+    const aliasSlugs = explicitBookAliases[normalizedBookQuery] || [];
+    const matchingBook = bibleBooks.find(book =>
+      [...Object.values(book.name), ...Object.values(book.slug), ...Object.values(book.abbrev)]
+        .some(alias => normalizeBook(alias) === normalizedBookQuery)
+    ) || bibleBooks.find(book => aliasSlugs.includes(book.slug.en) || aliasSlugs.includes(book.slug['pt-br']));
+    if (!matchingBook) {
+      setReferenceError('Não encontrei o livro "' + bookQuery + '" na tradução selecionada. Confira a escrita do nome.');
+      return;
+    }
+    if (readerVersionInfo.testament === 'new' && matchingBook.testament === 'old') {
+      setReferenceError('A tradução ' + readerVersionInfo.short + ' contém somente o Novo Testamento. Escolha um livro do Novo Testamento.');
+      return;
+    }
+    const chapter = Number(chapterText);
+    if (!Number.isInteger(chapter) || chapter < 1 || chapter > matchingBook.chapters) {
+      setReferenceError(matchingBook.name['pt-br'] + ' possui ' + matchingBook.chapters + ' capítulo(s).');
+      return;
+    }
+    const verseStart = verseStartText ? Number(verseStartText) : null;
+    const verseEnd = verseEndText ? Number(verseEndText) : verseStart;
+    if (verseStart !== null && (!Number.isInteger(verseStart) || verseStart < 1)) {
+      setReferenceError('Informe um número de versículo válido.');
+      return;
+    }
+    if (verseEnd !== null && (!Number.isInteger(verseEnd) || verseEnd < (verseStart ?? 1))) {
+      setReferenceError('O intervalo de versículos informado não é válido.');
+      return;
+    }
+    const localData = readerVersion === 'onbv' ? onbvData
+      : readerVersion === 'jfaal' ? jfaalData
+      : readerVersion === 'ntbbr' ? ntbbrData
+      : readerVersion === 'bpm' ? bpmData
+      : readerVersion === 'tb1917' ? tbData
+      : null;
+    if (localData && verseStart !== null) {
+      const localBook = localData.books.find(book => book.slug === matchingBook.slug.en);
+      const chapterVerses = localBook?.chapters[chapter - 1];
+      if (!chapterVerses?.length) {
+        setReferenceError('Não foi possível validar esse capítulo no arquivo da tradução selecionada.');
         return;
       }
-
-      const url = BIBLE_API + '/parse?q=' + encodeURIComponent(query) + '&version=' + encodeURIComponent(readerVersion) + '&locale=pt-br';
-      const response = await fetch(url);
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload?.error?.message || 'Referência não reconhecida.');
-      const parsed = payload.data;
-      const matchingBook = bibleBooks.find(book => book.slug.en === parsed.book_slug || book.slug['pt-br'] === parsed.book_slug);
-      if (!matchingBook) throw new Error('Não encontrei esse livro na lista bíblica.');
-      if (readerVersionInfo.testament === 'new' && matchingBook.testament === 'old') throw new Error('A tradução ' + readerVersionInfo.short + ' contém somente o Novo Testamento. Escolha um livro do Novo Testamento.');
-      setSelectedBookSlug(matchingBook.slug.en || matchingBook.slug['pt-br']);
-      setSelectedChapter(parsed.chapter);
-      setFocusVerseStart(parsed.verse_start ?? null);
-      setFocusVerseEnd(parsed.verse_end ?? parsed.verse_start ?? null);
-      setReferenceInput(query);
-      setChapterSearch('');
-    } catch (error) {
-      setReferenceError(error instanceof Error ? error.message : 'Não foi possível localizar essa referência.');
+      if (verseStart > chapterVerses.length || (verseEnd !== null && verseEnd > chapterVerses.length)) {
+        setReferenceError('Esse capítulo possui ' + chapterVerses.length + ' versículo(s). A referência informada ultrapassa esse limite.');
+        return;
+      }
     }
+    setReferenceError('');
+    setSelectedBookSlug(matchingBook.slug.en || matchingBook.slug['pt-br']);
+    setSelectedChapter(chapter);
+    setFocusVerseStart(verseStart);
+    setFocusVerseEnd(verseEnd);
+    setCurrentReadingVerse(verseStart ?? 1);
+    setReferenceInput(query);
+    setChapterSearch('');
   }
   function moveBibleChapter(delta: number) {
     if (!selectedBook) return;
