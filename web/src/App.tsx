@@ -3205,7 +3205,7 @@ export default function App() {
         azul: { top: '#101d35', bottom: '#355d78', accent: '#e5c78c', text: '#fffdf7', muted: '#dce7ee', panel: 'rgba(5, 14, 28, .42)' },
         vinho: { top: '#24131f', bottom: '#70434f', accent: '#e7c8a0', text: '#fffaf4', muted: '#eadbd4', panel: 'rgba(22, 8, 17, .42)' },
         areia: { top: '#f3ecdc', bottom: '#d9c7a7', accent: '#92784e', text: '#342f27', muted: '#655b4c', panel: 'rgba(255, 252, 244, .66)' },
-        preto: { top: '#08090c', bottom: '#24252b', accent: '#e8c66f', text: '#fffdf7', muted: '#c9c5bb', panel: 'rgba(5, 6, 9, .68)' }
+        preto: { top: '#020202', bottom: '#111216', accent: '#f4d98f', text: '#fffdf7', muted: '#d8d2c7', panel: 'rgba(0, 0, 0, .82)' }
       };
       const palette = palettes[artTheme] || palettes.oliva;
       const isLight = artTheme === 'areia';
@@ -3283,14 +3283,14 @@ export default function App() {
       }
 
       const atmosphere = ctx.createRadialGradient(540, 590, 140, 540, 675, 940);
-      atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.07)');
-      atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : 'rgba(0,0,0,.34)');
+      atmosphere.addColorStop(0, isLight ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.04)');
+      atmosphere.addColorStop(1, isLight ? 'rgba(74,55,29,.12)' : 'rgba(0,0,0,.52)');
       ctx.fillStyle = atmosphere;
       ctx.fillRect(0, 0, 1080, 1350);
 
       // Moldura dupla e detalhes geométricos discretos.
-      ctx.strokeStyle = palette.accent;
-      ctx.globalAlpha = .58;
+      ctx.strokeStyle = artTheme === 'preto' ? '#f4d98f' : palette.accent;
+      ctx.globalAlpha = .68;
       ctx.lineWidth = 2;
       roundedRect(34, 34, 1012, 1282, 24);
       ctx.stroke();
@@ -3400,7 +3400,7 @@ export default function App() {
         const cardBottom = 1110;
         const cardHeight = cardBottom - cardY;
         roundedRect(76, cardY, 928, cardHeight, 22);
-        ctx.fillStyle = palette.panel;
+        ctx.fillStyle = artTheme === 'preto' ? 'rgba(0, 0, 0, .88)' : palette.panel;
         ctx.fill();
         ctx.strokeStyle = palette.accent;
         ctx.globalAlpha = .52;
@@ -3444,7 +3444,7 @@ export default function App() {
         ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = palette.accent;
+        ctx.fillStyle = artTheme === 'preto' ? '#f4d98f' : palette.accent;
         ctx.font = '700 28px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(referenceForArt, 540, referenceY, 460);
