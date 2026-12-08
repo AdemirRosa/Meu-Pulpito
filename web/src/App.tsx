@@ -451,7 +451,9 @@ export default function App() {
       frame = window.requestAnimationFrame(() => {
         const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
         if (!verseElements.length) return;
-        const threshold = Math.max(140, Math.min(220, window.innerHeight * 0.25));
+        const stickyHeader = document.querySelector<HTMLElement>('.reader-sticky-reference');
+        const headerBottom = stickyHeader?.getBoundingClientRect().bottom ?? 0;
+        const threshold = Math.max(headerBottom + 12, Math.min(window.innerHeight * 0.34, 260));
         let current = verseElements[0];
         for (const element of verseElements) {
           if (element.getBoundingClientRect().top <= threshold) current = element;
@@ -463,15 +465,29 @@ export default function App() {
         }
       });
     };
-    updateCurrentVerse();
-    window.addEventListener('scroll', updateCurrentVerse, { passive: true });
-    document.addEventListener('scroll', updateCurrentVerse, { capture: true, passive: true });
+    const scrollTargets: EventTarget[] = [window, document, document.documentElement, document.body];
+    const firstVerse = document.querySelector<HTMLElement>('[id^="bible-verse-"]');
+    let ancestor = firstVerse?.parentElement ?? null;
+    while (ancestor) {
+      scrollTargets.push(ancestor);
+      ancestor = ancestor.parentElement;
+    }
+    const uniqueTargets = Array.from(new Set(scrollTargets));
+    uniqueTargets.forEach(target => target.addEventListener('scroll', updateCurrentVerse, { passive: true }));
+    document.addEventListener('touchmove', updateCurrentVerse, { passive: true, capture: true });
+    document.addEventListener('touchend', updateCurrentVerse, { passive: true, capture: true });
     window.addEventListener('resize', updateCurrentVerse);
+    window.visualViewport?.addEventListener('scroll', updateCurrentVerse);
+    window.visualViewport?.addEventListener('resize', updateCurrentVerse);
+    updateCurrentVerse();
     return () => {
       window.cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', updateCurrentVerse);
-      document.removeEventListener('scroll', updateCurrentVerse, true);
+      uniqueTargets.forEach(target => target.removeEventListener('scroll', updateCurrentVerse));
+      document.removeEventListener('touchmove', updateCurrentVerse, true);
+      document.removeEventListener('touchend', updateCurrentVerse, true);
       window.removeEventListener('resize', updateCurrentVerse);
+      window.visualViewport?.removeEventListener('scroll', updateCurrentVerse);
+      window.visualViewport?.removeEventListener('resize', updateCurrentVerse);
     };
   }, [page, chapterLoading, chapterData, chapterSearch, compareEnabled, compareData]);
   useEffect(() => {
