@@ -178,7 +178,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .preach-controls .button-secondary { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.1); color: #e2e5e9; }
 .timer-panel { align-self: center; border: 1px solid rgba(255,255,255,.13); border-radius: 14px; padding: 19px; display: flex; flex-direction: column; gap: 13px; background: rgba(255,255,255,.045); }
 .timer-panel .eyebrow { color: #aeb8c5; }
-.timer-panel > strong { font: 600 42px 'Playfair Display', Georgia, serif; color: #d7bd8d; }
+.timer-panel > strong { font: 600 50px 'Playfair Display', Georgia, serif; color: #d7bd8d; }
 .timer-panel label { color: #aeb8c5; font-size: 10px; display: grid; gap: 7px; }
 .timer-panel select { background: #1d2c40; color: white; border-color: rgba(255,255,255,.16); }
 .timer-actions { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -2320,7 +2320,7 @@ html.meu-pulpito-preach-border-alert::after {
   }
   .topbar-preach-readout > strong {
     color:#d7bd8d;
-    font:600 24px 'Playfair Display',Georgia,serif;
+    font:600 30px 'Playfair Display',Georgia,serif;
     line-height:1.1;
     letter-spacing:.3px;
     font-variant-numeric:tabular-nums;
@@ -2382,7 +2382,7 @@ html.meu-pulpito-preach-border-alert::after {
     min-height:42px;
   }
   .topbar-preach-readout > span { font-size:7px; letter-spacing:.5px; }
-  .topbar-preach-readout > strong { font-size:22px; }
+  .topbar-preach-readout > strong { font-size:27px; }
   .topbar-preach-duration { height:30px; padding:3px 4px; font-size:9px; }
   .topbar-preach-actions { gap:3px; }
   .topbar-preach-actions .button { min-height:30px; padding:4px 6px; gap:3px; font-size:9px; }
