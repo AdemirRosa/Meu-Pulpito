@@ -2631,3 +2631,53 @@ html.meu-pulpito-preach-border-alert::after {
   .topbar-actions { gap: 6px; }
   .topbar-actions > .button { padding: 7px 10px; font-size: 10px; }
 }
+
+
+/* Cabeçalho da página Bíblia mais compacto em tablets e celulares */
+@media (max-width: 1050px) {
+  .topbar-bible {
+    gap: 6px;
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+  .topbar-bible .topbar-standard { gap: 6px; }
+  .topbar-bible h1 { font-size: 20px; line-height: 1.15; }
+  .topbar-bible .topbar-actions { gap: 7px; }
+  .topbar-bible .topbar-utility-button,
+  .topbar-bible .topbar-actions .profile-chip {
+    width: 35px;
+    min-width: 35px;
+    height: 35px;
+    min-height: 35px;
+    flex-basis: 35px;
+  }
+  .topbar-bible .topbar-actions > .button {
+    min-height: 35px;
+    padding: 6px 11px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .topbar-bible {
+    gap: 5px;
+    padding: 7px 10px 8px;
+  }
+  .topbar-bible .topbar-standard { gap: 5px; }
+  .topbar-bible .topbar-standard > div:first-child { line-height: 1.05; }
+  .topbar-bible .eyebrow { font-size: 7px; letter-spacing: 1.2px; }
+  .topbar-bible h1 { margin-top: 2px; font-size: 18px; line-height: 1.12; }
+  .topbar-bible .topbar-actions { gap: 6px; }
+  .topbar-bible .topbar-utility-button,
+  .topbar-bible .topbar-actions .profile-chip {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    flex-basis: 32px;
+  }
+  .topbar-bible .topbar-actions > .button {
+    min-height: 32px;
+    padding: 5px 9px;
+    font-size: 10px;
+  }
+}
