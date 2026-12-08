@@ -2268,9 +2268,9 @@ html.meu-pulpito-preach-border-alert::after {
   }
 }
 
-/* Cronômetro compacto no celular: aparece imediatamente acima do tema da mensagem */
+/* Cronômetro compacto em telas móveis e dispositivos touch, inclusive celulares com viewport ampliado */
 .preach-mini-timer { display:none; }
-@media (max-width:760px) {
+@media (max-width:1100px), (pointer:coarse) {
   .preach-layout {
     grid-template-columns:minmax(0,1fr) !important;
     grid-template-rows:auto minmax(0,1fr) !important;
@@ -2282,7 +2282,7 @@ html.meu-pulpito-preach-border-alert::after {
     min-width:0;
   }
   .preach-layout .preach-mini-timer {
-    display:grid;
+    display:grid !important;
     grid-template-columns:auto minmax(76px,1fr) auto;
     align-items:center;
     gap:7px;
