@@ -2491,3 +2491,19 @@ html.meu-pulpito-preach-border-alert::after {
   .reader-sticky-reference { top: 5px; padding: 8px 10px; gap: 8px; }
   .reader-sticky-reference strong { font-size: 12px; }
 }
+
+
+/* Destaque dourado definitivo para os tópicos no modo pregação.
+   Maior especificidade que a regra geral das seções do tema escuro. */
+.preach-section.preach-topic-section h1 {
+  color: #d7bd8d;
+  text-shadow: 0 2px 18px rgba(215,189,141,.2);
+}
+.preach-section-nav button.preach-topic-nav-item {
+  color: #d7bd8d;
+  border-color: rgba(215,189,141,.55);
+  background: rgba(215,189,141,.11);
+}
+.topic-editor .topic-heading > strong {
+  color: #c5a56c;
+}
