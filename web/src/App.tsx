@@ -31,6 +31,26 @@ type BibleFavorite = { id: string; reference: string; text: string; version: str
 type BibleTextSearchResult = { book: { name: string; abbrev: { pt: string; en: string }; testament: string }; chapter: number; number: number; text: string };
 type LocalBibleBook = { code: string; slug: string; name: string; nameEn: string; short: string; testament: 'old' | 'new'; chapters: string[][] };
 type LocalBibleData = { version: string; title: string; copyright: string; license: string; licenseUrl: string; sourceUrl: string; sourceArchiveSha256?: string; sourceCommit?: string; sourceSha256?: string; note?: string; books: LocalBibleBook[] };
+function validateOfflineBiblePayload(payload: unknown, expected: { id: string; books: number; chapters: number }): asserts payload is LocalBibleData {
+  const data = payload as LocalBibleData | null;
+  if (!data || data.version !== expected.id || !Array.isArray(data.books) || data.books.length !== expected.books) {
+    throw new Error('O arquivo não passou pela validação da tradução e da quantidade de livros.');
+  }
+  let chapters = 0;
+  for (const book of data.books) {
+    if (!Array.isArray(book.chapters) || book.chapters.length === 0 ||
+        book.chapters.some(chapter => !Array.isArray(chapter) || chapter.length === 0 ||
+          chapter.some(verse => typeof verse !== 'string' || !verse.trim()))) {
+      throw new Error('O arquivo contém livro, capítulo ou versículo vazio/inválido.');
+    }
+    chapters += book.chapters.length;
+  }
+  if (chapters !== expected.chapters ||
+      data.books.filter(book => book.testament === 'old').length !== 39 ||
+      data.books.filter(book => book.testament === 'new').length !== 27) {
+    throw new Error('O arquivo não passou pela validação dos dois testamentos e dos 1.189 capítulos.');
+  }
+}
 function buildLocalBibleBookCatalog(data: LocalBibleData): BibleBook[] {
   return data.books.map(book => ({
     name: { 'pt-br': book.name, en: book.nameEn },
@@ -70,11 +90,11 @@ function formatBibleStorageSize(bytes: number): string {
 
 const OFFLINE_BIBLE_CACHE = 'meu-pulpito-biblias-offline-v1';
 const OFFLINE_BIBLE_FILES = [
-  { id: 'onbv', label: 'ONBV', title: 'Open Nova Bíblia Viva', file: 'onbv.json', books: 66 },
-  { id: 'jfaal', label: 'JFAAL', title: 'João Ferreira de Almeida Atualizada Livre', file: 'jfaal.json', books: 66 },
-  { id: 'ntbbr', label: 'NTB-BR', title: 'Nova Tradução BibliaTodo', file: 'ntbbr.json', books: 66 },
-  { id: 'bpm', label: 'BPM', title: 'Bíblia Portuguesa Mundial', file: 'bpm.json', books: 66 },
-  { id: 'tb1917', label: 'TB 1917', title: 'Tradução Brasileira (1917)', file: 'tb1917.json', books: 66 }
+  { id: 'onbv', label: 'ONBV', title: 'Open Nova Bíblia Viva', file: 'onbv.json', books: 66, chapters: 1189 },
+  { id: 'jfaal', label: 'JFAAL', title: 'João Ferreira de Almeida Atualizada Livre', file: 'jfaal.json', books: 66, chapters: 1189 },
+  { id: 'ntbbr', label: 'NTB-BR', title: 'Nova Tradução BibliaTodo', file: 'ntbbr.json', books: 66, chapters: 1189 },
+  { id: 'bpm', label: 'BPM', title: 'Bíblia Portuguesa Mundial', file: 'bpm.json', books: 66, chapters: 1189 },
+  { id: 'tb1917', label: 'TB 1917', title: 'Tradução Brasileira (1917)', file: 'tb1917.json', books: 66, chapters: 1189 }
 ] as const;
 
 async function fetchBibleAsset(path: string, init?: RequestInit): Promise<Response> {
@@ -275,7 +295,7 @@ export default function App() {
   const [offlineBibleSizes, setOfflineBibleSizes] = useState<Record<string, number>>({});
   const [offlineBibleStorage, setOfflineBibleStorage] = useState<{ usage?: number; quota?: number } | null>(null);
   const [offlineBibleUpdates, setOfflineBibleUpdates] = useState<Record<string, boolean>>({});
-  const [offlineBibleRemoteFiles, setOfflineBibleRemoteFiles] = useState<Record<string, { sha256: string; size: number }>>({});
+  const [offlineBibleRemoteFiles, setOfflineBibleRemoteFiles] = useState<Record<string, { sha256: string; size: number; books: number; chapters: number }>>({});
   const [offlineBibleChecking, setOfflineBibleChecking] = useState(false);
   const [offlineBibleCheckedAt, setOfflineBibleCheckedAt] = useState<string | null>(null);
   const [offlineBibleRemoveConfirm, setOfflineBibleRemoveConfirm] = useState<string | null>(null);
@@ -1498,7 +1518,7 @@ export default function App() {
     setNoteTitle(''); setNoteContent('');
   }
   async function goToBibleReference(value = referenceInput) {
-    const rawQuery = value.trim().replace(/\s+/g, ' ');
+    const rawQuery = value.trim().replace(/\s+/g, ' ').replace(/[–—]/g, '-');
     if (!rawQuery) { setReferenceError('Digite uma referência, como Mateus 6:5-15 ou Mateus 6 5 15.'); return; }
     // Aceita também a referência digitada apenas com espaços:
     // "Mateus 6 5" => "Mateus 6:5" e "Mateus 6 5 15" => "Mateus 6:5-15".
@@ -1508,6 +1528,46 @@ export default function App() {
       : rawQuery;
     setReferenceError('');
     try {
+      if (OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion)) {
+        const parsed = query.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
+        if (!parsed) throw new Error('Use o formato Livro capítulo:versículo, por exemplo João 3:16.');
+        const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
+        const normalizeBook = (text: string) => normalizeBibleSearchText(text).replace(/[^a-z0-9]/g, '');
+        const normalizedBookQuery = normalizeBook(bookQuery);
+        const matchingBook = bibleBooks.find(book =>
+          [...Object.values(book.name), ...Object.values(book.slug), ...Object.values(book.abbrev)]
+            .some(alias => normalizeBook(alias) === normalizedBookQuery)
+        );
+        if (!matchingBook) throw new Error('Não encontrei esse livro na tradução selecionada.');
+        const chapter = Number(chapterText);
+        if (!Number.isInteger(chapter) || chapter < 1 || chapter > matchingBook.chapters) {
+          throw new Error(matchingBook.name['pt-br'] + ' possui ' + matchingBook.chapters + ' capítulo(s).');
+        }
+        const localData = readerVersion === 'onbv' ? onbvData
+          : readerVersion === 'jfaal' ? jfaalData
+          : readerVersion === 'ntbbr' ? ntbbrData
+          : readerVersion === 'bpm' ? bpmData
+          : tbData;
+        const localBook = localData?.books.find(book => book.slug === matchingBook.slug.en);
+        const chapterVerses = localBook?.chapters[chapter - 1];
+        if (!chapterVerses?.length) throw new Error('Não foi possível validar esse capítulo no arquivo local.');
+        const verseStart = verseStartText ? Number(verseStartText) : null;
+        const verseEnd = verseEndText ? Number(verseEndText) : verseStart;
+        if (verseStart !== null && (!Number.isInteger(verseStart) || verseStart < 1 || verseStart > chapterVerses.length)) {
+          throw new Error('Esse capítulo não possui o versículo ' + verseStartText + '.');
+        }
+        if (verseEnd !== null && (!Number.isInteger(verseEnd) || verseEnd < (verseStart ?? 1) || verseEnd > chapterVerses.length)) {
+          throw new Error('O intervalo de versículos informado não é válido para esse capítulo.');
+        }
+        setSelectedBookSlug(matchingBook.slug.en || matchingBook.slug['pt-br']);
+        setSelectedChapter(chapter);
+        setFocusVerseStart(verseStart);
+        setFocusVerseEnd(verseEnd);
+        setReferenceInput(query);
+        setChapterSearch('');
+        return;
+      }
+
       const url = BIBLE_API + '/parse?q=' + encodeURIComponent(query) + '&version=' + encodeURIComponent(readerVersion) + '&locale=pt-br';
       const response = await fetch(url);
       const payload = await response.json();
@@ -2259,10 +2319,18 @@ export default function App() {
         setOfflineBibleProgressInfo({ id: versionId, loaded, total });
       }
       const blob = new Blob(chunks, { type: response.headers.get('content-type') || 'application/json' });
-      const payload = JSON.parse(await blob.text()) as LocalBibleData;
-      if (!Array.isArray(payload.books) || payload.books.length !== version.books) {
-        throw new Error('O arquivo não passou pela validação da quantidade de livros.');
+      const manifestUrl = new URL(import.meta.env.BASE_URL + 'data/offline-manifest.json', window.location.origin);
+      const manifestResponse = await fetch(manifestUrl.toString(), { cache: 'no-store' });
+      if (!manifestResponse.ok) throw new Error('Não foi possível validar a Bíblia com o catálogo oficial de integridade.');
+      const manifest = await manifestResponse.json() as { files?: Record<string, { sha256?: string; books?: number; chapters?: number }> };
+      const manifestEntry = manifest.files?.[versionId];
+      if (!manifestEntry?.sha256 || Number(manifestEntry.books) !== version.books || Number(manifestEntry.chapters) !== version.chapters) {
+        throw new Error('O catálogo da Bíblia não passou pela validação de integridade.');
       }
+      const blobHash = await getBibleSha256(await blob.arrayBuffer());
+      if (blobHash !== manifestEntry.sha256) throw new Error('O arquivo baixado não corresponde à versão oficial. Nenhuma cópia foi salva.');
+      const payload = JSON.parse(await blob.text()) as LocalBibleData;
+      validateOfflineBiblePayload(payload, version);
       const cache = await caches.open(OFFLINE_BIBLE_CACHE);
       await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': response.headers.get('content-type') || 'application/json' } }));
       setOfflineBibleCached(current => current.includes(versionId) ? current : [...current, versionId]);
@@ -2294,10 +2362,18 @@ export default function App() {
       const manifestResponse = await fetch(manifestUrl.toString(), { cache: 'no-store' });
       if (!manifestResponse.ok) throw new Error('Não foi possível consultar o catálogo de atualizações.');
       const manifest = await manifestResponse.json() as { files?: Record<string, { sha256?: string; size?: number }> };
-      const remoteFiles: Record<string, { sha256: string; size: number }> = {};
+      const remoteFiles: Record<string, { sha256: string; size: number; books: number; chapters: number }> = {};
       for (const item of OFFLINE_BIBLE_FILES) {
         const entry = manifest.files?.[item.id];
-        if (entry?.sha256) remoteFiles[item.id] = { sha256: entry.sha256, size: Number(entry.size) || 0 };
+        if (!entry?.sha256 || Number(entry.books) !== item.books || Number(entry.chapters) !== item.chapters) {
+          throw new Error('O catálogo de atualização da ' + item.label + ' não passou pela validação de integridade.');
+        }
+        remoteFiles[item.id] = {
+          sha256: entry.sha256,
+          size: Number(entry.size) || 0,
+          books: Number(entry.books),
+          chapters: Number(entry.chapters)
+        };
       }
       setOfflineBibleRemoteFiles(remoteFiles);
 
@@ -2344,8 +2420,9 @@ export default function App() {
       const receivedHash = await getBibleSha256(buffer);
       if (receivedHash !== remote.sha256) throw new Error('A atualização não passou na verificação de integridade. A cópia atual foi preservada.');
       const payload = JSON.parse(await blob.text()) as LocalBibleData;
-      if (!Array.isArray(payload.books) || payload.books.length !== version.books) {
-        throw new Error('A atualização não passou pela validação da quantidade de livros. A cópia atual foi preservada.');
+      validateOfflineBiblePayload(payload, version);
+      if (remote.books !== version.books || remote.chapters !== version.chapters) {
+        throw new Error('O catálogo da atualização não confirma os dois testamentos e 1.189 capítulos. A cópia atual foi preservada.');
       }
       const cache = await caches.open(OFFLINE_BIBLE_CACHE);
       await cache.put(url, new Response(blob, { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -2395,6 +2472,9 @@ export default function App() {
 
   useEffect(() => {
     if (!('caches' in window)) return;
+    // Remove o cache duplicado antigo do Workbox. As Bíblias locais passam a
+    // ser controladas apenas pelo cache gerenciável OFFLINE_BIBLE_CACHE.
+    void caches.delete('meu-pulpito-biblias-locais-v2');
     const removedPartialBibleUrl = new URL(import.meta.env.BASE_URL + 'data/blpt.json', window.location.origin).toString();
     void caches.keys().then(names => Promise.all(names.map(async name => {
       const cache = await caches.open(name);
@@ -2498,7 +2578,7 @@ export default function App() {
             ? <><CheckCircle2 size={15}/><span><strong>{OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion)?.short || readerVersion.toUpperCase()} pronta para leitura offline.</strong> Seu último livro e capítulo ficam salvos neste dispositivo.</span></>
             : OFFLINE_BIBLE_FILES.some(version => version.id === readerVersion)
               ? <><Download size={15}/><span>Para ler esta tradução sem internet, baixe-a no painel Preparar Bíblias Offline.</span></>
-              : <><BookOpen size={15}/><span>Esta tradução requer conexão e não faz parte dos arquivos bíblicos offline deste dispositivo.</span></>}
+              : <><BookOpen size={15}/><span>Esta tradução não oferece download integral neste painel. Capítulos consultados anteriormente podem permanecer no cache do navegador para leitura offline.</span></>}
         </div>
         <div className="reader-controls-grid">
           <label className="field-label">Tradução para leitura
