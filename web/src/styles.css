@@ -2205,17 +2205,23 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 }
 
 
-/* Alerta de pregação no nível da tela: anima somente a moldura, nunca o conteúdo */
-html.meu-pulpito-preach-border-alert::after {
+/* Moldura do modo pregação: dourada no uso normal, vermelha somente no alerta */
+html.meu-pulpito-preach-border::after {
   content:"";
   position:fixed;
   inset:0;
   z-index:2147483647;
   display:block;
   box-sizing:border-box;
-  border:7px solid rgba(255,24,52,.78);
+  border:7px solid #C9A34A;
   background:transparent;
   pointer-events:none;
+  box-shadow:
+    inset 0 0 12px 2px rgba(201,163,74,.26),
+    0 0 14px 3px rgba(201,163,74,.34);
+}
+html.meu-pulpito-preach-border-alert::after {
+  border-color:rgba(255,24,52,.78);
   box-shadow:
     inset 0 0 14px 3px rgba(255,24,52,.38),
     0 0 16px 4px rgba(255,24,52,.58);
@@ -2236,6 +2242,7 @@ html.meu-pulpito-preach-border-alert::after {
   }
 }
 @media (max-width:760px) {
+  html.meu-pulpito-preach-border::after,
   html.meu-pulpito-preach-border-alert::after { border-width:6px; }
 }
 @media (prefers-reduced-motion:reduce) {
