@@ -2506,14 +2506,17 @@ html.meu-pulpito-preach-border-alert::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* No celular, deixa espaço para o cabeçalho fixo do aplicativo.
-   Em tablets, mantém o cartão colado ao topo normal da tela. */
+/* Mantém a referência logo abaixo do cabeçalho compacto em tablets e celulares. */
+@media (max-width: 1050px) {
+  .reader-sticky-reference {
+    top: calc(104px + env(safe-area-inset-top, 0px));
+    z-index: 51;
+  }
+}
 @media (max-width: 760px) {
   .reader-sticky-reference {
-    /* O topbar mobile permanece fixo e ocupa cerca de 120px.
-       O cartão da referência começa abaixo dele, sem ficar encoberto. */
-    top: calc(132px + env(safe-area-inset-top, 0px));
-    z-index: 51;
+    /* Cabeçalho mobile compacto: aproxima o quadro sem cobrir o título. */
+    top: calc(90px + env(safe-area-inset-top, 0px));
     padding: 8px 10px;
     gap: 8px;
   }
