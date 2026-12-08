@@ -2631,6 +2631,11 @@ export default function App() {
         {chapterError && <div className="reader-error-panel"><strong>Não foi possível carregar este capítulo.</strong><p>{chapterError}</p><Button variant="secondary" onClick={() => setChapterRefresh(value => value + 1)}>Tentar novamente</Button></div>}
         {compareError && compareEnabled && <p className="reader-error">{compareError}</p>}
         {compareLoading && compareEnabled && <div className="reader-loading"><span className="loading-spinner" /> Carregando a segunda tradução...</div>}
+        {chapterData && !chapterLoading && <div className="reader-sticky-reference" aria-live="polite">
+          <span><small>LIVRO</small><strong>{chapterData.bookName}</strong></span>
+          <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
+          <span><small>VERSÍCULO</small><strong>{focusVerseStart === null ? 'Todos' : focusVerseStart === focusVerseEnd || focusVerseEnd === null ? focusVerseStart : focusVerseStart + '–' + focusVerseEnd}</strong></span>
+        </div>}
         {chapterData && !chapterLoading && <div className="bible-reader-body">
           <div className="reader-passage-heading">
             <div><span className="eyebrow">{actualVersionInfo?.short || actualVersion.toUpperCase()}</span><h2>{chapterData.bookName} {chapterData.chapter}</h2></div>
