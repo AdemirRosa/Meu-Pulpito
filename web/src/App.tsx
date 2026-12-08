@@ -2766,11 +2766,16 @@ export default function App() {
           </span>
           <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
           <span><small>VERSÍCULO</small><strong>{currentReadingVerse}</strong></span>
+          <div className="reader-sticky-font-controls" aria-label="Ajustar tamanho do texto">
+            <button type="button" className="button button-secondary reader-font-size-button" onClick={() => setReaderFontSize(value => Math.max(14,value-1))} disabled={readerFontSize<=14} aria-label="Diminuir tamanho do texto">A−</button>
+            <small className="reader-sticky-font-size">{readerFontSize}px</small>
+            <button type="button" className="button button-secondary reader-font-size-button" onClick={() => setReaderFontSize(value => Math.min(30,value+1))} disabled={readerFontSize>=30} aria-label="Aumentar tamanho do texto">A+</button>
+          </div>
         </div>}
         {chapterData && !chapterLoading && <div className="bible-reader-body">
           <div className="reader-passage-heading">
             <div><span className="eyebrow">{actualVersionInfo?.short || actualVersion.toUpperCase()}</span><h2>{chapterData.bookName} {chapterData.chapter}</h2></div>
-            <div className="reader-reading-tools"><Button variant="secondary" onClick={() => setReaderNightMode(value => !value)}>{readerNightMode ? "Modo claro" : "Modo noturno"}</Button><Button variant="secondary" onClick={() => setReaderFontSize(value => Math.max(14,value-1))} disabled={readerFontSize<=14}>A−</Button><span>{readerFontSize}px</span><Button variant="secondary" onClick={() => setReaderFontSize(value => Math.min(30,value+1))} disabled={readerFontSize>=30}>A+</Button></div>
+            <div className="reader-reading-tools"><Button variant="secondary" onClick={() => setReaderNightMode(value => !value)}>{readerNightMode ? "Modo claro" : "Modo noturno"}</Button></div>
             <div className="reader-chapter-nav">
               <Button variant="secondary" onClick={() => moveBibleChapter(-1)}><ChevronLeft size={15} /> Anterior</Button>
               <Button variant="secondary" onClick={() => moveBibleChapter(1)}>Próximo <ChevronRight size={15} /></Button>
