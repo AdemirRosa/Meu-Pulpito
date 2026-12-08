@@ -3264,6 +3264,17 @@ export default function App() {
         <span className="eyebrow">PERSONALIZAÇÃO</span>
         <h3>Aparência do aplicativo</h3>
         <p className="muted">Escolha como deseja visualizar o Meu Púlpito neste dispositivo. A preferência fica salva e não altera seus conteúdos.</p>
+        <div className="timer-sample-preview" role="img" aria-label="Amostra do cronômetro clássico: 30 minutos, com opções iniciar e zerar">
+          <div className="timer-sample-ident">
+            <span>AMOSTRA DO CRONÔMETRO</span>
+            <strong>30:00</strong>
+          </div>
+          <div className="timer-sample-controls">
+            <span className="timer-sample-duration">Duração · 30 min</span>
+            <span className="timer-sample-button timer-sample-start"><Play size={12}/> Iniciar</span>
+            <span className="timer-sample-button"><RotateCcw size={12}/> Zerar</span>
+          </div>
+        </div>
         <div className="settings-actions">
           <Button variant={appTheme === 'dark' ? 'primary' : 'secondary'} onClick={() => setAppTheme('dark')}>Tema escuro</Button>
           <Button variant={appTheme === 'light' ? 'primary' : 'secondary'} onClick={() => setAppTheme('light')}>Tema claro</Button>
