@@ -2378,3 +2378,21 @@ html.meu-pulpito-preach-border-alert::after {
 @media (prefers-reduced-motion:reduce) {
   .topbar-preach-timer.is-alert { animation:none; border-color:#ff1834; }
 }
+
+
+/* Cartão do tema fixo mais compacto durante a pregação em celulares e telas touch */
+@media (max-width:1100px), (pointer:coarse) {
+  .preach-layout .preach-message-title {
+    padding:8px 12px !important;
+  }
+  .preach-layout .preach-message-title span {
+    margin-bottom:1px;
+    font-size:9px;
+    line-height:1.15;
+  }
+  .preach-layout .preach-message-title h2 {
+    margin:3px 0 0;
+    font-size:clamp(16px,4.5vw,19px) !important;
+    line-height:1.18;
+  }
+}
