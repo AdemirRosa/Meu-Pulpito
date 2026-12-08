@@ -1015,9 +1015,14 @@ export default function App() {
     && secondsLeft <= 300;
 
   useEffect(() => {
-    document.documentElement.classList.toggle('meu-pulpito-preach-border-alert', shouldPulsePreachBorder);
-    return () => document.documentElement.classList.remove('meu-pulpito-preach-border-alert');
-  }, [shouldPulsePreachBorder]);
+    const root = document.documentElement;
+    root.classList.toggle('meu-pulpito-preach-border', page === 'preach');
+    root.classList.toggle('meu-pulpito-preach-border-alert', shouldPulsePreachBorder);
+    return () => {
+      root.classList.remove('meu-pulpito-preach-border');
+      root.classList.remove('meu-pulpito-preach-border-alert');
+    };
+  }, [page, shouldPulsePreachBorder]);
 
   useEffect(() => {
     if (!timerRunning) return;
