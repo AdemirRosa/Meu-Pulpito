@@ -451,25 +451,29 @@ export default function App() {
       frame = window.requestAnimationFrame(() => {
         const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
         if (!verseElements.length) return;
-        const threshold = Math.min(220, Math.max(120, window.innerHeight * 0.28));
+        const threshold = Math.max(140, Math.min(220, window.innerHeight * 0.25));
         let current = verseElements[0];
         for (const element of verseElements) {
           if (element.getBoundingClientRect().top <= threshold) current = element;
           else break;
         }
-        const match = current.id.match(/^bible-verse-(\\d+)$/);
-        if (match) setCurrentReadingVerse(Number(match[1]));
+        const verseNumber = Number(current.id.slice('bible-verse-'.length));
+        if (Number.isInteger(verseNumber) && verseNumber > 0) {
+          setCurrentReadingVerse(previous => previous === verseNumber ? previous : verseNumber);
+        }
       });
     };
     updateCurrentVerse();
     window.addEventListener('scroll', updateCurrentVerse, { passive: true });
+    document.addEventListener('scroll', updateCurrentVerse, { capture: true, passive: true });
     window.addEventListener('resize', updateCurrentVerse);
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', updateCurrentVerse);
+      document.removeEventListener('scroll', updateCurrentVerse, true);
       window.removeEventListener('resize', updateCurrentVerse);
     };
-  }, [page, chapterLoading, chapterData?.chapter, chapterSearch, compareEnabled, compareData]);
+  }, [page, chapterLoading, chapterData, chapterSearch, compareEnabled, compareData]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData || focusVerseStart === null) return;
     if (chapterData.chapter !== selectedChapter) return;
