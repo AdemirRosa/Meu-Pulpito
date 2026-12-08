@@ -2166,16 +2166,6 @@ export default function App() {
       <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
-        <div className={'preach-mini-timer ' + timerTone}>
-          <div className="preach-mini-timer-readout"><span>TEMPO</span><strong>{timerLabel}</strong></div>
-          <select className="preach-mini-timer-duration" aria-label="Duração do cronômetro" value={duration} onChange={e => resetTimer(Number(e.target.value))}>
-            <option value={5}>5 min</option><option value={10}>10 min</option><option value={15}>15 min</option><option value={20}>20 min</option><option value={25}>25 min</option><option value={30}>30 min</option><option value={40}>40 min</option><option value={45}>45 min</option><option value={60}>60 min</option>
-          </select>
-          <div className="preach-mini-timer-actions">
-            <Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={14} /> : <Play size={14} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button>
-            <Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={14} /> Zerar</Button>
-          </div>
-        </div>
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
@@ -3383,7 +3373,22 @@ export default function App() {
       <div className="sidebar-quote">“Tudo seja feito com decência e ordem.”<small>1 Coríntios 14:40</small></div>
     </aside>
     <main className="main-area">
-      <header className="topbar"><div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div><div className="topbar-actions"><button type="button" className="topbar-utility-button" onClick={() => setAppTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} title={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}>{appTheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<span>{appTheme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span></button><div className="profile-chip"><span className="profile-avatar">{accountInitials}</span><span className="profile-chip-name">{accountName}</span></div>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div></header>
+      <header className={'topbar' + (page === 'preach' ? ' topbar-preach' : '')}>
+        <div className="topbar-standard">
+          <div><span className="eyebrow">MEU ESPAÇO</span><h1>{pageTitle[page]}</h1></div>
+          <div className="topbar-actions"><button type="button" className="topbar-utility-button" onClick={() => setAppTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'} title={appTheme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro'}>{appTheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}<span>{appTheme === 'dark' ? 'Tema claro' : 'Tema escuro'}</span></button><div className="profile-chip"><span className="profile-avatar">{accountInitials}</span><span className="profile-chip-name">{accountName}</span></div>{page !== 'editor' && page !== 'preach' && page !== 'slides' && <Button onClick={openNewMessage}><Plus size={17} /> Nova mensagem</Button>}</div>
+        </div>
+        {page === 'preach' && <div className={'topbar-preach-timer ' + timerTone + (preachVisualAlerts && timerRunning && secondsLeft > 0 && secondsLeft <= 300 ? ' is-alert' : '')}>
+          <div className="topbar-preach-readout"><span>TEMPO RESTANTE</span><strong>{timerLabel}</strong></div>
+          <select className="topbar-preach-duration" aria-label="Duração do cronômetro" value={duration} onChange={e => resetTimer(Number(e.target.value))}>
+            <option value={5}>5 min</option><option value={10}>10 min</option><option value={15}>15 min</option><option value={20}>20 min</option><option value={25}>25 min</option><option value={30}>30 min</option><option value={40}>40 min</option><option value={45}>45 min</option><option value={60}>60 min</option>
+          </select>
+          <div className="topbar-preach-actions">
+            <Button onClick={() => setTimerRunning(value => !value)} disabled={secondsLeft===0}>{timerRunning ? <Pause size={14} /> : <Play size={14} />}{timerRunning ? 'Pausar' : 'Iniciar'}</Button>
+            <Button variant="secondary" onClick={() => resetTimer()}><RotateCcw size={14} /> Zerar</Button>
+          </div>
+        </div>}
+      </header>
       <div className="page-content">
         {page === 'home' && renderHome()}
         {page === 'dashboard' && renderDashboard()}
