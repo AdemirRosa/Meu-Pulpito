@@ -2267,3 +2267,62 @@ html.meu-pulpito-preach-border-alert::after {
       0 0 24px 7px rgba(255,24,52,.65);
   }
 }
+
+/* Amostra compacta do cronômetro nas configurações, acima das opções de tema */
+.timer-sample-preview {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  width:100%;
+  max-width:560px;
+  min-height:62px;
+  box-sizing:border-box;
+  padding:8px 12px;
+  border:1px solid rgba(201,163,74,.38);
+  border-radius:11px;
+  background:linear-gradient(110deg,#090b0f,#15171b);
+  color:#f3f0e8;
+}
+.timer-sample-ident { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.timer-sample-ident > span {
+  color:#c9a34a;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:1.1px;
+}
+.timer-sample-ident > strong {
+  color:#d7bd8d;
+  font:600 25px 'Playfair Display',Georgia,serif;
+  line-height:1.1;
+  letter-spacing:.5px;
+}
+.timer-sample-controls { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:6px; }
+.timer-sample-duration { color:#aeb8c5; font-size:9px; white-space:nowrap; }
+.timer-sample-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  min-height:27px;
+  padding:0 8px;
+  border:1px solid #414141;
+  border-radius:7px;
+  background:#252525;
+  color:#eee;
+  font-size:9px;
+  font-weight:600;
+  white-space:nowrap;
+}
+.timer-sample-button.timer-sample-start { border-color:#e4bc38; background:#f4d000; color:#111; }
+@media (max-width:600px) {
+  .timer-sample-preview { gap:8px; padding:8px 10px; }
+  .timer-sample-ident > strong { font-size:23px; }
+  .timer-sample-controls { gap:5px; }
+  .timer-sample-duration { font-size:8px; }
+  .timer-sample-button { min-height:25px; padding:0 7px; font-size:8px; }
+}
+@media (max-width:390px) {
+  .timer-sample-preview { align-items:flex-start; flex-direction:column; }
+  .timer-sample-controls { width:100%; justify-content:flex-start; }
+}
