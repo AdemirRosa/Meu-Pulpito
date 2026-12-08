@@ -21,6 +21,14 @@ for (const version of versions) {
     throw new Error('A Bíblia ' + version.id.toUpperCase() + ' não passou pela validação de livros.');
   }
   const chapters = parsed.books.reduce((total, book) => total + (Array.isArray(book.chapters) ? book.chapters.length : 0), 0);
+  if (chapters !== 1189 || parsed.books.some(book =>
+    !Array.isArray(book.chapters) || book.chapters.some(chapter =>
+      !Array.isArray(chapter) || chapter.length === 0 ||
+      chapter.some(verse => typeof verse !== 'string' || !verse.trim())
+    )
+  )) {
+    throw new Error('A Bíblia ' + version.id.toUpperCase() + ' não passou pela validação dos 1.189 capítulos e versículos.');
+  }
   files[version.id] = {
     file: version.file,
     sha256: createHash('sha256').update(contents).digest('hex'),
