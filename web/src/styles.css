@@ -2457,9 +2457,11 @@ html.meu-pulpito-preach-border-alert::after {
 
 /* Referência bíblica compacta que permanece visível durante a leitura */
 .reader-sticky-reference {
+  /* Prefixo para Safari/iPadOS e sticky acima do conteúdo da leitura */
+  position: -webkit-sticky;
   position: sticky;
   top: 8px;
-  z-index: 20;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2504,8 +2506,15 @@ html.meu-pulpito-preach-border-alert::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 520px) {
-  .reader-sticky-reference { top: 5px; padding: 8px 10px; gap: 8px; }
+/* No celular, deixa espaço para o cabeçalho fixo do aplicativo.
+   Em tablets, mantém o cartão colado ao topo normal da tela. */
+@media (max-width: 760px) {
+  .reader-sticky-reference {
+    top: 112px;
+    z-index: 49;
+    padding: 8px 10px;
+    gap: 8px;
+  }
   .reader-sticky-reference strong { font-size: 12px; }
   .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
 }
