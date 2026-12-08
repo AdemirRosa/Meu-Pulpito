@@ -1681,7 +1681,15 @@ export default function App() {
       : readerVersion === 'tb1917' ? tbData
       : null;
     if (localData && verseStart !== null) {
-      const localBook = localData.books.find(book => book.slug === matchingBook.slug.en);
+      const normalizeBook = (text: string) => normalizeBibleSearchText(text).replace(/[^a-z0-9]/g, '');
+      const localBook = localData.books.find(book =>
+        book.slug === matchingBook.slug.en || book.slug === matchingBook.slug['pt-br']
+      ) || localData.books.find(book =>
+        normalizeBook(book.name) === normalizeBook(matchingBook.name['pt-br'] || '') ||
+        normalizeBook(book.nameEn) === normalizeBook(matchingBook.name.en || '')
+      ) || localData.books.find(book =>
+        normalizeBook(book.code) === normalizeBook(matchingBook.abbrev.en || '')
+      );
       const chapterVerses = localBook?.chapters[chapter - 1];
       if (!chapterVerses?.length) {
         setReferenceError('Não foi possível validar esse capítulo no arquivo da tradução selecionada.');
