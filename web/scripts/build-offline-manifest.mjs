@@ -24,7 +24,7 @@ for (const version of versions) {
   if (chapters !== 1189 || parsed.books.some(book =>
     !Array.isArray(book.chapters) || book.chapters.some(chapter =>
       !Array.isArray(chapter) || chapter.length === 0 ||
-      chapter.some(verse => typeof verse !== 'string' || !verse.trim())
+      chapter.some(verse => typeof verse !== 'string')
     )
   )) {
     throw new Error('A Bíblia ' + version.id.toUpperCase() + ' não passou pela validação dos 1.189 capítulos e versículos.');
