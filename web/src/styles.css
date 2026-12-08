@@ -2506,6 +2506,32 @@ html.meu-pulpito-preach-border-alert::after {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.reader-sticky-font-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.reader-sticky-font-controls .reader-font-size-button {
+  min-width: 34px;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 12px;
+  line-height: 1;
+}
+.reader-sticky-font-size {
+  min-width: 30px;
+  color: #d8d1c2;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-align: center;
+}
+.reader-sticky-font-controls .reader-font-size-button:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
 /* Mantém a referência logo abaixo do cabeçalho compacto em tablets e celulares. */
 @media (max-width: 1050px) {
   .reader-sticky-reference {
@@ -2522,6 +2548,14 @@ html.meu-pulpito-preach-border-alert::after {
   }
   .reader-sticky-reference strong { font-size: 12px; }
   .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
+  .reader-sticky-font-controls { gap: 3px; }
+  .reader-sticky-font-controls .reader-font-size-button {
+    min-width: 29px;
+    min-height: 29px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .reader-sticky-font-size { min-width: 25px; font-size: 9px; }
 }
 
 
