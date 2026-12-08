@@ -1562,19 +1562,20 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .app-shell[data-theme="dark"] .bible-version-card.selected { background:#2b260e; border-color:#d1b300; box-shadow:inset 0 0 0 1px #d1b300; }
 .app-shell[data-theme="dark"] .bible-version-code { background:#302b12; color:#f4d000; }
 
-/* Modo de pregação: tela preta, leitura branca, títulos amarelos e moldura vermelha */
+/* Modo de pregação: conteúdo à esquerda e cronômetro clássico lateral à direita */
 .preach-layout {
   background:#050505;
   color:#f5f5f5;
   border:1px solid #2d2d2d;
-  grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto auto 1fr;
-  gap:12px;
+  grid-template-columns:minmax(0,1fr) 245px;
+  grid-template-rows:auto minmax(0,1fr);
+  gap:20px;
+  align-items:start;
 }
 .preach-layout.preach-accent-red { box-shadow:inset 0 0 0 2px rgba(217,35,50,.85); }
 .preach-layout.preach-accent-gold { box-shadow:inset 0 0 0 2px rgba(244,208,0,.8); }
 .preach-top {
-  grid-column:1;
+  grid-column:1 / -1;
   grid-row:1;
   flex-wrap:wrap;
   gap:9px;
@@ -1585,7 +1586,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .live-label { color:#d4d4d4; }
 .preach-clock strong { color:#fff; }
 .preach-clock small { color:#a5a5a5; }
-.preach-content { grid-column:1; grid-row:3; min-height:0; }
+.preach-content { grid-column:1; grid-row:2; min-width:0; min-height:0; align-self:stretch; }
 .preach-message-title {
   background:#080808;
   border:1px solid rgba(244,208,0,.22);
@@ -1603,35 +1604,47 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .preach-section-nav button { border-color:rgba(244,208,0,.4); background:rgba(244,208,0,.07); color:#f4d000; }
 .preach-section-nav button:hover { background:rgba(244,208,0,.16); }
 .preach-layout .timer-panel {
-  grid-column:1;
+  grid-column:2;
   grid-row:2;
-  position:relative;
-  top:auto;
-  align-self:stretch;
-  width:100%;
-  display:grid;
-  grid-template-columns:auto auto minmax(130px,220px) auto;
-  align-items:center;
-  gap:10px;
-  padding:10px 13px;
+  position:sticky;
+  top:18px;
+  align-self:start;
+  width:245px;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  gap:13px;
+  padding:19px;
   border:1px solid #393939;
-  border-radius:10px;
+  border-radius:14px;
   background:#121212;
 }
-.preach-layout .timer-panel .eyebrow { color:#f4d000; }
+.preach-layout .timer-panel .eyebrow { color:#aeb8c5; }
 .preach-layout .timer-panel > strong {
-  justify-self:start;
-  padding:6px 12px;
-  border-radius:7px;
-  background:#d92332;
-  color:#fff;
-  font:700 24px 'DM Sans',sans-serif;
-  letter-spacing:1px;
+  justify-self:auto;
+  padding:0;
+  border-radius:0;
+  background:transparent;
+  color:#d7bd8d;
+  font:600 42px 'Playfair Display',Georgia,serif;
+  letter-spacing:0;
 }
-.preach-layout .timer-panel label { display:flex; align-items:center; gap:8px; color:#c4c4c4; }
-.preach-layout .timer-panel select { min-width:110px; background:#202020; color:#fff; border-color:#484848; }
-.preach-layout .timer-actions { flex-wrap:nowrap; }
-.preach-layout .timer-actions .button { flex:0 0 auto; }
+.preach-layout .timer-panel label {
+  display:grid;
+  align-items:stretch;
+  gap:7px;
+  color:#c4c4c4;
+}
+.preach-layout .timer-panel select {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  background:#0d1118;
+  color:#fff;
+  border-color:#484848;
+}
+.preach-layout .timer-actions { display:flex; flex-wrap:nowrap; gap:7px; }
+.preach-layout .timer-actions .button { flex:1 1 0; min-width:0; }
 .preach-layout .timer-panel .button-primary { background:#f4d000; color:#111; }
 .preach-layout .timer-panel .button-secondary { background:#252525; color:#eee; border-color:#414141; }
 .preach-layout.preach-accent-red .preach-section {
