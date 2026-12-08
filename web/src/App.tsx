@@ -445,29 +445,35 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-font-v1', JSON.stringify(readerFontSize)); }, [readerFontSize]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData) return;
-    let frame = 0;
     const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
     if (!verseElements.length) return;
 
     const getReadingLine = () => {
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
+      const defaultLine = Math.min(viewportHeight * 0.34, 260);
       const stickyHeader = document.querySelector<HTMLElement>('.reader-sticky-reference');
-      const headerBottom = stickyHeader?.getBoundingClientRect().bottom ?? 0;
-      return Math.max(headerBottom + 12, Math.min(window.innerHeight * 0.34, 260));
+      const headerBottom = stickyHeader?.getBoundingClientRect().bottom ?? -1;
+      // Só usa o cabeçalho como referência quando ele está realmente visível.
+      // Evita que a posição inicial do cabeçalho fora da tela desloque a linha de leitura no celular.
+      if (headerBottom >= 0 && headerBottom <= viewportHeight * 0.45) {
+        return Math.max(headerBottom + 12, defaultLine);
+      }
+      return defaultLine;
     };
+
+    // Leitura síncrona: não depende de requestAnimationFrame, que pode ser
+    // adiado/cancelado em navegadores móveis durante rolagem e economia de energia.
     const updateCurrentVerse = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        const line = getReadingLine();
-        let current = verseElements[0];
-        for (const element of verseElements) {
-          if (element.getBoundingClientRect().top <= line) current = element;
-          else break;
-        }
-        const verseNumber = Number(current.id.slice('bible-verse-'.length));
-        if (Number.isInteger(verseNumber) && verseNumber > 0) {
-          setCurrentReadingVerse(previous => previous === verseNumber ? previous : verseNumber);
-        }
-      });
+      const line = getReadingLine();
+      let current = verseElements[0];
+      for (const element of verseElements) {
+        if (element.getBoundingClientRect().top <= line) current = element;
+        else break;
+      }
+      const verseNumber = Number(current.id.slice('bible-verse-'.length));
+      if (Number.isInteger(verseNumber) && verseNumber > 0) {
+        setCurrentReadingVerse(previous => previous === verseNumber ? previous : verseNumber);
+      }
     };
 
     const scrollTargets: EventTarget[] = [window, document, document.documentElement, document.body];
@@ -490,7 +496,7 @@ export default function App() {
       if (!('IntersectionObserver' in window)) return;
       const line = Math.round(getReadingLine());
       const bottomInset = Math.max(0, window.innerHeight - line - 3);
-      verseObserver = new IntersectionObserver(() => updateCurrentVerse(), {
+      verseObserver = new IntersectionObserver(updateCurrentVerse, {
         root: null,
         rootMargin: '-' + line + 'px 0px -' + bottomInset + 'px 0px',
         threshold: 0
@@ -500,12 +506,10 @@ export default function App() {
     observeVerses();
     window.addEventListener('resize', observeVerses);
     updateCurrentVerse();
-    // Fallback móvel: calcula pela posição real dos versículos mesmo sem evento de scroll.
-    const mobilePositionPoll = window.setInterval(updateCurrentVerse, 180);
+    const mobilePositionPoll = window.setInterval(updateCurrentVerse, 160);
 
     return () => {
       window.clearInterval(mobilePositionPoll);
-      window.cancelAnimationFrame(frame);
       verseObserver?.disconnect();
       uniqueTargets.forEach(target => target.removeEventListener('scroll', updateCurrentVerse));
       document.removeEventListener('touchmove', updateCurrentVerse, true);
