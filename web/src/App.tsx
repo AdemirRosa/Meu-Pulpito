@@ -2329,10 +2329,10 @@ export default function App() {
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
-          {sections.map((section, index) => <button key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
+          {sections.map((section, index) => <button className={index > 0 && index < sections.length - 1 ? 'preach-topic-nav-item' : undefined} key={index} type="button" onClick={() => document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'})}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
         </nav>
         <div className="preach-continuous-reading">
-          {sections.map((section, index) => <section className="preach-section" id={'preach-section-' + index} key={index}>
+          {sections.map((section, index) => <section className={'preach-section' + (index > 0 && index < sections.length - 1 ? ' preach-topic-section' : '')} id={'preach-section-' + index} key={index}>
             <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
             <h1>{section.title}</h1>
             <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
