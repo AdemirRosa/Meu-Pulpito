@@ -2229,37 +2229,38 @@ html.meu-pulpito-preach-border::after {
   z-index:2147483647;
   display:block;
   box-sizing:border-box;
-  border:7px solid #C9A34A;
+  border:10px solid #C9A34A;
   background:transparent;
   pointer-events:none;
   box-shadow:
-    inset 0 0 12px 2px rgba(201,163,74,.26),
-    0 0 14px 3px rgba(201,163,74,.34);
+    inset 0 0 18px 4px rgba(201,163,74,.34),
+    0 0 22px 6px rgba(201,163,74,.46);
 }
 html.meu-pulpito-preach-border-alert::after {
-  border-color:rgba(255,24,52,.78);
+  border-color:rgba(255,24,52,.94);
   box-shadow:
-    inset 0 0 14px 3px rgba(255,24,52,.38),
-    0 0 16px 4px rgba(255,24,52,.58);
-  animation:meu-pulpito-border-alert-pulse 1.25s ease-in-out infinite;
+    inset 0 0 22px 5px rgba(255,24,52,.54),
+    0 0 28px 8px rgba(255,24,52,.72);
+  animation:meu-pulpito-border-alert-pulse 1.15s ease-in-out infinite;
 }
 @keyframes meu-pulpito-border-alert-pulse {
   0%,100% {
-    border-color:rgba(255,24,52,.58);
+    border-color:rgba(255,24,52,.78);
     box-shadow:
-      inset 0 0 12px 2px rgba(255,24,52,.3),
-      0 0 14px 3px rgba(255,24,52,.42);
+      inset 0 0 18px 4px rgba(255,24,52,.44),
+      0 0 22px 6px rgba(255,24,52,.62);
   }
   50% {
     border-color:#ff1834;
     box-shadow:
-      inset 0 0 24px 6px rgba(255,24,52,.64),
-      0 0 34px 10px rgba(255,24,52,.78);
+      inset 0 0 34px 9px rgba(255,24,52,.82),
+      0 0 52px 16px rgba(255,24,52,.96),
+      0 0 76px 24px rgba(217,20,42,.58);
   }
 }
 @media (max-width:760px) {
   html.meu-pulpito-preach-border::after,
-  html.meu-pulpito-preach-border-alert::after { border-width:6px; }
+  html.meu-pulpito-preach-border-alert::after { border-width:8px; }
 }
 @media (prefers-reduced-motion:reduce) {
   html.meu-pulpito-preach-border-alert::after {
@@ -2352,12 +2353,23 @@ html.meu-pulpito-preach-border-alert::after {
   .topbar-preach-actions .button-primary { background:#f4d000; color:#111; }
   .topbar-preach-actions .button-secondary { background:#252525; color:#eee; border-color:#414141; }
   .topbar-preach-timer.is-alert {
-    border-color:#ff1834;
-    animation:topbar-preach-timer-pulse 1.25s ease-in-out infinite;
+    border:2px solid #ff1834;
+    background:linear-gradient(110deg,#16070a,#241015);
+    animation:topbar-preach-timer-pulse 1.15s ease-in-out infinite;
   }
   @keyframes topbar-preach-timer-pulse {
-    0%,100% { box-shadow:0 0 0 1px rgba(255,24,52,.22),0 0 7px rgba(255,24,52,.2); }
-    50% { box-shadow:0 0 0 2px rgba(255,24,52,.65),0 0 15px rgba(255,24,52,.5); }
+    0%,100% {
+      box-shadow:
+        0 0 0 2px rgba(255,24,52,.38),
+        0 0 12px 2px rgba(255,24,52,.48),
+        inset 0 0 8px rgba(255,24,52,.2);
+    }
+    50% {
+      box-shadow:
+        0 0 0 4px rgba(255,24,52,.82),
+        0 0 26px 7px rgba(255,24,52,.88),
+        inset 0 0 16px 3px rgba(255,24,52,.42);
+    }
   }
   .preach-layout .preach-message-title { top:62px !important; }
 }
