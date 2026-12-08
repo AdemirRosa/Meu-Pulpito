@@ -332,6 +332,7 @@ export default function App() {
   const [referenceError, setReferenceError] = useState('');
   const [focusVerseStart, setFocusVerseStart] = useState<number | null>(null);
   const [focusVerseEnd, setFocusVerseEnd] = useState<number | null>(null);
+  const [currentReadingVerse, setCurrentReadingVerse] = useState(1);
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [compareVersion, setCompareVersion] = useState('onbv');
   const [compareData, setCompareData] = useState<BiblePassageData | null>(null);
@@ -442,6 +443,33 @@ export default function App() {
   }, [selectedBookSlug, selectedChapter, readerVersion]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-night-v1', JSON.stringify(readerNightMode)); }, [readerNightMode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-font-v1', JSON.stringify(readerFontSize)); }, [readerFontSize]);
+  useEffect(() => {
+    if (page !== 'bible' || chapterLoading || !chapterData) return;
+    let frame = 0;
+    const updateCurrentVerse = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
+        if (!verseElements.length) return;
+        const threshold = Math.min(220, Math.max(120, window.innerHeight * 0.28));
+        let current = verseElements[0];
+        for (const element of verseElements) {
+          if (element.getBoundingClientRect().top <= threshold) current = element;
+          else break;
+        }
+        const match = current.id.match(/^bible-verse-(\\d+)$/);
+        if (match) setCurrentReadingVerse(Number(match[1]));
+      });
+    };
+    updateCurrentVerse();
+    window.addEventListener('scroll', updateCurrentVerse, { passive: true });
+    window.addEventListener('resize', updateCurrentVerse);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', updateCurrentVerse);
+      window.removeEventListener('resize', updateCurrentVerse);
+    };
+  }, [page, chapterLoading, chapterData?.chapter, chapterSearch, compareEnabled, compareData]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData || focusVerseStart === null) return;
     const target = document.getElementById('bible-verse-' + focusVerseStart);
@@ -2634,7 +2662,7 @@ export default function App() {
         {chapterData && !chapterLoading && <div className="reader-sticky-reference" aria-live="polite">
           <span><small>LIVRO</small><strong>{chapterData.bookName}</strong></span>
           <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
-          <span><small>VERSÍCULO</small><strong>{focusVerseStart === null ? 'Todos' : focusVerseStart === focusVerseEnd || focusVerseEnd === null ? focusVerseStart : focusVerseStart + '–' + focusVerseEnd}</strong></span>
+          <span><small>VERSÍCULO</small><strong>{currentReadingVerse}</strong></span>
         </div>}
         {chapterData && !chapterLoading && <div className="bible-reader-body">
           <div className="reader-passage-heading">
