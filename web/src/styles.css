@@ -2463,7 +2463,7 @@ html.meu-pulpito-preach-border-alert::after {
   top: 8px;
   z-index: 60;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
   margin: 0 0 10px;
@@ -2509,16 +2509,25 @@ html.meu-pulpito-preach-border-alert::after {
 .reader-sticky-font-controls {
   display: flex;
   flex: 0 0 auto;
+  align-self: flex-start;
   align-items: center;
   justify-content: center;
   gap: 5px;
+  margin: 0;
+  padding: 0;
 }
 .reader-sticky-font-controls .reader-font-size-button {
-  min-width: 34px;
-  min-height: 32px;
-  padding: 5px 8px;
-  font-size: 12px;
+  width: 32px;
+  min-width: 32px;
+  height: 30px;
+  min-height: 30px;
+  padding: 3px 5px;
+  border-radius: 8px;
+  font-size: 11px;
   line-height: 1;
+}
+.reader-sticky-reference span:first-child > small:first-child {
+  white-space: nowrap;
 }
 .reader-sticky-font-size {
   min-width: 30px;
@@ -2550,10 +2559,12 @@ html.meu-pulpito-preach-border-alert::after {
   .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
   .reader-sticky-font-controls { gap: 3px; }
   .reader-sticky-font-controls .reader-font-size-button {
-    min-width: 29px;
-    min-height: 29px;
-    padding: 4px 6px;
-    font-size: 11px;
+    width: 28px;
+    min-width: 28px;
+    height: 27px;
+    min-height: 27px;
+    padding: 3px 4px;
+    font-size: 10px;
   }
   .reader-sticky-font-size { min-width: 25px; font-size: 9px; }
 }
