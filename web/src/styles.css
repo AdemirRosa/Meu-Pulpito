@@ -2510,8 +2510,10 @@ html.meu-pulpito-preach-border-alert::after {
    Em tablets, mantém o cartão colado ao topo normal da tela. */
 @media (max-width: 760px) {
   .reader-sticky-reference {
-    top: 112px;
-    z-index: 49;
+    /* O topbar mobile permanece fixo e ocupa cerca de 120px.
+       O cartão da referência começa abaixo dele, sem ficar encoberto. */
+    top: calc(132px + env(safe-area-inset-top, 0px));
+    z-index: 51;
     padding: 8px 10px;
     gap: 8px;
   }
