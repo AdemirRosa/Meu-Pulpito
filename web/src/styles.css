@@ -3305,3 +3305,17 @@ html.meu-pulpito-preach-border-alert::after {
   background: #d17a35;
   box-shadow: 0 0 0 3px rgba(209,122,53,.13);
 }
+
+
+/* Aviso de conflito seguro entre bibliotecas abertas em mais de um dispositivo. */
+.cloud-conflict-banner {
+  border-left-color: #d28a35;
+  background: #fffaf1;
+}
+.cloud-conflict-banner .draft-recovery-copy > span { color: #a86c22; }
+.app-shell[data-theme="dark"] .cloud-conflict-banner {
+  background: #211b13;
+  border-color: #59442a;
+  border-left-color: #e5a64f;
+}
+.app-shell[data-theme="dark"] .cloud-conflict-banner .draft-recovery-copy > span { color: #e5b56e; }
