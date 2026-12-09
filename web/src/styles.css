@@ -3298,3 +3298,10 @@ html.meu-pulpito-preach-border-alert::after {
   .draft-recovery-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .draft-recovery-actions .button { white-space: normal; }
 }
+
+
+/* Estado de sincronização aguardando a conexão com a internet. */
+.cloud-status-dot.offline {
+  background: #d17a35;
+  box-shadow: 0 0 0 3px rgba(209,122,53,.13);
+}
