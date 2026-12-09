@@ -2974,8 +2974,8 @@ export default function App() {
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
     const referenceLines = preachReferenceText.split('\n').filter(Boolean);
     const selectedReferenceLine = referenceLines[preachReferenceVerseIndex] || '';
-    const normalizedPreachReference = preachReferenceLabel.trim().replace(/\\s+/g, ' ').split(/\\s+[—–]\\s+/)[0].trim().replace(/[–—]/g, '-').replace(/^(.+?)\\s+(\\d+)\\s+(\\d+)(?:\\s+(\\d+))?$/, (_match, book, chapter, start, end) => book + ' ' + chapter + ':' + start + (end ? '-' + end : ''));
-    const canChangePreachReferenceVersion = /^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/.test(normalizedPreachReference);
+    const normalizedPreachReference = preachReferenceLabel.trim().replace(/\s+/g, ' ').split(/\s+[—–]\s+/)[0].trim().replace(/[–—]/g, '-').replace(/^(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/, (_match, book, chapter, start, end) => book + ' ' + chapter + ':' + start + (end ? '-' + end : ''));
+    const canChangePreachReferenceVersion = /^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/.test(normalizedPreachReference);
     const referenceVersionSelector = canChangePreachReferenceVersion ? <label className="preach-reference-version-select">
       <span>TRADUÇÃO BÍBLICA</span>
       <select value={readerVersion} onChange={event => changePreachReferenceVersion(event.target.value)}>
