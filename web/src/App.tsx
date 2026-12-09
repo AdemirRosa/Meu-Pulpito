@@ -2398,13 +2398,13 @@ export default function App() {
   }
 
   const sections = useMemo(() => activeMessage ? [
-    { id: 'introduction', title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
+    { id: 'introduction', verse: '', title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
     ...activeMessage.topics.map(topic => ({
       id: topic.id, verse: topic.verse,
       title: topic.title || 'Tópico',
       text: [topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || (!topic.verse ? 'Sem conteúdo neste tópico.' : '')
     })),
-    { id: 'conclusion', title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
+    { id: 'conclusion', verse: '', title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
   ] : [], [activeMessage]);
   const slideItems = useMemo(() => activeMessage ? [
     { title: activeMessage.title, text: activeMessage.reference },
