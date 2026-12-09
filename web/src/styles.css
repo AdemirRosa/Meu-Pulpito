@@ -2823,3 +2823,88 @@ html.meu-pulpito-preach-border-alert::after {
     font-size: 10px;
   }
 }
+
+/* Modo Data Show: segunda tela independente, sem menus nem dados privados. */
+.projector-connect-panel {
+  display:flex; align-items:center; justify-content:space-between; gap:18px; margin:0 0 18px;
+  padding:16px 18px; border:1px solid rgba(214,176,91,.3); border-radius:16px;
+  background:linear-gradient(135deg,rgba(214,176,91,.09),rgba(9,12,18,.92));
+}
+.projector-connect-copy { min-width:0; display:flex; flex-direction:column; gap:7px; }
+.projector-connect-copy > strong { display:flex; align-items:center; gap:9px; color:#f0d58d; font-size:14px; }
+.projector-connect-copy > p { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
+.projector-connect-panel > .button { flex:0 0 auto; }
+.projector-connect-panel.is-active { border-color:rgba(220,185,105,.56); }
+.projector-connect-eyebrow { color:#c9a75e; font-size:9px; font-weight:800; letter-spacing:1.7px; }
+.projector-connect-code { color:#ffe7a6; font-size:clamp(24px,4vw,34px)!important; font-weight:800; letter-spacing:.18em; line-height:1.1; }
+.projector-connect-status { display:flex; align-items:center; gap:7px; }
+.projector-connect-status > span, .projector-screen-live > i {
+  width:8px; height:8px; display:inline-block; border-radius:50%; background:#d6ad5e;
+  box-shadow:0 0 12px rgba(214,173,94,.55);
+}
+.projector-connect-status.connected > span, .projector-screen-live.connected > i { background:#62c98c; box-shadow:0 0 12px rgba(98,201,140,.55); }
+.projector-connect-status.error > span, .projector-screen-live.error > i { background:#e06b6b; box-shadow:0 0 12px rgba(224,107,107,.55); }
+.projector-copy-notice { color:#e8d39d; font-size:11px; }
+.projector-connect-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.projector-screen {
+  position:fixed; inset:0; z-index:99999; width:100%; min-height:100dvh; height:100%;
+  display:flex; flex-direction:column; justify-content:space-between; overflow:auto;
+  padding:clamp(20px,4vw,64px) clamp(22px,6vw,100px); box-sizing:border-box;
+  background:#050505; color:#f8f5ec;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+.projector-screen::before {
+  content:""; position:fixed; inset:18px; pointer-events:none;
+  border:1px solid rgba(213,177,99,.42); border-radius:12px;
+}
+.projector-screen-top, .projector-screen-bottom {
+  position:relative; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:18px;
+}
+.projector-screen-brand { color:#e6c77c; font-size:14px; font-weight:900; letter-spacing:.28em; }
+.projector-screen-label { color:rgba(236,220,177,.55); font-size:9px; font-weight:700; letter-spacing:.2em; }
+.projector-screen-content {
+  position:relative; z-index:1; width:min(100%,1500px); margin:auto; padding:clamp(28px,5vw,78px) 0;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:clamp(20px,3vh,42px);
+}
+.projector-screen-reference { color:#e2c477; font-size:clamp(17px,2.2vw,30px); font-weight:800; letter-spacing:.1em; }
+.projector-screen-content h1 {
+  max-width:1300px; margin:0; color:#f5dfaa; font-family:Georgia,"Times New Roman",serif;
+  font-size:clamp(34px,5vw,72px); line-height:1.12; font-weight:700;
+  text-shadow:0 3px 30px rgba(214,177,99,.16);
+}
+.projector-screen-text {
+  width:100%; max-width:1320px; color:#fffdf7; font-family:Georgia,"Times New Roman",serif;
+  font-weight:400; line-height:1.42; white-space:pre-wrap; overflow-wrap:anywhere;
+}
+.projector-screen-footer {
+  width:100%; display:flex; align-items:center; justify-content:space-between; gap:20px;
+  padding-top:18px; border-top:1px solid rgba(213,177,99,.25); color:rgba(241,228,195,.66);
+  font-size:clamp(11px,1.1vw,15px);
+}
+.projector-screen-footer strong { color:#dfbf73; letter-spacing:.12em; }
+.projector-screen-waiting {
+  position:relative; z-index:1; width:min(100%,900px); margin:auto; padding:40px 20px;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px;
+}
+.projector-screen-waiting-mark {
+  width:76px; height:76px; display:grid; place-items:center; border:1px solid rgba(213,177,99,.45);
+  border-radius:50%; color:#e4c77d; background:rgba(213,177,99,.08);
+}
+.projector-screen-waiting h1 { margin:0; color:#f1d99f; font:700 clamp(30px,4.5vw,58px)/1.15 Georgia,"Times New Roman",serif; }
+.projector-screen-waiting p { max-width:620px; margin:0; color:rgba(255,255,255,.65); font-size:clamp(14px,1.5vw,19px); line-height:1.6; }
+.projector-screen-live { display:inline-flex; align-items:center; gap:9px; color:rgba(238,225,194,.66); font-size:10px; font-weight:800; letter-spacing:.18em; }
+.projector-screen-bottom button {
+  display:inline-flex; align-items:center; gap:8px; border:1px solid rgba(213,177,99,.35);
+  border-radius:9px; padding:10px 14px; color:#e7cd8e; background:rgba(213,177,99,.08);
+  font:inherit; font-size:11px; cursor:pointer;
+}
+@media (max-width:760px) {
+  .projector-connect-panel { align-items:stretch; flex-direction:column; gap:12px; }
+  .projector-connect-actions { width:100%; }
+  .projector-connect-actions .button { flex:1; }
+  .projector-screen { padding:28px 24px; }
+  .projector-screen::before { inset:9px; }
+  .projector-screen-label { display:none; }
+  .projector-screen-content { gap:20px; }
+  .projector-screen-footer { align-items:flex-start; flex-direction:column; }
+}
