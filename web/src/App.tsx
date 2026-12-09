@@ -507,6 +507,66 @@ export default function App() {
   useEffect(() => {
     if (projectorDisplayMode) enterProjectorFullscreen();
   }, [projectorDisplayMode, projectorDisplayCode]);
+  useEffect(() => {
+    // Evita que o tablet ou a tela do Data Show apaguem durante uma apresentação.
+    const keepScreenAwake = page === 'preach' || page === 'slides' || projectorDisplayMode;
+    if (!keepScreenAwake) return;
+
+    const wakeLockApi = (navigator as Navigator & {
+      wakeLock?: {
+        request: (type: 'screen') => Promise<{
+          release: () => Promise<void>;
+          addEventListener: (type: 'release', listener: () => void) => void;
+        }>;
+      };
+    }).wakeLock;
+    if (!wakeLockApi) return;
+
+    let active = true;
+    let requesting = false;
+    let wakeLock: Awaited<ReturnType<typeof wakeLockApi.request>> | null = null;
+
+    const requestWakeLock = async () => {
+      if (!active || requesting || wakeLock || document.visibilityState !== 'visible') return;
+      requesting = true;
+      try {
+        const nextWakeLock = await wakeLockApi.request('screen');
+        if (!active || document.visibilityState !== 'visible') {
+          await nextWakeLock.release().catch(() => {});
+          return;
+        }
+        wakeLock = nextWakeLock;
+        nextWakeLock.addEventListener('release', () => {
+          if (wakeLock === nextWakeLock) wakeLock = null;
+          if (active && document.visibilityState === 'visible') void requestWakeLock();
+        });
+      } catch {
+        // O navegador pode negar o bloqueio; tentamos novamente ao voltar ao app.
+      } finally {
+        requesting = false;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void requestWakeLock();
+      } else if (wakeLock) {
+        const currentWakeLock = wakeLock;
+        wakeLock = null;
+        void currentWakeLock.release().catch(() => {});
+      }
+    };
+
+    void requestWakeLock();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      const currentWakeLock = wakeLock;
+      wakeLock = null;
+      if (currentWakeLock) void currentWakeLock.release().catch(() => {});
+    };
+  }, [page, projectorDisplayMode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
