@@ -2598,9 +2598,9 @@ export default function App() {
 
   async function copyProjectorLink() {
     if (!projectorRoomCode) return;
-    const url = new URL(window.location.href);
-    url.search = '';
-    url.hash = '';
+    // Usa sempre o endereço público do PWA: no APK Android, a origem local
+    // do WebView não pode ser aberta pelo computador conectado ao projetor.
+    const url = new URL('https://ademirrosa.github.io/Meu-Pulpito/');
     url.searchParams.set('projector', projectorRoomCode);
     try {
       await navigator.clipboard.writeText(url.toString());
