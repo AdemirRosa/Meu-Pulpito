@@ -287,6 +287,7 @@ export default function App() {
   const [cloudRetryTick, setCloudRetryTick] = useState(0);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
+  const [remoteCloudPayload, setRemoteCloudPayload] = useState<Record<string, unknown> | null>(null);
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
@@ -489,6 +490,9 @@ export default function App() {
   const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
   const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
   const previousCloudPayloadJsonRef = useRef<string | null>(null);
+  const lastSyncedCloudPayloadJsonRef = useRef<string | null>(null);
+  const cloudSyncPayloadJsonRef = useRef(cloudSyncPayloadJson);
+  cloudSyncPayloadJsonRef.current = cloudSyncPayloadJson;
   const syncReadyRef = useRef(syncReady);
   syncReadyRef.current = syncReady;
 
@@ -882,6 +886,8 @@ export default function App() {
     if (Array.isArray(payload.favoriteVerses)) setFavoriteVerses(payload.favoriteVerses as BibleFavorite[]);
     if (Array.isArray(payload.favoriteFolders)) setFavoriteFolders(payload.favoriteFolders as string[]);
     if (Array.isArray(payload.studies)) setSavedStudies(payload.studies as StudyRecord[]);
+    lastSyncedCloudPayloadJsonRef.current = JSON.stringify(normalizeCloudPayload(payload));
+    setRemoteCloudPayload(null);
     setSyncReady(true);
     setCloudStatus('Versão anterior restaurada e sincronizada.');
     setRestoringBackupId(null);
@@ -917,6 +923,7 @@ export default function App() {
             return;
           }
           localStorage.removeItem(CLOUD_PENDING_SYNC_KEY);
+          lastSyncedCloudPayloadJsonRef.current = JSON.stringify(pendingPayload);
           setCloudStatus('Alterações que aguardavam conexão foram sincronizadas.');
           const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
           if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
@@ -942,6 +949,7 @@ export default function App() {
       }
       if (data?.payload && typeof data.payload === 'object') {
         const cloud = data.payload as Record<string, unknown>;
+        lastSyncedCloudPayloadJsonRef.current = JSON.stringify(normalizeCloudPayload(cloud));
         if (Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]);
         if (Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]);
         if (Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]);
@@ -964,6 +972,7 @@ export default function App() {
           setCloudStatus('Não foi possível criar seu primeiro backup na nuvem.');
           return;
         }
+        lastSyncedCloudPayloadJsonRef.current = JSON.stringify(initialPayload);
         setCloudStatus('Seus dados deste dispositivo foram enviados para a nuvem.');
       }
       if (active) {
@@ -979,6 +988,10 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
+    if (remoteCloudPayload) {
+      setCloudStatus('Há alterações de outro dispositivo. Escolha qual versão deseja manter antes de continuar a sincronização.');
+      return;
+    }
     if (!networkOnline) {
       setCloudStatus('Sem internet. Alterações guardadas neste aparelho e aguardando conexão para sincronizar.');
       return;
@@ -996,12 +1009,13 @@ export default function App() {
         setCloudStatus('Falha na sincronização. Suas alterações ficaram guardadas e serão reenviadas quando a conexão voltar.');
       } else {
         try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* a sincronização já foi concluída */ }
+        lastSyncedCloudPayloadJsonRef.current = JSON.stringify(payload);
         setCloudError('');
         setCloudStatus('Tudo sincronizado com a nuvem.');
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [authUser?.id, syncReady, networkOnline, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  }, [authUser?.id, syncReady, networkOnline, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies, remoteCloudPayload]);
 
   useEffect(() => {
     const previous = previousCloudPayloadJsonRef.current;
@@ -1015,6 +1029,56 @@ export default function App() {
       setCloudError('O armazenamento deste aparelho está cheio. Libere espaço para proteger as alterações pendentes.');
     }
   }, [authUser?.id, networkOnline, cloudSyncPayloadJson]);
+
+  useEffect(() => {
+    if (!authUser || !syncReady || !networkOnline) return;
+    let active = true;
+    const receiveRemotePayload = (value: unknown) => {
+      if (!active || !value || typeof value !== 'object' || Array.isArray(value)) return;
+      const normalized = normalizeCloudPayload(value as Record<string, unknown>);
+      const remoteJson = JSON.stringify(normalized);
+      const localJson = cloudSyncPayloadJsonRef.current;
+      if (remoteJson === localJson) {
+        lastSyncedCloudPayloadJsonRef.current = remoteJson;
+        return;
+      }
+      const hasPendingLocalChanges = Boolean(localStorage.getItem(CLOUD_PENDING_SYNC_KEY));
+      const localIsClean = !hasPendingLocalChanges && lastSyncedCloudPayloadJsonRef.current !== null && localJson === lastSyncedCloudPayloadJsonRef.current;
+      if (localIsClean) {
+        lastSyncedCloudPayloadJsonRef.current = remoteJson;
+        applyCloudPayload(normalized);
+        setRemoteCloudPayload(null);
+        setCloudError('');
+        setCloudStatus('Biblioteca atualizada automaticamente a partir de outro dispositivo.');
+      } else {
+        setRemoteCloudPayload(normalized);
+        setCloudStatus('Outro dispositivo atualizou a biblioteca. Escolha qual versão deseja manter.');
+      }
+    };
+    const checkRemoteBackup = async () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      const { data, error } = await supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle();
+      if (!active || error || !data?.payload) return;
+      receiveRemotePayload(data.payload);
+    };
+    const channel = supabase.channel('meu-pulpito-library-live-' + authUser.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_backups', filter: 'user_id=eq.' + authUser.id }, event => {
+        const row = (event as unknown as { new?: { payload?: unknown } }).new;
+        if (row?.payload) receiveRemotePayload(row.payload);
+      })
+      .subscribe(status => {
+        if (!active) return;
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setCloudStatus('A atualização instantânea está indisponível. O aplicativo continuará verificando a nuvem automaticamente.');
+        }
+      });
+    const poll = window.setInterval(() => { void checkRemoteBackup(); }, 12000);
+    return () => {
+      active = false;
+      window.clearInterval(poll);
+      void supabase.removeChannel(channel);
+    };
+  }, [authUser?.id, syncReady, networkOnline]);
 
   useEffect(() => {
     localStorage.setItem('meu-pulpito-art-bible-version-v1', JSON.stringify(artBibleVersion));
@@ -4856,6 +4920,56 @@ export default function App() {
     </div>;
   }
 
+  function normalizeCloudPayload(payload: Record<string, unknown>) {
+    return {
+      messages: Array.isArray(payload.messages) ? payload.messages : [],
+      events: Array.isArray(payload.events) ? payload.events : [],
+      notes: Array.isArray(payload.notes) ? payload.notes : [],
+      verses: Array.isArray(payload.verses) ? payload.verses : [],
+      favoriteVerses: Array.isArray(payload.favoriteVerses) ? payload.favoriteVerses : [],
+      favoriteFolders: Array.isArray(payload.favoriteFolders) ? payload.favoriteFolders : [],
+      studies: Array.isArray(payload.studies) ? payload.studies : []
+    };
+  }
+
+  function applyCloudPayload(payload: Record<string, unknown>) {
+    if (Array.isArray(payload.messages)) setMessages(payload.messages as Message[]);
+    if (Array.isArray(payload.events)) setEvents(payload.events as AgendaEvent[]);
+    if (Array.isArray(payload.notes)) setNotes(payload.notes as Note[]);
+    if (Array.isArray(payload.verses)) setVerses(payload.verses as SavedVerse[]);
+    if (Array.isArray(payload.favoriteVerses)) setFavoriteVerses(payload.favoriteVerses as BibleFavorite[]);
+    if (Array.isArray(payload.favoriteFolders)) setFavoriteFolders(payload.favoriteFolders as string[]);
+    if (Array.isArray(payload.studies)) setSavedStudies(payload.studies as StudyRecord[]);
+  }
+
+  function loadRemoteCloudVersion() {
+    if (!remoteCloudPayload) return;
+    const normalized = normalizeCloudPayload(remoteCloudPayload);
+    lastSyncedCloudPayloadJsonRef.current = JSON.stringify(normalized);
+    try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* versão recebida aplicada */ }
+    applyCloudPayload(normalized);
+    setRemoteCloudPayload(null);
+    setCloudError('');
+    setCloudStatus('A versão do outro dispositivo foi carregada neste aparelho.');
+  }
+
+  async function keepLocalCloudVersion() {
+    if (!authUser || !networkOnline) return;
+    const payload = cloudSyncPayload;
+    setCloudStatus('Mantendo a versão deste aparelho na nuvem...');
+    const { error } = await supabase.from('user_backups').upsert({ user_id: authUser.id, payload }, { onConflict: 'user_id' });
+    if (error) {
+      setCloudError(error.message);
+      setCloudStatus('Não foi possível manter esta versão. As alterações locais continuam preservadas.');
+      return;
+    }
+    lastSyncedCloudPayloadJsonRef.current = JSON.stringify(payload);
+    try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* versão atual enviada */ }
+    setRemoteCloudPayload(null);
+    setCloudError('');
+    setCloudStatus('A versão deste aparelho foi mantida e sincronizada com a nuvem.');
+  }
+
   async function syncCloudNow() {
     if (!authUser) {
       setCloudStatus('Entre na sua conta para sincronizar seus dados.');
@@ -4879,6 +4993,8 @@ export default function App() {
       return;
     }
     try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* backup atualizado */ }
+    lastSyncedCloudPayloadJsonRef.current = JSON.stringify(payload);
+    setRemoteCloudPayload(null);
     const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
     if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
     await refreshBackupHistory();
@@ -5031,6 +5147,17 @@ export default function App() {
           </div>
         </div>}
       </header>
+      {remoteCloudPayload && <section className="draft-recovery-banner cloud-conflict-banner" role="alert" aria-live="assertive">
+        <div className="draft-recovery-copy">
+          <span>ATUALIZAÇÃO EM OUTRO DISPOSITIVO</span>
+          <strong>Há uma versão mais recente da sua biblioteca</strong>
+          <p>Para proteger suas alterações, a sincronização automática foi pausada até você escolher qual versão manter.</p>
+        </div>
+        <div className="draft-recovery-actions">
+          <Button onClick={loadRemoteCloudVersion}>Carregar versão recebida</Button>
+          <Button variant="secondary" onClick={() => void keepLocalCloudVersion()} disabled={!networkOnline}>Manter esta versão</Button>
+        </div>
+      </section>}
       {recoveredDraft && page !== 'editor' && <section className="draft-recovery-banner" role="status" aria-live="polite">
         <div className="draft-recovery-copy">
           <span>RASCUNHO RECUPERADO</span>
