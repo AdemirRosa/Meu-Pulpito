@@ -285,9 +285,6 @@ export default function App() {
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
-  const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
-  const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
-  const previousCloudPayloadJsonRef = useRef<string | null>(null);
   const [cloudError, setCloudError] = useState('');
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -488,6 +485,9 @@ export default function App() {
   const [verseRef, setVerseRef] = useState('');
   const [verseText, setVerseText] = useState('');
   const [verseNote, setVerseNote] = useState('');
+  const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
+  const previousCloudPayloadJsonRef = useRef<string | null>(null);
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
 
