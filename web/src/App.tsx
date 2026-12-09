@@ -2282,6 +2282,38 @@ export default function App() {
     return null;
   }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize]);
   projectorPayloadRef.current = projectorPresentation;
+
+  // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
+  // a seção selecionada e, consequentemente, o conteúdo enviado ao Data Show.
+  useEffect(() => {
+    if (page !== 'preach' || !activeMessageId) return;
+    const updateSectionFromScroll = () => {
+      const sectionElements = Array.from(document.querySelectorAll<HTMLElement>('.preach-continuous-reading .preach-section'));
+      if (!sectionElements.length) return;
+      const markerY = Math.min(window.innerHeight * 0.34, 260);
+      let bestIndex = 0;
+      let bestDistance = Number.POSITIVE_INFINITY;
+      sectionElements.forEach((element, index) => {
+        const rect = element.getBoundingClientRect();
+        const distance = rect.top <= markerY && rect.bottom >= markerY
+          ? 0
+          : Math.min(Math.abs(rect.top - markerY), Math.abs(rect.bottom - markerY));
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = index;
+        }
+      });
+      setSectionIndex(previous => previous === bestIndex ? previous : bestIndex);
+    };
+    updateSectionFromScroll();
+    window.addEventListener('scroll', updateSectionFromScroll, { passive: true });
+    window.addEventListener('resize', updateSectionFromScroll);
+    return () => {
+      window.removeEventListener('scroll', updateSectionFromScroll);
+      window.removeEventListener('resize', updateSectionFromScroll);
+    };
+  }, [page, activeMessageId, sections.length]);
+
   const timerPercent = duration > 0 ? secondsLeft / (duration * 60) : 1;
   const timerTone = timerPercent <= 0.2 ? 'timer-danger' : timerPercent <= 0.5 ? 'timer-warning' : 'timer-normal';
   const timerLabel = String(Math.floor(secondsLeft / 60)).padStart(2, '0') + ':' + String(secondsLeft % 60).padStart(2, '0');
