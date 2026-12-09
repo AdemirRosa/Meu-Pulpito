@@ -422,9 +422,16 @@ export default function App() {
   const [projectorDisplayStatus, setProjectorDisplayStatus] = useState<'connecting' | 'waiting' | 'connected' | 'ended' | 'error'>('connecting');
   const projectorChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const projectorPayloadRef = useRef<ProjectorPresentation | null>(null);
-  const projectorDisplayCode = useMemo(() => {
+  const projectorDisplayCodeFromUrl = useMemo(() => {
     const raw = new URLSearchParams(window.location.search).get('projector') || '';
     return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  }, []);
+  const [projectorDisplayCode, setProjectorDisplayCode] = useState(projectorDisplayCodeFromUrl);
+  const [projectorCodeInput, setProjectorCodeInput] = useState(projectorDisplayCodeFromUrl);
+  const [projectorCodeError, setProjectorCodeError] = useState('');
+  const projectorDisplayMode = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.has('data-show') || params.has('projector');
   }, []);
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState(today());
@@ -2601,12 +2608,12 @@ export default function App() {
     // Usa sempre o endereço público do PWA: no APK Android, a origem local
     // do WebView não pode ser aberta pelo computador conectado ao projetor.
     const url = new URL('https://ademirrosa.github.io/Meu-Pulpito/');
-    url.searchParams.set('projector', projectorRoomCode);
+    url.searchParams.set('data-show', '1');
     try {
       await navigator.clipboard.writeText(url.toString());
-      setProjectorCopyNotice('Link copiado! Abra-o no computador conectado ao Data Show.');
+      setProjectorCopyNotice('Link da tela copiado! Abra no computador do Data Show e digite o código acima.');
     } catch {
-      window.prompt('Copie este link e abra-o no dispositivo conectado ao Data Show:', url.toString());
+      window.prompt('Copie este link, abra no computador do Data Show e digite o código acima:', url.toString());
     }
   }
 
@@ -2615,7 +2622,7 @@ export default function App() {
       return <section className="projector-connect-panel">
         <div className="projector-connect-copy">
           <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
-          <p>Use o celular como controle e abra o link em um computador ou tablet conectado ao projetor.</p>
+          <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
         </div>
         <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
       </section>;
@@ -2641,9 +2648,38 @@ export default function App() {
     </section>;
   }
 
+  function connectProjectorDisplay() {
+    const code = projectorCodeInput.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+    if (code.length !== 10) {
+      setProjectorCodeError('Digite o código completo de 10 caracteres exibido no tablet.');
+      return;
+    }
+    setProjectorCodeError('');
+    setProjectorDisplayData(null);
+    setProjectorDisplayStatus('connecting');
+    setProjectorDisplayCode(code);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('data-show');
+    url.searchParams.set('projector', code);
+    window.history.replaceState({}, '', url.toString());
+  }
+
+  function resetProjectorDisplayCode() {
+    setProjectorDisplayCode('');
+    setProjectorCodeInput('');
+    setProjectorCodeError('');
+    setProjectorDisplayData(null);
+    setProjectorDisplayStatus('connecting');
+    const url = new URL(window.location.href);
+    url.searchParams.delete('projector');
+    url.searchParams.set('data-show', '1');
+    window.history.replaceState({}, '', url.toString());
+  }
+
   function renderProjectorDisplay() {
     const current = projectorDisplayData;
-    const statusText = projectorDisplayStatus === 'connected' ? 'AO VIVO'
+    const statusText = !projectorDisplayCode ? 'AGUARDANDO CÓDIGO'
+      : projectorDisplayStatus === 'connected' ? 'AO VIVO'
       : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
       : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
     const contentSize = current ? Math.min(5.2, Math.max(2.8, current.fontSize / 10)) : 3.4;
@@ -2652,7 +2688,27 @@ export default function App() {
         <span className="projector-screen-brand">MEU PÚLPITO</span>
         <span className="projector-screen-label">PALAVRA • FÉ • EDIFICAÇÃO</span>
       </div>
-      {current ? <section className="projector-screen-content">
+      {!projectorDisplayCode ? <section className="projector-screen-entry">
+        <div className="projector-screen-waiting-mark"><MonitorPlay size={34} /></div>
+        <span className="projector-screen-reference">TELA DE PROJEÇÃO</span>
+        <h1>Conectar ao Data Show</h1>
+        <p>Digite o código de 10 caracteres que aparece no tablet do pregador.</p>
+        <form className="projector-code-form" onSubmit={event => { event.preventDefault(); connectProjectorDisplay(); }}>
+          <input
+            aria-label="Código de conexão do MEU PÚLPITO"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={10}
+            value={projectorCodeInput}
+            onChange={event => { setProjectorCodeInput(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10)); setProjectorCodeError(''); }}
+            placeholder="DIGITE O CÓDIGO"
+          />
+          <button type="submit"><MonitorPlay size={18} /> CONECTAR</button>
+        </form>
+        {projectorCodeError && <p className="projector-code-error" role="alert">{projectorCodeError}</p>}
+        <p className="projector-screen-entry-hint">Não precisa do Holyrics. A conexão é feita diretamente pelo MEU PÚLPITO.</p>
+      </section> : current ? <section className="projector-screen-content">
         <span className="projector-screen-reference">{current.reference}</span>
         <h1>{current.title}</h1>
         <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
@@ -2664,13 +2720,14 @@ export default function App() {
         <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
         <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
         <p>{projectorDisplayStatus === 'error'
-          ? 'Não foi possível conectar ao canal de apresentação. Atualize esta página para tentar novamente.'
+          ? 'Não foi possível conectar ao canal de apresentação. Verifique a internet e tente novamente.'
           : projectorDisplayStatus === 'ended'
             ? 'O pregador encerrou esta transmissão.'
-            : 'A apresentação aparecerá aqui automaticamente assim que o pregador iniciar.'}</p>
+            : 'Código conectado. A apresentação aparecerá aqui assim que o pregador iniciar.'}</p>
       </section>}
       <div className="projector-screen-bottom">
         <span className={'projector-screen-live ' + projectorDisplayStatus}><i />{statusText}</span>
+        {projectorDisplayCode && <button type="button" onClick={resetProjectorDisplayCode}>Trocar código</button>}
         <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}><MonitorPlay size={17} /> Tela cheia</button>
       </div>
     </main>;
@@ -4106,7 +4163,7 @@ export default function App() {
     </div>;
   }
 
-  if (projectorDisplayCode) return renderProjectorDisplay();
+  if (projectorDisplayMode) return renderProjectorDisplay();
 
   if (authLoading || (authUser && accessApprovalStatus === 'checking')) {
     return <main className="auth-gate"><section className="panel form-panel"><h2>Meu Púlpito</h2><p className="muted">Verificando sua autorização de acesso...</p></section></main>;
