@@ -2501,7 +2501,7 @@ html.meu-pulpito-preach-border-alert::after {
 .reader-sticky-reference strong {
   overflow: hidden;
   color: inherit;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2555,7 +2555,7 @@ html.meu-pulpito-preach-border-alert::after {
     padding: 8px 10px;
     gap: 8px;
   }
-  .reader-sticky-reference strong { font-size: 12px; }
+  .reader-sticky-reference strong { font-size: 15px; }
   .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
   .reader-sticky-font-controls { gap: 3px; }
   .reader-sticky-font-controls .reader-font-size-button {
