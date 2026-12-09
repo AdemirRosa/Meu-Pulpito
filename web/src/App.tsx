@@ -2441,7 +2441,7 @@ export default function App() {
     }
     return null;
   }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize,
-    preachReferenceVisible, preachReferenceLabel, preachReferenceText, preachReferenceLoading, preachReferenceError]);
+    preachReferenceVisible, preachReferenceLabel, preachReferenceText, preachReferenceVerseIndex, preachReferenceLoading, preachReferenceError]);
   projectorPayloadRef.current = projectorPresentation;
 
   // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
