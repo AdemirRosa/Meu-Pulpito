@@ -3431,36 +3431,3 @@ html.meu-pulpito-preach-border-alert::after {
   .daily-verse-quote { font-size: 15px; line-height: 1.48; }
   .daily-verse-source { font-size: 8px; }
 }
-
-/* Cabeçalho persistente: mantém o usuário visível durante a rolagem.
-   O Data Show usa uma renderização separada e não recebe estas regras. */
-.app-shell .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 70;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-@media (max-width: 760px) {
-  .app-shell .topbar-actions .profile-chip {
-    width: auto;
-    min-width: 0;
-    max-width: 132px;
-    padding: 2px 8px 2px 2px;
-    gap: 6px;
-  }
-  .app-shell .topbar-actions .profile-chip-name {
-    display: inline;
-    max-width: 82px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 10px;
-  }
-  .app-shell .topbar-actions .profile-avatar {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
-  }
-}
