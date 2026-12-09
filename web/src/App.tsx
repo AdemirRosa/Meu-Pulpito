@@ -282,6 +282,7 @@ export default function App() {
   const [accessLoading, setAccessLoading] = useState(false);
   const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
+  const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
@@ -749,6 +750,17 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
   useEffect(() => {
+    const updateNetworkStatus = () => setNetworkOnline(navigator.onLine);
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+    updateNetworkStatus();
+    return () => {
+      window.removeEventListener('online', updateNetworkStatus);
+      window.removeEventListener('offline', updateNetworkStatus);
+    };
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
@@ -860,6 +872,11 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) { setSyncReady(false); return; }
+    if (!networkOnline) {
+      setSyncReady(false);
+      setCloudStatus('Sem internet. A biblioteca permanece salva neste aparelho; a nuvem será consultada quando a conexão voltar.');
+      return;
+    }
     let active = true;
     async function loadCloudBackup() {
       setCloudStatus('Buscando seus dados na nuvem...');
@@ -910,10 +927,14 @@ export default function App() {
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id]);
+  }, [authUser?.id, networkOnline]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
+    if (!networkOnline) {
+      setCloudStatus('Sem internet. Alterações guardadas neste aparelho e aguardando conexão para sincronizar.');
+      return;
+    }
     const timer = window.setTimeout(async () => {
       setCloudStatus('Sincronizando alterações...');
       const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
@@ -930,7 +951,7 @@ export default function App() {
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [authUser?.id, syncReady, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  }, [authUser?.id, syncReady, networkOnline, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
 
   useEffect(() => {
     localStorage.setItem('meu-pulpito-art-bible-version-v1', JSON.stringify(artBibleVersion));
@@ -4776,6 +4797,10 @@ export default function App() {
       setCloudStatus('Entre na sua conta para sincronizar seus dados.');
       return;
     }
+    if (!networkOnline) {
+      setCloudStatus('Sem internet. Suas alterações continuam guardadas neste aparelho e serão sincronizadas quando a conexão voltar.');
+      return;
+    }
     setCloudError('');
     setCloudStatus('Enviando seus dados para a nuvem...');
     const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
@@ -4847,9 +4872,9 @@ export default function App() {
         <span className="eyebrow">CONTA E SINCRONIZAÇÃO</span>
         <div className="cloud-status-line"><Cloud size={21} /><div><h3>{authUser ? 'Conta conectada' : 'Acesse sua biblioteca em outros dispositivos'}</h3><p className="muted">{authUser?.email || 'Crie sua conta ou entre para ativar o backup em nuvem.'}</p></div></div>
         {authLoading ? <p className="muted">Verificando sua sessão...</p> : authUser ? <>
-          <div className="cloud-sync-status"><span className={syncReady && !cloudError ? 'cloud-status-dot online' : 'cloud-status-dot'} />{cloudStatus}</div>
+          <div className="cloud-sync-status"><span className={networkOnline && syncReady && !cloudError ? 'cloud-status-dot online' : !networkOnline ? 'cloud-status-dot offline' : 'cloud-status-dot'} />{cloudStatus}</div>
           {cloudError && <p className="cloud-error">{cloudError}</p>}
-          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={() => { setSyncReady(false); setCloudStatus('Reconectando...'); void supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle().then(({data,error}) => { if(error) { setCloudError(error.message); setCloudStatus('Falha ao consultar o backup.'); } else if(data?.payload) { const cloud=data.payload as Record<string,unknown>; if(Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]); if(Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]); if(Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]); if(Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]); if(Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]); if(Array.isArray(cloud.favoriteFolders)) setFavoriteFolders(cloud.favoriteFolders as string[]); if(Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]); setSyncReady(true); setCloudStatus('Biblioteca atualizada da nuvem.'); } else { setSyncReady(true); setCloudStatus('Ainda não existe backup na nuvem.'); } }); }}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
+          <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady || !networkOnline}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={() => { setSyncReady(false); setCloudStatus('Reconectando...'); void supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle().then(({data,error}) => { if(error) { setCloudError(error.message); setCloudStatus('Falha ao consultar o backup.'); } else if(data?.payload) { const cloud=data.payload as Record<string,unknown>; if(Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]); if(Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]); if(Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]); if(Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]); if(Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]); if(Array.isArray(cloud.favoriteFolders)) setFavoriteFolders(cloud.favoriteFolders as string[]); if(Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]); setSyncReady(true); setCloudStatus('Biblioteca atualizada da nuvem.'); } else { setSyncReady(true); setCloudStatus('Ainda não existe backup na nuvem.'); } }); }} disabled={!networkOnline}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
         </> : <>
           <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com" /></label>
           <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" /></label>
