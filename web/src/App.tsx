@@ -489,6 +489,8 @@ export default function App() {
   const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
   const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
   const previousCloudPayloadJsonRef = useRef<string | null>(null);
+  const syncReadyRef = useRef(syncReady);
+  syncReadyRef.current = syncReady;
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
 
@@ -888,7 +890,7 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) { setSyncReady(false); return; }
-    if (syncReady && !localStorage.getItem(CLOUD_PENDING_SYNC_KEY)) return;
+    if (syncReadyRef.current && !localStorage.getItem(CLOUD_PENDING_SYNC_KEY)) return;
     if (!networkOnline) {
       setSyncReady(false);
       setCloudStatus('Sem internet. A biblioteca permanece salva neste aparelho; a nuvem será consultada quando a conexão voltar.');
@@ -973,7 +975,7 @@ export default function App() {
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id, networkOnline, cloudRetryTick, syncReady]);
+  }, [authUser?.id, networkOnline, cloudRetryTick]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
