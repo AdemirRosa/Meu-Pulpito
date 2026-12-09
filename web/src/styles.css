@@ -3242,3 +3242,14 @@ html.meu-pulpito-preach-border-alert::after {
   .projector-screen-local-pairing { gap: 12px; }
   .projector-screen-pairing-qr { width: min(48vw, 280px); }
 }
+
+
+/* Indicação visual discreta durante a tentativa de reconexão. */
+.projector-screen-live.reconnecting > i,
+.projector-connect-status.reconnecting > span {
+  animation: projector-reconnecting-pulse 1.25s ease-in-out infinite;
+}
+@keyframes projector-reconnecting-pulse {
+  0%, 100% { opacity: .45; transform: scale(.82); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
