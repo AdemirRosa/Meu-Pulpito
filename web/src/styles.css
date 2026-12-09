@@ -2546,6 +2546,29 @@ html.meu-pulpito-preach-border-alert::after {
   .reader-sticky-reference {
     top: calc(104px + env(safe-area-inset-top, 0px));
     z-index: 51;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "book controls"
+      "chapter verse";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 8px;
+  }
+  .reader-sticky-reference > span:first-child {
+    grid-area: book;
+    min-width: 0;
+  }
+  .reader-sticky-reference > span:nth-child(2) {
+    grid-area: chapter;
+  }
+  .reader-sticky-reference > span:nth-child(3) {
+    grid-area: verse;
+  }
+  .reader-sticky-font-controls {
+    grid-area: controls;
+    justify-self: end;
+    align-self: center;
   }
 }
 @media (max-width: 760px) {
