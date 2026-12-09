@@ -346,8 +346,9 @@ export default function App() {
   const [newFavoriteFolder, setNewFavoriteFolder] = useState('');
   const [shareFavoriteId, setShareFavoriteId] = useState('');
   const [shareChurchName, setShareChurchName] = useState('');
-  const [shareTheme, setShareTheme] = useState('oliva');
+  const [shareTheme, setShareTheme] = useState('preto-dourado');
   const [shareImageData, setShareImageData] = useState('');
+  const [shareImageError, setShareImageError] = useState('');
   const [artTitle, setArtTitle] = useState('Uma palavra para o seu coração');
   const [artSubtitle, setArtSubtitle] = useState('');
   const [artReference, setArtReference] = useState('');
@@ -3089,101 +3090,124 @@ export default function App() {
   }
 
   function generateFavoriteShareImage(item: BibleFavorite) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1080;
-    canvas.height = 1350;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      window.alert('Não foi possível preparar a imagem neste dispositivo.');
+    setShareImageError('');
+    if (!item.text?.trim()) {
+      setShareImageData('');
+      setShareImageError('Este favorito não possui texto para montar a arte.');
       return;
     }
-    const palettes: Record<string, { top: string; bottom: string; accent: string; text: string; muted: string }> = {
-      oliva: { top: '#172d27', bottom: '#526b50', accent: '#d8c58b', text: '#fffdf5', muted: '#e4e8d9' },
-      amanhecer: { top: '#f3d8bd', bottom: '#b86f60', accent: '#fff4d9', text: '#382b2a', muted: '#604744' },
-      azul: { top: '#142b49', bottom: '#47718a', accent: '#e8c98a', text: '#fffdf7', muted: '#dce8ef' },
-      papel: { top: '#f5efdf', bottom: '#e4d6b9', accent: '#92784e', text: '#342f27', muted: '#655b4c' }
-    };
-    const palette = palettes[shareTheme] || palettes.oliva;
-    const gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
-    gradient.addColorStop(0, palette.top);
-    gradient.addColorStop(1, palette.bottom);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 1080, 1350);
-    ctx.globalAlpha = 0.12;
-    ctx.strokeStyle = palette.accent;
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i += 1) {
-      ctx.beginPath();
-      ctx.arc(930, 170, 70 + i * 34, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.arc(100, 1190, 170, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = palette.accent;
-    ctx.fillRect(92, 104, 78, 5);
-    ctx.font = '600 26px Arial, sans-serif';
-    ctx.letterSpacing = '5px';
-    ctx.fillText('MEU PÚLPITO', 92, 165);
-    ctx.letterSpacing = '0px';
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1350;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('O navegador não disponibilizou o recurso de desenho.');
 
-    const maxWidth = 880;
-    const words = item.text.trim().split(/\s+/);
-    let fontSize = 62;
-    let lines: string[] = [];
-    const wrap = (size: number) => {
-      ctx.font = '500 ' + size + 'px Georgia, serif';
-      const result: string[] = [];
-      let line = '';
-      for (const word of words) {
-        const candidate = line ? line + ' ' + word : word;
-        if (ctx.measureText(candidate).width > maxWidth && line) {
-          result.push(line);
-          line = word;
-        } else line = candidate;
+      const palettes: Record<string, { top: string; bottom: string; accent: string; text: string; muted: string }> = {
+        'preto-dourado': { top: '#050505', bottom: '#17130a', accent: '#d4af37', text: '#fff9e8', muted: '#e7d7a5' },
+        oliva: { top: '#172d27', bottom: '#526b50', accent: '#d8c58b', text: '#fffdf5', muted: '#e4e8d9' },
+        amanhecer: { top: '#f3d8bd', bottom: '#b86f60', accent: '#fff4d9', text: '#382b2a', muted: '#604744' },
+        azul: { top: '#142b49', bottom: '#47718a', accent: '#e8c98a', text: '#fffdf7', muted: '#dce8ef' },
+        papel: { top: '#f5efdf', bottom: '#e4d6b9', accent: '#92784e', text: '#342f27', muted: '#655b4c' }
+      };
+      const palette = palettes[shareTheme] || palettes['preto-dourado'];
+      const gradient = ctx.createLinearGradient(0, 0, 1080, 1350);
+      gradient.addColorStop(0, palette.top);
+      gradient.addColorStop(1, palette.bottom);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      // Moldura dupla e detalhes dourados para uma composição mais refinada.
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.72;
+      ctx.strokeRect(42, 42, 996, 1266);
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.3;
+      ctx.strokeRect(58, 58, 964, 1234);
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 7; i += 1) {
+        ctx.beginPath();
+        ctx.arc(920, 190, 68 + i * 35, 0, Math.PI * 2);
+        ctx.stroke();
       }
-      if (line) result.push(line);
-      return result;
-    };
-    lines = wrap(fontSize);
-    while (lines.length * fontSize * 1.38 > 690 && fontSize > 38) {
-      fontSize -= 2;
-      lines = wrap(fontSize);
-    }
-    const lineHeight = fontSize * 1.38;
-    const totalHeight = lines.length * lineHeight;
-    let y = 620 - totalHeight / 2;
-    ctx.fillStyle = palette.text;
-    ctx.font = '500 ' + fontSize + 'px Georgia, serif';
-    ctx.textAlign = 'center';
-    for (const line of lines) {
-      ctx.fillText(line, 540, y, maxWidth);
-      y += lineHeight;
-    }
-    ctx.textAlign = 'left';
-    ctx.fillStyle = palette.accent;
-    ctx.fillRect(430, Math.min(1030, y + 34), 220, 3);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = palette.text;
-    ctx.font = '700 38px Arial, sans-serif';
-    ctx.fillText(item.reference, 540, Math.min(1100, y + 105));
-    ctx.fillStyle = palette.muted;
-    ctx.font = '24px Arial, sans-serif';
-    ctx.fillText(item.versionName, 540, Math.min(1150, y + 150));
-    if (shareChurchName.trim()) {
+      ctx.beginPath();
+      ctx.arc(120, 1160, 155, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(92, 112, 90, 4);
+      ctx.textAlign = 'center';
       ctx.fillStyle = palette.text;
-      ctx.font = '600 26px Arial, sans-serif';
-      ctx.fillText(shareChurchName.trim().toLocaleUpperCase('pt-BR'), 540, 1230, 880);
-    } else {
+      ctx.font = '700 28px Arial, sans-serif';
+      ctx.fillText('MEU PÚLPITO', 540, 166);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(460, 202, 160, 3);
+
+      const maxWidth = 860;
+      const words = item.text.trim().split(/\\s+/);
+      let fontSize = 62;
+      const wrap = (size: number) => {
+        ctx.font = '500 ' + size + 'px Georgia, serif';
+        const result: string[] = [];
+        let line = '';
+        for (const word of words) {
+          const candidate = line ? line + ' ' + word : word;
+          if (ctx.measureText(candidate).width > maxWidth && line) {
+            result.push(line);
+            line = word;
+          } else {
+            line = candidate;
+          }
+        }
+        if (line) result.push(line);
+        return result;
+      };
+      let lines = wrap(fontSize);
+      while (lines.length * fontSize * 1.34 > 650 && fontSize > 36) {
+        fontSize -= 2;
+        lines = wrap(fontSize);
+      }
+      const lineHeight = fontSize * 1.34;
+      const totalHeight = lines.length * lineHeight;
+      let y = 650 - totalHeight / 2;
+      ctx.fillStyle = palette.text;
+      ctx.font = '500 ' + fontSize + 'px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      for (const line of lines) {
+        ctx.fillText(line, 540, y, maxWidth);
+        y += lineHeight;
+      }
+
+      const referenceY = Math.min(1090, Math.max(1010, y + 62));
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(430, referenceY - 42, 220, 3);
+      ctx.fillStyle = palette.text;
+      ctx.font = '700 38px Arial, sans-serif';
+      ctx.fillText(item.reference, 540, referenceY + 12, 860);
       ctx.fillStyle = palette.muted;
-      ctx.font = '22px Arial, sans-serif';
-      ctx.fillText('COMPARTILHE A PALAVRA', 540, 1230);
+      ctx.font = '24px Arial, sans-serif';
+      ctx.fillText(item.versionName, 540, referenceY + 58, 860);
+
+      ctx.fillStyle = palette.muted;
+      ctx.font = '600 22px Arial, sans-serif';
+      const footer = shareChurchName.trim()
+        ? shareChurchName.trim().toLocaleUpperCase('pt-BR')
+        : 'COMPARTILHE A PALAVRA';
+      ctx.fillText(footer, 540, 1235, 860);
+      ctx.fillStyle = palette.accent;
+      ctx.fillRect(92, 1274, 896, 2);
+
+      const imageData = canvas.toDataURL('image/png');
+      if (!imageData || imageData === 'data:,') throw new Error('A imagem não pôde ser finalizada.');
+      setShareImageData(imageData);
+    } catch {
+      setShareImageData('');
+      setShareImageError('Não foi possível gerar a arte neste dispositivo. Tente novamente ou use outro navegador.');
     }
-    ctx.textAlign = 'left';
-    ctx.fillStyle = palette.accent;
-    ctx.fillRect(92, 1280, 896, 2);
-    setShareImageData(canvas.toDataURL('image/png'));
   }
 
   function downloadFavoriteShareImage() {
@@ -3633,14 +3657,15 @@ export default function App() {
           <div className="favorite-verse-head"><strong>{item.reference}</strong><span className="category-pill">{item.versionName}</span></div>
           <p>{item.text}</p>
           <div className="favorite-verse-foot"><small>{item.version}</small><label className="favorite-move-label">Pasta<select aria-label={'Mover ' + item.reference + ' para uma pasta'} value={item.folder || 'Geral'} onChange={e => setFavoriteVerses(current => current.map(v => v.id === item.id ? { ...v, folder: e.target.value } : v))}>{favoriteFolders.map(folder => <option value={folder} key={folder}>{folder}</option>)}</select></label><button className="text-link" onClick={() => openFavoriteInReader(item)}>Abrir no leitor <ChevronRight size={14} /></button><button className="icon-button danger-icon" onClick={() => setFavoriteVerses(current => current.filter(v => v.id !== item.id))} aria-label="Remover favorito"><Trash2 size={16} /></button></div>
-          <div className="favorite-share-actions"><button className="text-link" onClick={() => { setShareFavoriteId(item.id); setShareImageData(''); }}><Sparkles size={14} /> Criar arte</button></div>
+          <div className="favorite-share-actions"><button className="text-link" onClick={() => { setShareFavoriteId(item.id); setShareImageData(''); setShareImageError(''); generateFavoriteShareImage(item); }}><Sparkles size={14} /> Criar arte</button></div>
           {item.copyright && <small className="favorite-copyright">{item.copyright}</small>}
         </article>)}
         {shareFavoriteId && favoriteVerses.some(item => item.id === shareFavoriteId) && <section className="panel form-panel favorite-share-panel">
           <div className="section-heading"><div><span className="eyebrow">ARTE PARA COMPARTILHAR</span><h3>Personalize seu versículo</h3></div><button className="icon-button" onClick={() => { setShareFavoriteId(''); setShareImageData(''); }} aria-label="Fechar criador de arte"><X size={18} /></button></div>
-          <label className="field-label">Nome da igreja (opcional)<input value={shareChurchName} onChange={e => { setShareChurchName(e.target.value); setShareImageData(''); }} placeholder="Ex.: Igreja Universal Catu III" /></label>
-          <label className="field-label">Estilo do fundo<select value={shareTheme} onChange={e => { setShareTheme(e.target.value); setShareImageData(''); }}><option value="oliva">Verde oliva elegante</option><option value="amanhecer">Amanhecer suave</option><option value="azul">Azul profundo</option><option value="papel">Papel clássico</option></select></label>
-          <Button onClick={() => { const item = favoriteVerses.find(value => value.id === shareFavoriteId); if (item) generateFavoriteShareImage(item); }}><Sparkles size={16} /> Gerar imagem</Button>
+          <label className="field-label">Nome da igreja (opcional)<input value={shareChurchName} onChange={e => { setShareChurchName(e.target.value); setShareImageData(''); setShareImageError(''); }} placeholder="Ex.: Igreja Universal Catu III" /></label>
+          <label className="field-label">Estilo do fundo<select value={shareTheme} onChange={e => { setShareTheme(e.target.value); setShareImageData(''); setShareImageError(''); }}><option value="preto-dourado">Preto e dourado</option><option value="oliva">Verde oliva elegante</option><option value="amanhecer">Amanhecer suave</option><option value="azul">Azul profundo</option><option value="papel">Papel clássico</option></select></label>
+          <Button onClick={() => { const item = favoriteVerses.find(value => value.id === shareFavoriteId); if (item) generateFavoriteShareImage(item); }}><Sparkles size={16} /> {shareImageData ? 'Gerar novamente' : 'Gerar imagem'}</Button>
+          {shareImageError && <p className="favorite-share-error" role="alert">{shareImageError}</p>}
           {shareImageData && <div className="favorite-share-preview"><img src={shareImageData} alt="Prévia da arte do versículo" /><div className="settings-actions"><Button onClick={downloadFavoriteShareImage}><Download size={16} /> Baixar PNG</Button><Button variant="secondary" onClick={() => void shareFavoriteImage()}><Upload size={16} /> Compartilhar</Button></div></div>}
         </section>}
       </section>
