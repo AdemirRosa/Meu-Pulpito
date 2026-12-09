@@ -2541,6 +2541,35 @@ html.meu-pulpito-preach-border-alert::after {
   opacity: .42;
   cursor: not-allowed;
 }
+.reader-sticky-verse-info {
+  flex: 0 0 auto;
+}
+.reader-sticky-verse-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.reader-sticky-version-switch {
+  width: 158px;
+  max-width: 158px;
+  min-width: 118px;
+  height: 29px;
+  min-height: 29px;
+  padding: 3px 24px 3px 8px;
+  border: 1px solid rgba(196, 157, 82, .55);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .08);
+  color: #f5f0e5;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+.reader-sticky-version-switch option {
+  color: #20242b;
+  background: #fff;
+}
 /* Mantém a referência logo abaixo do cabeçalho compacto em tablets e celulares. */
 @media (max-width: 1050px) {
   .reader-sticky-reference {
@@ -2600,6 +2629,16 @@ html.meu-pulpito-preach-border-alert::after {
     font-size: 10px;
   }
   .reader-sticky-font-size { min-width: 25px; font-size: 9px; }
+  .reader-sticky-verse-row { gap: 6px; }
+  .reader-sticky-version-switch {
+    width: min(138px, 38vw);
+    max-width: 138px;
+    min-width: 112px;
+    height: 27px;
+    min-height: 27px;
+    padding: 2px 20px 2px 6px;
+    font-size: 9px;
+  }
 }
 .reader-chapter-nav-bottom {
   justify-content: space-between;
