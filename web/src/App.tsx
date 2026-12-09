@@ -24,6 +24,7 @@ type ProjectorPresentation = {
   mode: 'preach' | 'slides';
   messageTitle: string;
   reference: string;
+  referenceVisible: boolean;
   title: string;
   text: string;
   index: number;
@@ -412,6 +413,7 @@ export default function App() {
   const [secondsLeft, setSecondsLeft] = useState(30 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
   const [sectionIndex, setSectionIndex] = useState(0);
+  const [preachReferenceVisible, setPreachReferenceVisible] = useState(false);
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -1290,7 +1292,7 @@ export default function App() {
   function beginPreaching(id: string) {
     const item = messages.find(message => message.id === id);
     if (!item) return;
-    setActiveMessageId(id); setSectionIndex(0); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
+    setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
   }
   function beginSlides(id: string) { setActiveMessageId(id); setSlideIndex(0); setPage('slides'); }
   function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); setFiredTimerAlerts([]); }
@@ -2271,16 +2273,16 @@ export default function App() {
       const index = Math.min(sectionIndex, sections.length - 1);
       const current = sections[index];
       return { mode: 'preach', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
+        referenceVisible: preachReferenceVisible, title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
     }
     if (page === 'slides' && slideItems.length) {
       const index = Math.min(slideIndex, slideItems.length - 1);
       const current = slideItems[index];
       return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
+        referenceVisible: true, title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
     }
     return null;
-  }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize]);
+  }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize, preachReferenceVisible]);
   projectorPayloadRef.current = projectorPresentation;
 
   // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
@@ -2715,7 +2717,7 @@ export default function App() {
       : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
       : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
     const contentSize = current ? Math.min(5.2, Math.max(2.8, current.fontSize / 10)) : 3.4;
-    return <main className="projector-screen" aria-live="polite">
+    return <main className={'projector-screen' + (current?.mode === 'preach' ? ' projector-screen-preach-only' : '')} aria-live="polite">
       <div className="projector-screen-top">
         <span className="projector-screen-brand">MEU PÚLPITO</span>
         <span className="projector-screen-label">PALAVRA • FÉ • EDIFICAÇÃO</span>
@@ -2740,14 +2742,19 @@ export default function App() {
         </form>
         {projectorCodeError && <p className="projector-code-error" role="alert">{projectorCodeError}</p>}
         <p className="projector-screen-entry-hint">Não precisa do Holyrics. A conexão é feita diretamente pelo MEU PÚLPITO.</p>
-      </section> : current ? <section className="projector-screen-content">
-        <span className="projector-screen-reference">{current.reference}</span>
-        <h1>{current.title}</h1>
-        <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
-        <div className="projector-screen-footer">
-          <span>{current.messageTitle}</span>
-          <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
-        </div>
+      </section> : current ? <section className={'projector-screen-content' + (current.mode === 'preach' ? ' projector-screen-preach-content' : '')}>
+        {current.mode === 'preach' ? <>
+          {current.referenceVisible && current.reference && <span className="projector-screen-reference">{current.reference}</span>}
+          <h1>{current.title}</h1>
+        </> : <>
+          <span className="projector-screen-reference">{current.reference}</span>
+          <h1>{current.title}</h1>
+          <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
+          <div className="projector-screen-footer">
+            <span>{current.messageTitle}</span>
+            <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
+          </div>
+        </>}
       </section> : <section className="projector-screen-waiting">
         <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
         <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
@@ -2773,7 +2780,12 @@ export default function App() {
       {renderProjectorConnectionPanel()}
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
-        <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
+        <div className="preach-message-title">
+          {activeMessage.reference.trim() && <button type="button" className="preach-reference-toggle" aria-expanded={preachReferenceVisible} onClick={() => setPreachReferenceVisible(value => !value)}>
+            <BookOpen size={14} /> {preachReferenceVisible ? activeMessage.reference : 'Mostrar referência bíblica'}
+          </button>}
+          <h2>{activeMessage.title}</h2>
+        </div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
         <nav className="preach-section-nav" aria-label="Navegação rápida da pregação">
           {sections.map((section, index) => <button className={index > 0 ? 'preach-topic-nav-item' : undefined} key={index} type="button" onClick={() => { setSectionIndex(index); document.getElementById('preach-section-' + index)?.scrollIntoView({behavior:'smooth',block:'start'}); }}>{String(index + 1).padStart(2,'0')} · {section.title}</button>)}
