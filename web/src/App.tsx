@@ -1308,9 +1308,9 @@ export default function App() {
     setPreachReferenceLoading(true);
     setPreachReferenceError('');
     try {
-      const pasted = activeMessage.reference.trim().replace(/\\s+/g, ' ');
-      const referenceOnly = pasted.split(/\\s+[—–]\\s+/)[0].trim().replace(/[–—]/g, '-');
-      const parsed = referenceOnly.match(/^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/);
+      const pasted = activeMessage.reference.trim().replace(/\s+/g, ' ');
+      const referenceOnly = pasted.split(/\s+[—–]\s+/)[0].trim().replace(/[–—]/g, '-');
+      const parsed = referenceOnly.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
       if (!parsed) throw new Error('Não consegui identificar a referência. Use, por exemplo, João 3:16 ou Marcos 4:35-41.');
       const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
       const normalizeBook = (value: string) => normalizeBibleSearchText(value).replace(/[^a-z0-9]/g, '');
@@ -1323,6 +1323,9 @@ export default function App() {
       const chapter = Number(chapterText);
       const verseStart = verseStartText ? Number(verseStartText) : null;
       const verseEnd = verseEndText ? Number(verseEndText) : verseStart;
+      if (!Number.isInteger(chapter) || chapter < 1) throw new Error('Informe um capítulo bíblico válido.');
+      if (verseStart !== null && (!Number.isInteger(verseStart) || verseStart < 1)) throw new Error('Informe um versículo inicial válido.');
+      if (verseEnd !== null && (!Number.isInteger(verseEnd) || verseEnd < (verseStart ?? 1))) throw new Error('O intervalo de versículos informado não é válido.');
 
       const localVersion = OFFLINE_BIBLE_FILES.find(version => version.id === readerVersion);
       let verseLines: string[] = [];
@@ -1391,7 +1394,7 @@ export default function App() {
         }
       }
       if (!verseLines.length) throw new Error('O texto completo desta referência não está disponível na tradução selecionada.');
-      setPreachReferenceText(verseLines.join('\\n'));
+      setPreachReferenceText(verseLines.join('\n'));
     } catch (error) {
       setPreachReferenceText('');
       setPreachReferenceError(error instanceof Error ? error.message : 'Não foi possível carregar o texto bíblico.');
@@ -2908,7 +2911,7 @@ export default function App() {
           {preachReferenceVisible && <div className="preach-reference-expanded" aria-live="polite">
             {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
               : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
-              : preachReferenceText.split('\\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
+              : preachReferenceText.split('\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
           </div>}
           <h2>{activeMessage.title}</h2>
         </div>
