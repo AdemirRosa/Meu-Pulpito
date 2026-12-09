@@ -493,7 +493,10 @@ export default function App() {
       controls = nextControls;
       if (cancelled) nextControls.stop();
     }).catch(error => {
-      if (!cancelled) setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível acessar a câmera. Verifique a permissão do navegador.');
+      if (!cancelled) {
+        setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível acessar a câmera. Verifique a permissão do navegador.');
+        setProjectorQrScanPurpose(null);
+      }
     });
     return () => {
       cancelled = true;
@@ -2870,6 +2873,7 @@ export default function App() {
 
   function stopProjectorSession() {
     // O efeito do canal envia o encerramento antes de desconectar o telão.
+    if (projectorLocalMode) stopLocalProjectorConnection();
     setProjectorRoomCode('');
     setProjectorRoomStatus('idle');
     setProjectorCopyNotice('');
