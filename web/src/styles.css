@@ -2908,3 +2908,43 @@ html.meu-pulpito-preach-border-alert::after {
   .projector-screen-content { gap:20px; }
   .projector-screen-footer { align-items:flex-start; flex-direction:column; }
 }
+
+/* Entrada por código para a tela independente do Data Show. */
+.projector-screen-entry {
+  position:relative; z-index:1; width:min(100%,760px); margin:auto; padding:38px 24px;
+  display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px;
+}
+.projector-screen-entry h1 {
+  margin:0; color:#f1d99f; font:700 clamp(32px,5vw,62px)/1.12 Georgia,"Times New Roman",serif;
+}
+.projector-screen-entry > p {
+  max-width:620px; margin:0; color:rgba(255,255,255,.72);
+  font-size:clamp(14px,1.6vw,19px); line-height:1.6;
+}
+.projector-code-form {
+  width:min(100%,520px); display:flex; flex-direction:column; gap:13px; margin-top:8px;
+}
+.projector-code-form input {
+  width:100%; min-height:70px; box-sizing:border-box; border:1px solid rgba(213,177,99,.55);
+  border-radius:13px; padding:12px 18px; outline:none; text-align:center;
+  background:#111216; color:#ffe7a6; font:800 clamp(23px,4vw,34px)/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.2em; text-transform:uppercase;
+}
+.projector-code-form input:focus {
+  border-color:#e4c77d; box-shadow:0 0 0 3px rgba(213,177,99,.14);
+}
+.projector-code-form input::placeholder {
+  color:rgba(238,225,194,.35); font-size:.65em; letter-spacing:.12em;
+}
+.projector-code-form button {
+  min-height:58px; display:flex; align-items:center; justify-content:center; gap:10px;
+  border:0; border-radius:12px; background:#e9c400; color:#101010;
+  font:800 15px/1 ui-sans-serif,system-ui,sans-serif; letter-spacing:.08em; cursor:pointer;
+  box-shadow:0 8px 24px rgba(220,185,0,.16);
+}
+.projector-code-error { color:#ff9999 !important; font-size:13px !important; }
+.projector-screen-entry-hint { color:rgba(222,194,128,.7) !important; font-size:12px !important; }
+@media (max-width:760px) {
+  .projector-screen-entry { padding:26px 10px; }
+  .projector-code-form input { min-height:62px; }
+}
