@@ -3022,3 +3022,17 @@ html.meu-pulpito-preach-border-alert::after {
   .preach-reference-expanded { padding:14px 15px; }
   .preach-topic-verse-toggle { width:100%; }
 }
+
+
+/* Data Show: paleta de alto contraste para projetores com baixa luminosidade. */
+.projector-screen { background: #071426; color: #ffffff; }
+.projector-screen::before { border-color: rgba(236, 202, 119, .62); }
+.projector-screen-content h1, .projector-screen-waiting h1, .projector-screen-entry h1 { color: #ffffff; text-shadow: none; }
+.projector-screen-reference, .projector-screen-reference-panel .projector-screen-reference { color: #ffdf83; }
+.projector-screen-reference-panel { background: #0b1b31; border-color: #d8b96c; box-shadow: none; }
+.projector-screen-reference-panel > p, .projector-screen-reference-panel > p:not(.projector-screen-reference-text) { color: #ffffff; font-weight: 600; }
+.projector-screen-verse-counter { color: #ffdf83; font-size: clamp(12px, 1.2vw, 17px); font-weight: 800; letter-spacing: .14em; }
+.preach-reference-verse-controls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; margin:12px auto 2px; }
+.preach-reference-verse-controls > span { color:#e7c979; font-size:12px; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
+.preach-reference-verse-controls .button { min-height:36px; padding:8px 12px; font-size:12px; }
+@media (max-width:540px) { .preach-reference-verse-controls { gap:7px; } .preach-reference-verse-controls .button { min-height:34px; padding:7px 9px; } }
