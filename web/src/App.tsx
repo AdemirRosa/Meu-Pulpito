@@ -461,6 +461,9 @@ export default function App() {
   const [verseNote, setVerseNote] = useState('');
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+  useEffect(() => {
+    if (projectorDisplayMode) enterProjectorFullscreen();
+  }, [projectorDisplayMode, projectorDisplayCode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
@@ -2870,7 +2873,14 @@ export default function App() {
     </section>;
   }
 
+  function enterProjectorFullscreen() {
+    if (document.fullscreenElement) return;
+    const request = document.documentElement.requestFullscreen;
+    if (request) void request.call(document.documentElement).catch(() => {});
+  }
+
   function connectProjectorDisplay() {
+    enterProjectorFullscreen();
     const code = projectorCodeInput.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
     if (code.length !== 10) {
       setProjectorCodeError('Digite o código completo de 10 caracteres exibido no tablet.');
@@ -2905,7 +2915,7 @@ export default function App() {
       : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
       : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
     const contentSize = current ? Math.min(5.2, Math.max(2.8, current.fontSize / 10)) : 3.4;
-    return <main className={'projector-screen' + (current?.mode === 'preach' ? ' projector-screen-preach-only' : '')} aria-live="polite">
+    return <main className={'projector-screen' + (current?.mode === 'preach' ? ' projector-screen-preach-only' : '')} onPointerDownCapture={enterProjectorFullscreen} aria-live="polite">
       <div className="projector-screen-top">
         <span className="projector-screen-brand">MEU PÚLPITO</span>
         <span className="projector-screen-label">PALAVRA • FÉ • EDIFICAÇÃO</span>
@@ -2963,8 +2973,7 @@ export default function App() {
       </section>}
       <div className="projector-screen-bottom">
         <span className={'projector-screen-live ' + projectorDisplayStatus}><i />{statusText}</span>
-        {projectorDisplayCode && <button type="button" onClick={resetProjectorDisplayCode}>Trocar código</button>}
-        <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}><MonitorPlay size={17} /> Tela cheia</button>
+        {projectorDisplayCode && <button className="projector-change-code" type="button" onClick={resetProjectorDisplayCode}>Trocar código</button>}
       </div>
     </main>;
   }
