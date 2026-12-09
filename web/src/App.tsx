@@ -459,7 +459,7 @@ export default function App() {
   const [projectorCodeError, setProjectorCodeError] = useState('');
   const projectorDisplayMode = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    const isDedicatedProjectorPath = window.location.pathname.replace(/\\/+$/, '').endsWith('/projetor');
+    const isDedicatedProjectorPath = window.location.pathname.replace(/\/+$/, '').endsWith('/projetor');
     return params.has('data-show') || params.has('projector') || isDedicatedProjectorPath;
   }, []);
   const [eventTitle, setEventTitle] = useState('');
