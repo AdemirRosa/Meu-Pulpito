@@ -973,7 +973,7 @@ export default function App() {
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id, networkOnline, cloudRetryTick]);
+  }, [authUser?.id, networkOnline, cloudRetryTick, syncReady]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
