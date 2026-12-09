@@ -20,6 +20,16 @@ type Message = {
   id: string; title: string; reference: string; date: string; category: string; folder?: string;
   introduction: string; topics: Topic[]; conclusion: string; notes: string; updatedAt: string;
 };
+type ProjectorPresentation = {
+  mode: 'preach' | 'slides';
+  messageTitle: string;
+  reference: string;
+  title: string;
+  text: string;
+  index: number;
+  total: number;
+  fontSize: number;
+};
 type AgendaEvent = { id: string; title: string; date: string; time: string; place: string; messageId: string };
 type PreachingRecord = { id: string; messageId: string; title: string; reference: string; date: string; place: string; notes: string };
 type Note = { id: string; title: string; content: string; updatedAt: string };
@@ -405,6 +415,17 @@ export default function App() {
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [projectorRoomCode, setProjectorRoomCode] = useState('');
+  const [projectorRoomStatus, setProjectorRoomStatus] = useState<'idle' | 'connecting' | 'waiting' | 'connected' | 'error'>('idle');
+  const [projectorCopyNotice, setProjectorCopyNotice] = useState('');
+  const [projectorDisplayData, setProjectorDisplayData] = useState<ProjectorPresentation | null>(null);
+  const [projectorDisplayStatus, setProjectorDisplayStatus] = useState<'connecting' | 'waiting' | 'connected' | 'ended' | 'error'>('connecting');
+  const projectorChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const projectorPayloadRef = useRef<ProjectorPresentation | null>(null);
+  const projectorDisplayCode = useMemo(() => {
+    const raw = new URLSearchParams(window.location.search).get('projector') || '';
+    return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  }, []);
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState(today());
   const [eventTime, setEventTime] = useState('');
@@ -1234,6 +1255,7 @@ export default function App() {
   };
 
   function navigateToPage(nextPage: Page) {
+    if (nextPage !== 'preach' && nextPage !== 'slides') stopProjectorSession();
     setPage(nextPage);
     if (nextPage === 'home') {
       window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -2225,20 +2247,122 @@ export default function App() {
     setVerseRef(''); setVerseText(''); setVerseNote('');
   }
 
-  const sections = activeMessage ? [
+  const sections = useMemo(() => activeMessage ? [
     { title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
     ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', text: [topic.verse, topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
     { title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
-  ] : [];
-  const slideItems = activeMessage ? [
+  ] : [], [activeMessage]);
+  const slideItems = useMemo(() => activeMessage ? [
     { title: activeMessage.title, text: activeMessage.reference },
     { title: 'Introdução', text: activeMessage.introduction },
     ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', text: [topic.verse, topic.explanation, topic.application].filter(Boolean).join('\n\n') })),
     { title: 'Conclusão', text: activeMessage.conclusion }
-  ] : [];
+  ] : [], [activeMessage]);
+  const projectorPresentation = useMemo<ProjectorPresentation | null>(() => {
+    if (!activeMessage) return null;
+    if (page === 'preach' && sections.length) {
+      const index = Math.min(sectionIndex, sections.length - 1);
+      const current = sections[index];
+      return { mode: 'preach', messageTitle: activeMessage.title, reference: activeMessage.reference,
+        title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
+    }
+    if (page === 'slides' && slideItems.length) {
+      const index = Math.min(slideIndex, slideItems.length - 1);
+      const current = slideItems[index];
+      return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
+        title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
+    }
+    return null;
+  }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize]);
+  projectorPayloadRef.current = projectorPresentation;
   const timerPercent = duration > 0 ? secondsLeft / (duration * 60) : 1;
   const timerTone = timerPercent <= 0.2 ? 'timer-danger' : timerPercent <= 0.5 ? 'timer-warning' : 'timer-normal';
   const timerLabel = String(Math.floor(secondsLeft / 60)).padStart(2, '0') + ':' + String(secondsLeft % 60).padStart(2, '0');
+
+  useEffect(() => {
+    if (!projectorRoomCode || (page !== 'preach' && page !== 'slides')) return;
+    let active = true;
+    const channel = supabase.channel('meu-pulpito-projector-' + projectorRoomCode, {
+      config: { broadcast: { self: false }, presence: { key: 'controller' } }
+    });
+    projectorChannelRef.current = channel;
+    const sendCurrentPresentation = () => {
+      const payload = projectorPayloadRef.current;
+      if (payload) void channel.send({ type: 'broadcast', event: 'presentation_state', payload });
+    };
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        const presence = channel.presenceState() as Record<string, Array<{ role?: string }>>;
+        const displayConnected = Object.values(presence).some(entries => entries.some(entry => entry.role === 'display'));
+        if (active) setProjectorRoomStatus(displayConnected ? 'connected' : 'waiting');
+        if (displayConnected) sendCurrentPresentation();
+      })
+      .on('broadcast', { event: 'display_ready' }, sendCurrentPresentation)
+      .subscribe(async status => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') {
+          setProjectorRoomStatus('waiting');
+          await channel.track({ role: 'controller' });
+          sendCurrentPresentation();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setProjectorRoomStatus('error');
+        }
+      });
+    return () => {
+      active = false;
+      if (projectorChannelRef.current === channel) projectorChannelRef.current = null;
+      void channel.untrack();
+      void supabase.removeChannel(channel);
+    };
+  }, [projectorRoomCode, page]);
+
+  useEffect(() => {
+    if (!projectorRoomCode || !projectorPresentation || projectorRoomStatus === 'connecting' || projectorRoomStatus === 'error') return;
+    const channel = projectorChannelRef.current;
+    if (channel) void channel.send({ type: 'broadcast', event: 'presentation_state', payload: projectorPresentation });
+  }, [projectorRoomCode, projectorPresentation, projectorRoomStatus]);
+
+  useEffect(() => {
+    if (!projectorDisplayCode) return;
+    let active = true;
+    const channel = supabase.channel('meu-pulpito-projector-' + projectorDisplayCode, {
+      config: { broadcast: { self: false }, presence: { key: 'display' } }
+    });
+    channel
+      .on('broadcast', { event: 'presentation_state' }, ({ payload }) => {
+        const next = payload as ProjectorPresentation;
+        if (!active || !next || typeof next.title !== 'string' || typeof next.text !== 'string') return;
+        setProjectorDisplayData(next);
+        setProjectorDisplayStatus('connected');
+      })
+      .on('broadcast', { event: 'presentation_end' }, () => {
+        if (!active) return;
+        setProjectorDisplayData(null);
+        setProjectorDisplayStatus('ended');
+      })
+      .on('presence', { event: 'sync' }, () => {
+        const presence = channel.presenceState() as Record<string, Array<{ role?: string }>>;
+        const controllerConnected = Object.values(presence).some(entries => entries.some(entry => entry.role === 'controller'));
+        if (active && !controllerConnected) {
+          setProjectorDisplayStatus(previous => previous === 'connected' ? 'waiting' : previous);
+        }
+      })
+      .subscribe(async status => {
+        if (!active) return;
+        if (status === 'SUBSCRIBED') {
+          setProjectorDisplayStatus('waiting');
+          await channel.track({ role: 'display' });
+          await channel.send({ type: 'broadcast', event: 'display_ready', payload: { role: 'display' } });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setProjectorDisplayStatus('error');
+        }
+      });
+    return () => {
+      active = false;
+      void channel.untrack();
+      void supabase.removeChannel(channel);
+    };
+  }, [projectorDisplayCode]);
 
   function exportAnnualPreachingReport(year: string) {
     const records = preachingHistory.filter(item => item.date.startsWith(year)).sort((a,b) => a.date.localeCompare(b.date));
@@ -2445,11 +2569,120 @@ export default function App() {
     </div>;
   }
 
+  function startProjectorSession() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    if (!window.crypto?.getRandomValues) {
+      setProjectorRoomStatus('error');
+      return;
+    }
+    const random = new Uint8Array(10);
+    window.crypto.getRandomValues(random);
+    const code = Array.from(random, value => alphabet[value % alphabet.length]).join('');
+    setProjectorDisplayData(null);
+    setProjectorCopyNotice('');
+    setProjectorRoomStatus('connecting');
+    setProjectorRoomCode(code);
+  }
+
+  function stopProjectorSession() {
+    const channel = projectorChannelRef.current;
+    if (channel) {
+      void channel.send({ type: 'broadcast', event: 'presentation_end', payload: { ended: true } });
+      void channel.untrack();
+      void supabase.removeChannel(channel);
+      projectorChannelRef.current = null;
+    }
+    setProjectorRoomCode('');
+    setProjectorRoomStatus('idle');
+    setProjectorCopyNotice('');
+  }
+
+  async function copyProjectorLink() {
+    if (!projectorRoomCode) return;
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('projector', projectorRoomCode);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setProjectorCopyNotice('Link copiado! Abra-o no computador conectado ao Data Show.');
+    } catch {
+      window.prompt('Copie este link e abra-o no dispositivo conectado ao Data Show:', url.toString());
+    }
+  }
+
+  function renderProjectorConnectionPanel() {
+    if (!projectorRoomCode) {
+      return <section className="projector-connect-panel">
+        <div className="projector-connect-copy">
+          <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
+          <p>Use o celular como controle e abra o link em um computador ou tablet conectado ao projetor.</p>
+        </div>
+        <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
+      </section>;
+    }
+    const statusText = projectorRoomStatus === 'connected'
+      ? 'Data Show conectado e sincronizado.'
+      : projectorRoomStatus === 'error'
+        ? 'Não foi possível conectar. Verifique a internet e tente novamente.'
+        : projectorRoomStatus === 'connecting'
+          ? 'Preparando a conexão...'
+          : 'Aguardando o dispositivo do Data Show entrar.';
+    return <section className="projector-connect-panel is-active">
+      <div className="projector-connect-copy">
+        <span className="projector-connect-eyebrow">CÓDIGO DE CONEXÃO</span>
+        <strong className="projector-connect-code">{projectorRoomCode}</strong>
+        <p className={'projector-connect-status ' + projectorRoomStatus}><span />{statusText}</p>
+        {projectorCopyNotice && <small className="projector-copy-notice">{projectorCopyNotice}</small>}
+      </div>
+      <div className="projector-connect-actions">
+        <Button onClick={() => void copyProjectorLink()}><Copy size={15} /> Copiar link do telão</Button>
+        <Button variant="secondary" onClick={stopProjectorSession}>Encerrar</Button>
+      </div>
+    </section>;
+  }
+
+  function renderProjectorDisplay() {
+    const current = projectorDisplayData;
+    const statusText = projectorDisplayStatus === 'connected' ? 'AO VIVO'
+      : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
+      : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
+    const contentSize = current ? Math.min(5.2, Math.max(2.8, current.fontSize / 10)) : 3.4;
+    return <main className="projector-screen" aria-live="polite">
+      <div className="projector-screen-top">
+        <span className="projector-screen-brand">MEU PÚLPITO</span>
+        <span className="projector-screen-label">PALAVRA • FÉ • EDIFICAÇÃO</span>
+      </div>
+      {current ? <section className="projector-screen-content">
+        <span className="projector-screen-reference">{current.reference}</span>
+        <h1>{current.title}</h1>
+        <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
+        <div className="projector-screen-footer">
+          <span>{current.messageTitle}</span>
+          <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
+        </div>
+      </section> : <section className="projector-screen-waiting">
+        <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
+        <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
+        <p>{projectorDisplayStatus === 'error'
+          ? 'Não foi possível conectar ao canal de apresentação. Atualize esta página para tentar novamente.'
+          : projectorDisplayStatus === 'ended'
+            ? 'O pregador encerrou esta transmissão.'
+            : 'A apresentação aparecerá aqui automaticamente assim que o pregador iniciar.'}</p>
+      </section>}
+      <div className="projector-screen-bottom">
+        <span className={'projector-screen-live ' + projectorDisplayStatus}><i />{statusText}</span>
+        <button type="button" onClick={() => { void document.documentElement.requestFullscreen?.(); }}><MonitorPlay size={17} /> Tela cheia</button>
+      </div>
+    </main>;
+  }
+
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
     return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '')}>
-      <div className="preach-top"><Button variant="ghost" onClick={() => {setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
+      <div className="preach-top"><Button variant="ghost" onClick={() => {stopProjectorSession();setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
+      {renderProjectorConnectionPanel()}
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
         <div className="preach-message-title"><span>{activeMessage.reference}</span><h2>{activeMessage.title}</h2></div>
@@ -2478,7 +2711,8 @@ export default function App() {
     if (!activeMessage || slideItems.length === 0) return <EmptyState icon={<Presentation />} title="Apresentação indisponível" text="Escolha uma mensagem para preparar os slides." />;
     const current = slideItems[Math.min(slideIndex, slideItems.length - 1)];
     return <div className="slides-page">
-      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint">Prévia da apresentação · {slideIndex + 1}/{slideItems.length}</span><Button variant="secondary" onClick={() => document.documentElement.requestFullscreen?.()}><MonitorPlay size={16} /> Tela cheia</Button></div>
+      <div className="editor-toolbar"><Button variant="ghost" onClick={() => { stopProjectorSession(); setPage('messages'); }}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint">Prévia da apresentação · {slideIndex + 1}/{slideItems.length}</span><Button variant="secondary" onClick={() => document.documentElement.requestFullscreen?.()}><MonitorPlay size={16} /> Tela cheia</Button></div>
+      {renderProjectorConnectionPanel()}
       <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Home/End para primeiro/último slide</p>
       <div className="slide-canvas"><span className="slide-brand">MEU PÚLPITO</span><div><span className="eyebrow">{activeMessage.reference}</span><h1>{current.title}</h1><p>{current.text || 'Adicione o conteúdo deste slide no editor da mensagem.'}</p></div><span className="slide-number">{String(slideIndex + 1).padStart(2,'0')}</span></div>
       <div className="preach-controls"><Button variant="secondary" onClick={() => setSlideIndex(value => Math.max(0,value - 1))} disabled={slideIndex === 0}><ChevronLeft /> Anterior</Button><span>Slide {slideIndex + 1} de {slideItems.length}</span><Button onClick={() => setSlideIndex(value => Math.min(slideItems.length - 1,value + 1))} disabled={slideIndex >= slideItems.length - 1}>Próximo <ChevronRight /></Button></div>
@@ -3872,6 +4106,8 @@ export default function App() {
       <p className="muted tiny">Meu Púlpito · Versão inicial de desenvolvimento · Seus dados ficam salvos neste navegador.</p>
     </div>;
   }
+
+  if (projectorDisplayCode) return renderProjectorDisplay();
 
   if (authLoading || (authUser && accessApprovalStatus === 'checking')) {
     return <main className="auth-gate"><section className="panel form-panel"><h2>Meu Púlpito</h2><p className="muted">Verificando sua autorização de acesso...</p></section></main>;
