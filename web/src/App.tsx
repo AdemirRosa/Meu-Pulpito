@@ -289,8 +289,6 @@ export default function App() {
   });
   const [readerNightMode, setReaderNightMode] = useState(() => loadData('meu-pulpito-reader-night-v1', false));
   const [readerFontSize, setReaderFontSize] = useState(() => loadData('meu-pulpito-reader-font-v1', 18));
-  const [readerViewportZoomed, setReaderViewportZoomed] = useState(false);
-  const [readerViewportMessage, setReaderViewportMessage] = useState('');
   const readerTouchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const lastReaderTapRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const [offlineBibleCached, setOfflineBibleCached] = useState<string[]>([]);
@@ -449,34 +447,6 @@ export default function App() {
   }, [selectedBookSlug, selectedChapter, readerVersion]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-night-v1', JSON.stringify(readerNightMode)); }, [readerNightMode]);
   useEffect(() => { localStorage.setItem('meu-pulpito-reader-font-v1', JSON.stringify(readerFontSize)); }, [readerFontSize]);
-  useEffect(() => {
-    if (page !== 'bible') {
-      setReaderViewportZoomed(false);
-      return;
-    }
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const panel = document.querySelector<HTMLElement>('.bible-reader-panel');
-    const updateVisualViewport = () => {
-      const zoomed = viewport.scale > 1.02;
-      setReaderViewportZoomed(previous => previous === zoomed ? previous : zoomed);
-      panel?.style.setProperty('--reader-visual-top', viewport.offsetTop + 'px');
-      panel?.style.setProperty('--reader-visual-left', viewport.offsetLeft + 'px');
-      panel?.style.setProperty('--reader-visual-width', viewport.width + 'px');
-    };
-    updateVisualViewport();
-    viewport.addEventListener('resize', updateVisualViewport);
-    viewport.addEventListener('scroll', updateVisualViewport);
-    window.addEventListener('resize', updateVisualViewport);
-    return () => {
-      viewport.removeEventListener('resize', updateVisualViewport);
-      viewport.removeEventListener('scroll', updateVisualViewport);
-      window.removeEventListener('resize', updateVisualViewport);
-      panel?.style.removeProperty('--reader-visual-top');
-      panel?.style.removeProperty('--reader-visual-left');
-      panel?.style.removeProperty('--reader-visual-width');
-    };
-  }, [page]);
   useEffect(() => {
     if (page !== 'bible' || chapterLoading || !chapterData) return;
     const verseElements = Array.from(document.querySelectorAll<HTMLElement>('[id^="bible-verse-"]'));
@@ -1769,20 +1739,14 @@ export default function App() {
   function resetReaderViewportZoom() {
     const viewport = window.visualViewport;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
-    if (!meta) return;
-    if (!viewport || viewport.scale <= 1.02) {
-      setReaderViewportMessage('A tela já está no tamanho normal.');
-      window.setTimeout(() => setReaderViewportMessage(''), 2200);
-      return;
-    }
+    if (!meta || (viewport && viewport.scale <= 1.02)) return;
 
-    // Solicita ao navegador que retorne a escala para 100%, sem bloquear
-    // permanentemente o zoom por pinça (importante para acessibilidade).
+    // Restaura o enquadramento padrão ao receber dois toques rápidos.
+    // O zoom por pinça continua disponível para acessibilidade.
     const originalContent = meta.getAttribute('content') || 'width=device-width, initial-scale=1.0, viewport-fit=cover';
     const baseParts = originalContent.split(',').map(part => part.trim()).filter(Boolean)
       .filter(part => !/^(initial-scale|minimum-scale|maximum-scale|user-scalable)\s*=/i.test(part));
     const fitContent = [...baseParts, 'initial-scale=1.0', 'minimum-scale=1.0', 'maximum-scale=1.0', 'user-scalable=yes'].join(', ');
-    setReaderViewportMessage('Ajustando tela…');
     meta.setAttribute('content', fitContent);
     void document.documentElement.offsetWidth;
 
@@ -1791,13 +1755,6 @@ export default function App() {
         meta.setAttribute('content', originalContent);
         void document.documentElement.offsetWidth;
         window.dispatchEvent(new Event('resize'));
-        window.setTimeout(() => {
-          const scale = window.visualViewport?.scale ?? 1;
-          setReaderViewportMessage(scale <= 1.05
-            ? 'Tela ajustada.'
-            : 'Este navegador não permitiu o ajuste automático. Reduza o zoom com dois dedos.');
-          window.setTimeout(() => setReaderViewportMessage(''), 2600);
-        }, 240);
       }, 160);
     });
   }
@@ -2838,7 +2795,7 @@ export default function App() {
       </section>
 
       <section
-        className={'panel bible-reader-panel' + (readerNightMode ? ' reader-night' : '') + (readerViewportZoomed ? ' reader-viewport-zoomed' : '')}
+        className={'panel bible-reader-panel' + (readerNightMode ? ' reader-night' : '')}
         onTouchStart={handleReaderTouchStart}
         onTouchEnd={handleReaderTouchEnd}
         onTouchCancel={() => { readerTouchStartRef.current = null; lastReaderTapRef.current = null; }}
@@ -2948,8 +2905,6 @@ export default function App() {
             <div><span className="eyebrow">{actualVersionInfo?.short || actualVersion.toUpperCase()}</span><h2>{chapterData.bookName} {chapterData.chapter}</h2></div>
             <div className="reader-reading-tools">
               <Button variant="secondary" onClick={() => setReaderNightMode(value => !value)}>{readerNightMode ? "Modo claro" : "Modo noturno"}</Button>
-              <Button variant="secondary" className="reader-fit-screen-button" onClick={resetReaderViewportZoom}><RotateCcw size={14} /> Ajustar tela</Button>
-              {readerViewportMessage && <span className="reader-viewport-message" role="status" aria-live="polite">{readerViewportMessage}</span>}
             </div>
             <div className="reader-chapter-nav">
               <Button variant="secondary" onClick={() => moveBibleChapter(-1)}><ChevronLeft size={15} /> Anterior</Button>
