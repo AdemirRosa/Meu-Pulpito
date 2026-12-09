@@ -242,12 +242,12 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
   { id: 'dashboard', label: 'Painel do Pregador', icon: <Library size={19} /> },
   { id: 'messages', label: 'Minhas mensagens', icon: <FileText size={19} /> },
   { id: 'bible', label: 'Bíblia e referências', icon: <BookOpen size={19} /> },
+  { id: 'notes', label: 'Anotações', icon: <NotebookPen size={19} /> },
   { id: 'favorites', label: 'Versículos favoritos', icon: <Star size={19} /> },
   { id: 'artstudio', label: 'Artes para pregação', icon: <Sparkles size={19} /> },
   { id: 'studies', label: 'Estudos bíblicos', icon: <GraduationCap size={19} /> },
   { id: 'agenda', label: 'Agenda', icon: <CalendarDays size={19} /> },
   { id: 'history', label: 'Histórico de pregações', icon: <BookMarked size={19} /> },
-  { id: 'notes', label: 'Anotações', icon: <NotebookPen size={19} /> },
 
 ];
 
