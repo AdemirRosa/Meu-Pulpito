@@ -434,13 +434,13 @@ export default function App() {
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
   const [projectorRoomCode, setProjectorRoomCode] = useState('');
-  const [projectorRoomStatus, setProjectorRoomStatus] = useState<'idle' | 'connecting' | 'waiting' | 'connected' | 'error'>('idle');
+  const [projectorRoomStatus, setProjectorRoomStatus] = useState<'idle' | 'connecting' | 'waiting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [projectorCopyNotice, setProjectorCopyNotice] = useState('');
   const [projectorDisplayData, setProjectorDisplayData] = useState<ProjectorPresentation | null>(null);
-  const [projectorDisplayStatus, setProjectorDisplayStatus] = useState<'connecting' | 'waiting' | 'connected' | 'ended' | 'error'>('connecting');
+  const [projectorDisplayStatus, setProjectorDisplayStatus] = useState<'connecting' | 'waiting' | 'connected' | 'reconnecting' | 'ended' | 'error'>('connecting');
   const [projectorLocalMode, setProjectorLocalMode] = useState(false);
   const [projectorLocalRole, setProjectorLocalRole] = useState<'controller' | 'display' | null>(null);
-  const [projectorLocalStatus, setProjectorLocalStatus] = useState<'idle' | 'preparing' | 'scanning' | 'waiting-answer' | 'connecting' | 'connected' | 'error'>('idle');
+  const [projectorLocalStatus, setProjectorLocalStatus] = useState<'idle' | 'preparing' | 'scanning' | 'waiting-answer' | 'connecting' | 'connected' | 'reconnecting' | 'error'>('idle');
   const [projectorLocalOfferQr, setProjectorLocalOfferQr] = useState('');
   const [projectorLocalAnswerQr, setProjectorLocalAnswerQr] = useState('');
   const [projectorLocalError, setProjectorLocalError] = useState('');
@@ -2589,7 +2589,8 @@ export default function App() {
           await channel.track({ role: 'controller' });
           sendCurrentPresentation();
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setProjectorRoomStatus('error');
+          // O Realtime do Supabase tenta restabelecer a assinatura automaticamente.
+          setProjectorRoomStatus('reconnecting');
         }
       });
     return () => {
@@ -2605,7 +2606,7 @@ export default function App() {
   }, [projectorRoomCode, page]);
 
   useEffect(() => {
-    if (!projectorRoomCode || !projectorPresentation || projectorRoomStatus === 'connecting' || projectorRoomStatus === 'error') return;
+    if (!projectorRoomCode || !projectorPresentation || (projectorRoomStatus !== 'waiting' && projectorRoomStatus !== 'connected')) return;
     const channel = projectorChannelRef.current;
     if (channel) void channel.send({ type: 'broadcast', event: 'presentation_state', payload: projectorPresentation });
   }, [projectorRoomCode, projectorPresentation, projectorRoomStatus]);
@@ -2640,18 +2641,19 @@ export default function App() {
         const presence = channel.presenceState() as Record<string, Array<{ role?: string }>>;
         const controllerConnected = Object.values(presence).some(entries => entries.some(entry => entry.role === 'controller'));
         if (active && !controllerConnected) {
-          setProjectorDisplayData(null);
-          setProjectorDisplayStatus(previous => previous === 'ended' ? 'ended' : 'waiting');
+          // Mantém o último slide visível enquanto o Realtime tenta reconectar.
+          setProjectorDisplayStatus(previous => previous === 'ended' ? 'ended' : previous === 'connected' || previous === 'reconnecting' ? 'reconnecting' : 'waiting');
         }
       })
       .subscribe(async status => {
         if (!active) return;
         if (status === 'SUBSCRIBED') {
-          setProjectorDisplayStatus('waiting');
+          setProjectorDisplayStatus(previous => previous === 'ended' ? 'ended' : previous === 'connected' || previous === 'reconnecting' ? 'reconnecting' : 'waiting');
           await channel.track({ role: 'display' });
           await channel.send({ type: 'broadcast', event: 'display_ready', payload: { role: 'display' } });
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setProjectorDisplayStatus('error');
+          // Mantém o conteúdo já projetado enquanto a biblioteca tenta reconectar.
+          setProjectorDisplayStatus('reconnecting');
         }
       });
     return () => {
@@ -2906,6 +2908,7 @@ export default function App() {
   function renderProjectorConnectionPanel() {
     if (projectorLocalRole === 'controller' && projectorLocalMode) {
       const localStatusText = projectorLocalStatus === 'connected' ? 'Conectado pela rede local. A apresentação está sincronizada sem internet.'
+        : projectorLocalStatus === 'reconnecting' ? 'A conexão caiu momentaneamente. Tentando reconectar automaticamente; o último versículo permanece no telão.'
         : projectorLocalStatus === 'waiting-answer' ? 'Mostre o QR abaixo para a câmera do computador do Data Show.'
         : projectorLocalStatus === 'error' ? 'Não foi possível concluir a conexão local.'
         : 'Aponte a câmera para o QR exibido na tela do Data Show.';
@@ -2940,11 +2943,13 @@ export default function App() {
     }
     const statusText = projectorRoomStatus === 'connected'
       ? 'Data Show conectado e sincronizado.'
-      : projectorRoomStatus === 'error'
-        ? 'Não foi possível conectar. Verifique a internet e tente novamente.'
-        : projectorRoomStatus === 'connecting'
-          ? 'Preparando a conexão...'
-          : 'Aguardando o dispositivo do Data Show entrar.';
+      : projectorRoomStatus === 'reconnecting'
+        ? 'Conexão interrompida. Tentando reconectar automaticamente...'
+        : projectorRoomStatus === 'error'
+          ? 'Não foi possível conectar. Verifique a internet e tente novamente.'
+          : projectorRoomStatus === 'connecting'
+            ? 'Preparando a conexão...'
+            : 'Aguardando o dispositivo do Data Show entrar.';
     return <section className="projector-connect-panel is-active">
       <div className="projector-connect-copy">
         <span className="projector-connect-eyebrow">CÓDIGO DE CONEXÃO</span>
@@ -3019,6 +3024,35 @@ export default function App() {
     </div>;
   }
 
+  function watchLocalProjectorPeer(peer: RTCPeerConnection, role: 'controller' | 'display') {
+    peer.onconnectionstatechange = () => {
+      if (projectorLocalPeerRef.current !== peer) return;
+      if (peer.connectionState === 'connected') {
+        setProjectorLocalStatus('connected');
+        setProjectorLocalError('');
+        if (role === 'display') setProjectorDisplayStatus('connected');
+        else {
+          // Ao recuperar a rede, reenvia imediatamente a posição atual da pregação.
+          const channel = projectorLocalDataChannelRef.current;
+          const payload = projectorPayloadRef.current;
+          if (channel?.readyState === 'open' && payload) {
+            try { channel.send(JSON.stringify(payload)); } catch { /* nova tentativa na próxima atualização */ }
+          }
+        }
+      } else if (peer.connectionState === 'disconnected') {
+        setProjectorLocalStatus('reconnecting');
+        setProjectorLocalError('Conexão interrompida momentaneamente. Tentando reconectar automaticamente. O último versículo permanece no telão.');
+        if (role === 'display') setProjectorDisplayStatus('reconnecting');
+      } else if (peer.connectionState === 'failed') {
+        setProjectorLocalStatus('error');
+        setProjectorLocalError('A conexão não conseguiu se recuperar. Para restabelecer, será necessário fazer o pareamento novamente pelo QR Code.');
+        if (role === 'display') setProjectorDisplayStatus('error');
+      } else if (peer.connectionState === 'connecting') {
+        setProjectorLocalStatus('connecting');
+      }
+    };
+  }
+
   async function startLocalProjectorDisplay() {
     enterProjectorFullscreen();
     closeLocalProjectorPeer();
@@ -3034,8 +3068,16 @@ export default function App() {
       projectorLocalPeerRef.current = peer;
       const channel = peer.createDataChannel('meu-pulpito-presentation', { ordered: true });
       projectorLocalDataChannelRef.current = channel;
-      channel.onopen = () => setProjectorLocalStatus('connected');
-      channel.onclose = () => setProjectorLocalStatus('waiting-answer');
+      channel.onopen = () => {
+        setProjectorLocalStatus('connected');
+        setProjectorLocalError('');
+      };
+      channel.onclose = () => {
+        if (projectorLocalPeerRef.current !== peer) return;
+        setProjectorLocalStatus('error');
+        setProjectorLocalError('O canal de apresentação foi encerrado. Gere um novo QR para conectar novamente.');
+      };
+      watchLocalProjectorPeer(peer, 'display');
       channel.onmessage = event => {
         try {
           const next = JSON.parse(String(event.data)) as ProjectorPresentation;
@@ -3043,12 +3085,6 @@ export default function App() {
           setProjectorDisplayData(next);
           setProjectorDisplayStatus('connected');
         } catch { /* ignora pacotes inválidos */ }
-      };
-      peer.onconnectionstatechange = () => {
-        if (peer.connectionState === 'failed') {
-          setProjectorLocalStatus('error');
-          setProjectorLocalError('Não foi possível conectar os aparelhos. Confirme se estão na mesma rede Wi-Fi e se ela permite comunicação entre dispositivos.');
-        }
       };
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
@@ -3084,23 +3120,23 @@ export default function App() {
       setProjectorLocalError('');
       const peer = new RTCPeerConnection({ iceServers: [] });
       projectorLocalPeerRef.current = peer;
+      watchLocalProjectorPeer(peer, 'controller');
       peer.ondatachannel = event => {
         const channel = event.channel;
         projectorLocalDataChannelRef.current = channel;
         channel.onopen = () => {
           setProjectorLocalStatus('connected');
+          setProjectorLocalError('');
           setProjectorLocalAnswerQr('');
           const payload = projectorPayloadRef.current;
           if (payload) {
             try { channel.send(JSON.stringify(payload)); } catch { /* aguarda próxima atualização */ }
           }
         };
-        channel.onclose = () => setProjectorLocalStatus('error');
-        peer.onconnectionstatechange = () => {
-          if (peer.connectionState === 'failed') {
-            setProjectorLocalStatus('error');
-            setProjectorLocalError('A conexão local foi interrompida. Tente parear novamente.');
-          }
+        channel.onclose = () => {
+          if (projectorLocalPeerRef.current !== peer) return;
+          setProjectorLocalStatus('error');
+          setProjectorLocalError('O canal de apresentação foi encerrado. Faça o pareamento novamente pelo QR Code.');
         };
       };
       await peer.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
@@ -3165,12 +3201,14 @@ export default function App() {
     const current = projectorDisplayData;
     const statusText = projectorLocalMode
       ? projectorLocalStatus === 'connected' ? 'AO VIVO • REDE LOCAL'
+        : projectorLocalStatus === 'reconnecting' ? 'TENTANDO RECONEXÃO • REDE LOCAL'
         : projectorLocalStatus === 'error' ? 'FALHA NA CONEXÃO LOCAL'
         : projectorLocalStatus === 'waiting-answer' ? 'AGUARDANDO RESPOSTA'
         : 'PREPARANDO CONEXÃO LOCAL'
       : !projectorDisplayCode ? 'AGUARDANDO CÓDIGO'
       : projectorDisplayStatus === 'connected' ? 'AO VIVO'
       : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
+      : projectorDisplayStatus === 'reconnecting' ? 'TENTANDO RECONEXÃO'
       : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
     const contentSize = current ? Math.min(5.2, Math.max(2.8, current.fontSize / 10)) : 3.4;
     return <main className={'projector-screen' + (current?.mode === 'preach' ? ' projector-screen-preach-only' : '')} onPointerDownCapture={enterProjectorFullscreen} aria-live="polite">
