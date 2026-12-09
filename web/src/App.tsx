@@ -2916,15 +2916,6 @@ export default function App() {
         <div className="projector-connect-copy">
           <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
           <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
-        </div>
-        <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
-      </section>;
-    }
-    if (!projectorRoomCode) {
-      return <section className="projector-connect-panel">
-        <div className="projector-connect-copy">
-          <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
-          <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
           <p className="projector-local-hint">Sem internet? Conecte os dois aparelhos à mesma rede Wi-Fi e use o modo local.</p>
         </div>
         <div className="projector-connect-actions">
