@@ -570,15 +570,21 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   gap: 6px;
 }
 .favorite-share-panel { gap: 14px; }
+.favorite-share-error {
+  margin: -4px 0 0;
+  color: #b5473c;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .favorite-share-preview {
   display: grid;
   justify-items: center;
   gap: 14px;
   margin-top: 8px;
   padding: 16px;
-  border: 1px solid #e9e2d5;
+  border: 1px solid rgba(212,175,55,.58);
   border-radius: 12px;
-  background: #faf8f3;
+  background: linear-gradient(145deg, #080808, #19140a);
 }
 .favorite-share-preview img {
   display: block;
@@ -586,8 +592,10 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   height: auto;
   aspect-ratio: 4 / 5;
   object-fit: contain;
+  border: 1px solid rgba(212,175,55,.48);
   border-radius: 8px;
-  box-shadow: 0 8px 26px rgba(35, 31, 24, .16);
+  background: #050505;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .4), 0 0 18px rgba(212,175,55,.12);
 }
 .favorite-share-preview .settings-actions {
   display: flex;
