@@ -3333,3 +3333,101 @@ html.meu-pulpito-preach-border-alert::after {
   border-left-color: #e5a64f;
 }
 .app-shell[data-theme="dark"] .cloud-conflict-banner .draft-recovery-copy > span { color: #e5b56e; }
+
+
+/* Versículo do dia: bloco compacto e discreto na página inicial. */
+.daily-verse-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 16px 20px;
+  border: 1px solid #e8e1d4;
+  border-left: 3px solid var(--gold);
+  border-radius: 14px;
+  background: linear-gradient(105deg, #fffefa 0%, #f8f5ee 100%);
+  box-shadow: 0 3px 12px rgba(24, 37, 55, .025);
+}
+.daily-verse-mark {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #f1e9da;
+  color: #967543;
+}
+.daily-verse-content { flex: 1; min-width: 0; }
+.daily-verse-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.daily-verse-source {
+  color: #8a8f98;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: .55px;
+}
+.daily-verse-quote {
+  margin: 7px 0 8px;
+  color: #26364b;
+  font: 500 clamp(15px, 1.5vw, 19px)/1.45 'Playfair Display', Georgia, serif;
+}
+.daily-verse-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.daily-verse-bottom strong {
+  color: #8a6b3a;
+  font-size: 11px;
+  font-weight: 700;
+}
+.daily-verse-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 0 4px 8px;
+  border: 0;
+  background: transparent;
+  color: #8a6b3a;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.daily-verse-link:hover {
+  color: #26364b;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.daily-verse-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.app-shell[data-theme="dark"] .daily-verse-card {
+  border-color: #303846;
+  border-left-color: #f4c542;
+  background: linear-gradient(105deg, #11161e 0%, #171b20 100%);
+}
+.app-shell[data-theme="dark"] .daily-verse-mark {
+  background: #2c2818;
+  color: #f4c542;
+}
+.app-shell[data-theme="dark"] .daily-verse-source { color: #a4afbf; }
+.app-shell[data-theme="dark"] .daily-verse-quote { color: #edf1f6; }
+.app-shell[data-theme="dark"] .daily-verse-bottom strong,
+.app-shell[data-theme="dark"] .daily-verse-link { color: #f4c542; }
+.app-shell[data-theme="dark"] .daily-verse-link:hover { color: #fff0b2; }
+@media (max-width: 700px) {
+  .daily-verse-card { gap: 10px; padding: 13px 14px; }
+  .daily-verse-mark { width: 31px; height: 31px; flex-basis: 31px; }
+  .daily-verse-quote { font-size: 15px; line-height: 1.48; }
+  .daily-verse-source { font-size: 8px; }
+}
