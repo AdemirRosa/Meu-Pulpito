@@ -26,6 +26,8 @@ type ProjectorPresentation = {
   reference: string;
   referenceVisible: boolean;
   referenceText: string;
+  referenceVerseIndex: number;
+  referenceVerseTotal: number;
   referenceLoading: boolean;
   referenceError: string;
   title: string;
@@ -418,6 +420,7 @@ export default function App() {
   const [sectionIndex, setSectionIndex] = useState(0);
   const [preachReferenceVisible, setPreachReferenceVisible] = useState(false);
   const [preachReferenceText, setPreachReferenceText] = useState('');
+  const [preachReferenceVerseIndex, setPreachReferenceVerseIndex] = useState(0);
   const [preachReferenceLabel, setPreachReferenceLabel] = useState('');
   const [preachReferenceSourceId, setPreachReferenceSourceId] = useState('main');
   const [preachReferenceLoading, setPreachReferenceLoading] = useState(false);
@@ -1434,6 +1437,7 @@ export default function App() {
     }
     setPreachReferenceVisible(true);
     setPreachReferenceLabel(referenceToLoad);
+    setPreachReferenceVerseIndex(0);
     setPreachReferenceSourceId(sourceId);
     setPreachReferenceText('');
     setPreachReferenceError('');
@@ -2419,9 +2423,11 @@ export default function App() {
     if (page === 'preach' && sections.length) {
       const index = Math.min(sectionIndex, sections.length - 1);
       const current = sections[index];
+      const referenceLines = preachReferenceText.split('\n').filter(Boolean);
       return { mode: 'preach', messageTitle: activeMessage.title,
         reference: preachReferenceVisible ? preachReferenceLabel : activeMessage.reference,
-        referenceVisible: preachReferenceVisible, referenceText: preachReferenceText,
+        referenceVisible: preachReferenceVisible, referenceText: referenceLines[preachReferenceVerseIndex] || '',
+        referenceVerseIndex: preachReferenceVerseIndex, referenceVerseTotal: referenceLines.length,
         referenceLoading: preachReferenceLoading, referenceError: preachReferenceError,
         title: preachReferenceVisible && preachReferenceSourceId === 'main' ? 'Referência bíblica' : current.title,
         text: current.text, index, total: sections.length, fontSize: preachFontSize };
@@ -2430,7 +2436,7 @@ export default function App() {
       const index = Math.min(slideIndex, slideItems.length - 1);
       const current = slideItems[index];
       return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        referenceVisible: true, referenceText: '', referenceLoading: false, referenceError: '',
+        referenceVisible: true, referenceText: '', referenceVerseIndex: 0, referenceVerseTotal: 0, referenceLoading: false, referenceError: '',
         title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
     }
     return null;
@@ -2918,7 +2924,10 @@ export default function App() {
             <span className="projector-screen-reference">{current.reference}</span>
             {current.referenceLoading ? <p>Carregando texto bíblico…</p>
               : current.referenceError ? <p>{current.referenceError}</p>
-              : current.referenceText && <p className="projector-screen-reference-text">{current.referenceText}</p>}
+               : current.referenceText && <>
+                <p className="projector-screen-reference-text">{current.referenceText}</p>
+                <small className="projector-screen-verse-counter">VERSÍCULO {current.referenceVerseIndex + 1} DE {current.referenceVerseTotal}</small>
+              </>}
           </div>}
         </> : <>
           <span className="projector-screen-reference">{current.reference}</span>
@@ -2949,6 +2958,13 @@ export default function App() {
   function renderPreach() {
     if (!activeMessage) return <EmptyState icon={<MonitorPlay />} title="Mensagem não encontrada" text="Escolha uma mensagem na biblioteca." />;
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
+    const referenceLines = preachReferenceText.split('\n').filter(Boolean);
+    const selectedReferenceLine = referenceLines[preachReferenceVerseIndex] || '';
+    const referenceVerseControls = referenceLines.length > 1 ? <div className="preach-reference-verse-controls">
+      <Button variant="secondary" onClick={() => setPreachReferenceVerseIndex(value => Math.max(0, value - 1))} disabled={preachReferenceVerseIndex <= 0}><ChevronLeft size={15} /> Anterior</Button>
+      <span>Versículo {preachReferenceVerseIndex + 1} de {referenceLines.length}</span>
+      <Button variant="secondary" onClick={() => setPreachReferenceVerseIndex(value => Math.min(referenceLines.length - 1, value + 1))} disabled={preachReferenceVerseIndex >= referenceLines.length - 1}>Próximo <ChevronRight size={15} /></Button>
+    </div> : null;
     return <div className={'preach-layout preach-accent-' + preachAccent + (preachFocusMode ? ' preach-focus-mode' : '')}>
       <div className="preach-top"><Button variant="ghost" onClick={() => {stopProjectorSession();setTimerRunning(false);setPage('messages');setPreachFocusMode(false);}}><ArrowLeft size={17} /> Sair do modo pregação</Button><span className="live-label"><span /> MODO PREGAÇÃO</span><span className="preach-clock"><strong>{clockNow.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit',hour12:false})}</strong><small>{clockNow.toLocaleDateString('pt-BR', {weekday:'long',day:'2-digit',month:'long'})}</small></span><Button variant="secondary" onClick={() => setPreachAccent(value => value === 'red' ? 'gold' : 'red')}>Acento: {preachAccent === 'red' ? 'Vermelho' : 'Dourado'}</Button><Button variant="secondary" onClick={() => { setHistoryDate(today()); setHistoryPlace(''); setHistoryNotes(''); setPage('history'); }}><BookMarked size={15}/> Registrar ministração</Button><Button variant="secondary" onClick={() => setPreachFocusMode(value => !value)}>{preachFocusMode ? 'Mostrar painel' : 'Tela limpa'}</Button><button className="icon-button" onClick={() => document.documentElement.requestFullscreen?.()} aria-label="Tela cheia"><MonitorPlay size={18} /></button></div>
       {renderProjectorConnectionPanel()}
@@ -2962,7 +2978,8 @@ export default function App() {
             <strong>{preachReferenceLabel}</strong>
             {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
               : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
-              : preachReferenceText.split('\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
+              : selectedReferenceLine && <p>{selectedReferenceLine}</p>}
+            {referenceVerseControls}
           </div>}
           <h2>{activeMessage.title}</h2>
         </div>
@@ -2984,7 +3001,8 @@ export default function App() {
               <strong>{preachReferenceLabel}</strong>
               {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
                 : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
-                : preachReferenceText.split('\n').filter(Boolean).map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
+                : selectedReferenceLine && <p>{selectedReferenceLine}</p>}
+              {referenceVerseControls}
             </div>}
             {section.text && <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>}
           </section>)}
