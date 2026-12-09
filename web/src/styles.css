@@ -174,7 +174,7 @@ button:disabled { cursor: not-allowed; opacity: .5; }
   display:inline-flex; align-items:center; gap:8px; max-width:100%;
   border:1px solid rgba(244,197,66,.35); border-radius:999px;
   padding:8px 13px; color:#e2c477; background:rgba(244,197,66,.08);
-  font:600 12px inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer;
+  font:600 12px Arial,sans-serif; text-align:left; overflow-wrap:anywhere; cursor:pointer;
 }
 .preach-reference-toggle:hover { background:rgba(244,197,66,.16); }
 .preach-reference-toggle:focus-visible { outline:2px solid #e2c477; outline-offset:3px; }
