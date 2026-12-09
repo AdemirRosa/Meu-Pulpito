@@ -2588,7 +2588,7 @@ export default function App() {
           setProjectorRoomStatus('waiting');
           await channel.track({ role: 'controller' });
           sendCurrentPresentation();
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           // O Realtime do Supabase tenta restabelecer a assinatura automaticamente.
           setProjectorRoomStatus('reconnecting');
         }
@@ -2651,7 +2651,7 @@ export default function App() {
           setProjectorDisplayStatus(previous => previous === 'ended' ? 'ended' : previous === 'connected' || previous === 'reconnecting' ? 'reconnecting' : 'waiting');
           await channel.track({ role: 'display' });
           await channel.send({ type: 'broadcast', event: 'display_ready', payload: { role: 'display' } });
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           // Mantém o conteúdo já projetado enquanto a biblioteca tenta reconectar.
           setProjectorDisplayStatus('reconnecting');
         }
@@ -2915,7 +2915,7 @@ export default function App() {
       return <section className="projector-connect-panel is-active projector-local-controller">
         <div className="projector-connect-copy">
           <span className="projector-connect-eyebrow">MODO LOCAL • SEM INTERNET</span>
-          <strong className="projector-local-status-title">{projectorLocalStatus === 'connected' ? 'Data Show conectado' : 'Conectar pela rede Wi-Fi'}</strong>
+          <strong className="projector-local-status-title">{projectorLocalStatus === 'connected' ? 'Data Show conectado' : projectorLocalStatus === 'reconnecting' ? 'Reconectando Data Show' : 'Conectar pela rede Wi-Fi'}</strong>
           <p className="projector-connect-status">{localStatusText}</p>
           {projectorQrScanPurpose === 'offer' && renderProjectorQrScanner('Aponte a câmera do aparelho para o QR exibido no computador do telão.')}
           {projectorLocalStatus === 'scanning' && !projectorQrScanPurpose && <Button variant="secondary" onClick={() => { setProjectorLocalError(''); setProjectorQrScanPurpose('offer'); }}><Wifi size={15}/> Ler QR do Data Show</Button>}
@@ -3041,14 +3041,14 @@ export default function App() {
         }
       } else if (peer.connectionState === 'disconnected') {
         setProjectorLocalStatus('reconnecting');
-        setProjectorLocalError('Conexão interrompida momentaneamente. Tentando reconectar automaticamente. O último versículo permanece no telão.');
+        setProjectorLocalError('');
         if (role === 'display') setProjectorDisplayStatus('reconnecting');
       } else if (peer.connectionState === 'failed') {
         setProjectorLocalStatus('error');
         setProjectorLocalError('A conexão não conseguiu se recuperar. Para restabelecer, será necessário fazer o pareamento novamente pelo QR Code.');
         if (role === 'display') setProjectorDisplayStatus('error');
       } else if (peer.connectionState === 'connecting') {
-        setProjectorLocalStatus('connecting');
+        setProjectorLocalStatus(previous => previous === 'reconnecting' ? 'reconnecting' : 'connecting');
       }
     };
   }
