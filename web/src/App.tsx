@@ -2929,7 +2929,7 @@ export default function App() {
         <div className="projector-connect-copy">
           <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
           <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
-          <p className="projector-local-hint">Sem internet? Conecte os dois aparelhos à mesma rede Wi-Fi e use o modo local.</p>
+          <p className="projector-local-hint">Antes do culto, abra o MEU PÚLPITO nos dois aparelhos enquanto houver internet. Depois, conecte ambos à mesma rede Wi-Fi; ela não precisa ter acesso à internet.</p>
         </div>
         <div className="projector-connect-actions">
           <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
@@ -3223,7 +3223,7 @@ export default function App() {
       </section> : projectorLocalMode ? <section className="projector-screen-local-pairing">
         <span className="projector-screen-reference">MODO LOCAL • SEM INTERNET</span>
         <h1>Conectar pela rede Wi-Fi</h1>
-        <p>Deixe este QR visível. No aparelho do pregador, escolha “Conectar sem internet” e leia o código.</p>
+        <p>Deixe este QR visível. No aparelho do pregador, escolha “Conectar sem internet” e leia o código. Os dois aparelhos precisam estar na mesma rede Wi-Fi; o roteador não precisa ter internet.</p>
         {projectorLocalOfferQr && <img className="projector-screen-pairing-qr" src={projectorLocalOfferQr} alt="QR para parear o aparelho do pregador"/>}
         {projectorQrScanPurpose === 'answer' && renderProjectorQrScanner('A câmera do computador está pronta. Mostre a ela o QR de resposta que aparecerá no aparelho do pregador.')}
         {projectorLocalStatus === 'waiting-answer' && !projectorQrScanPurpose && <button type="button" className="projector-offline-start" onClick={() => { setProjectorLocalError(''); setProjectorQrScanPurpose('answer'); }}><Wifi size={16}/> Ler QR de resposta</button>}
