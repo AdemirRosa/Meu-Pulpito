@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ReactNode, TouchEvent as ReactTouchEvent } from 'react';
+import { BrowserQRCodeReader } from '@zxing/browser';
+import QRCode from 'qrcode';
 import { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from './supabaseClient';
 import {
   ArrowLeft, BookMarked, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   ChevronRight, Clock3, Download, FileText, Home, Library, Lightbulb,
   MonitorPlay, NotebookPen, Pause, Play, Plus, Presentation, RotateCcw,
-  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle, Sun, Moon
+  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle, Sun, Moon, Wifi
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
@@ -436,6 +438,16 @@ export default function App() {
   const [projectorCopyNotice, setProjectorCopyNotice] = useState('');
   const [projectorDisplayData, setProjectorDisplayData] = useState<ProjectorPresentation | null>(null);
   const [projectorDisplayStatus, setProjectorDisplayStatus] = useState<'connecting' | 'waiting' | 'connected' | 'ended' | 'error'>('connecting');
+  const [projectorLocalMode, setProjectorLocalMode] = useState(false);
+  const [projectorLocalRole, setProjectorLocalRole] = useState<'controller' | 'display' | null>(null);
+  const [projectorLocalStatus, setProjectorLocalStatus] = useState<'idle' | 'preparing' | 'scanning' | 'waiting-answer' | 'connecting' | 'connected' | 'error'>('idle');
+  const [projectorLocalOfferQr, setProjectorLocalOfferQr] = useState('');
+  const [projectorLocalAnswerQr, setProjectorLocalAnswerQr] = useState('');
+  const [projectorLocalError, setProjectorLocalError] = useState('');
+  const [projectorQrScanPurpose, setProjectorQrScanPurpose] = useState<'offer' | 'answer' | null>(null);
+  const projectorQrVideoRef = useRef<HTMLVideoElement | null>(null);
+  const projectorLocalPeerRef = useRef<RTCPeerConnection | null>(null);
+  const projectorLocalDataChannelRef = useRef<RTCDataChannel | null>(null);
   const projectorChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const projectorPayloadRef = useRef<ProjectorPresentation | null>(null);
   const projectorDisplayCodeFromUrl = useMemo(() => {
@@ -461,6 +473,33 @@ export default function App() {
   const [verseNote, setVerseNote] = useState('');
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+
+  useEffect(() => {
+    const purpose = projectorQrScanPurpose;
+    const video = projectorQrVideoRef.current;
+    if (!purpose || !video) return;
+    const reader = new BrowserQRCodeReader();
+    let cancelled = false;
+    let controls: { stop: () => void } | null = null;
+    reader.decodeFromVideoDevice(undefined, video, result => {
+      if (!result || cancelled) return;
+      cancelled = true;
+      controls?.stop();
+      setProjectorQrScanPurpose(null);
+      const scanned = result.getText();
+      if (purpose === 'offer') void acceptLocalProjectorOffer(scanned);
+      else void acceptLocalProjectorAnswer(scanned);
+    }).then(nextControls => {
+      controls = nextControls;
+      if (cancelled) nextControls.stop();
+    }).catch(error => {
+      if (!cancelled) setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível acessar a câmera. Verifique a permissão do navegador.');
+    });
+    return () => {
+      cancelled = true;
+      controls?.stop();
+    };
+  }, [projectorQrScanPurpose]);
   useEffect(() => {
     if (projectorDisplayMode) enterProjectorFullscreen();
   }, [projectorDisplayMode, projectorDisplayCode]);
@@ -2559,6 +2598,14 @@ export default function App() {
   }, [projectorRoomCode, projectorPresentation, projectorRoomStatus]);
 
   useEffect(() => {
+    if (!projectorLocalMode || projectorLocalRole !== 'controller' || !projectorPresentation) return;
+    const channel = projectorLocalDataChannelRef.current;
+    if (channel?.readyState === 'open') {
+      try { channel.send(JSON.stringify(projectorPresentation)); } catch { /* conexão local em encerramento */ }
+    }
+  }, [projectorLocalMode, projectorLocalRole, projectorPresentation]);
+
+  useEffect(() => {
     if (!projectorDisplayCode) return;
     let active = true;
     const channel = supabase.channel('meu-pulpito-projector-' + projectorDisplayCode, {
@@ -2852,6 +2899,39 @@ export default function App() {
         <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
       </section>;
     }
+    if (projectorLocalRole === 'controller' && projectorLocalMode) {
+      const localStatusText = projectorLocalStatus === 'connected' ? 'Conectado pela rede local. A apresentação está sincronizada sem internet.'
+        : projectorLocalStatus === 'waiting-answer' ? 'Mostre o QR abaixo para a câmera do computador do Data Show.'
+        : projectorLocalStatus === 'error' ? 'Não foi possível concluir a conexão local.'
+        : 'Aponte a câmera para o QR exibido na tela do Data Show.';
+      return <section className="projector-connect-panel is-active projector-local-controller">
+        <div className="projector-connect-copy">
+          <span className="projector-connect-eyebrow">MODO LOCAL • SEM INTERNET</span>
+          <strong className="projector-local-status-title">{projectorLocalStatus === 'connected' ? 'Data Show conectado' : 'Conectar pela rede Wi-Fi'}</strong>
+          <p className="projector-connect-status">{localStatusText}</p>
+          {projectorQrScanPurpose === 'offer' && renderProjectorQrScanner('Aponte a câmera do aparelho para o QR exibido no computador do telão.')}
+          {projectorLocalAnswerQr && <div className="projector-local-qr-card"><img src={projectorLocalAnswerQr} alt="QR de resposta para conectar o Data Show"/><p>Mostre este QR para a câmera do computador do telão.</p></div>}
+          {projectorLocalError && <small className="projector-local-error" role="alert">{projectorLocalError}</small>}
+        </div>
+        <div className="projector-connect-actions">
+          {projectorLocalStatus === 'error' && <Button onClick={startLocalProjectorController}><Wifi size={15}/> Tentar novamente</Button>}
+          <Button variant="secondary" onClick={stopLocalProjectorConnection}>Encerrar modo local</Button>
+        </div>
+      </section>;
+    }
+    if (!projectorRoomCode) {
+      return <section className="projector-connect-panel">
+        <div className="projector-connect-copy">
+          <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
+          <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
+          <p className="projector-local-hint">Sem internet? Conecte os dois aparelhos à mesma rede Wi-Fi e use o modo local.</p>
+        </div>
+        <div className="projector-connect-actions">
+          <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
+          <Button variant="secondary" onClick={startLocalProjectorController}><Wifi size={16}/> Conectar sem internet</Button>
+        </div>
+      </section>;
+    }
     const statusText = projectorRoomStatus === 'connected'
       ? 'Data Show conectado e sincronizado.'
       : projectorRoomStatus === 'error'
@@ -2877,6 +2957,172 @@ export default function App() {
     if (document.fullscreenElement) return;
     const request = document.documentElement.requestFullscreen;
     if (request) void request.call(document.documentElement).catch(() => {});
+  }
+
+  function closeLocalProjectorPeer() {
+    const channel = projectorLocalDataChannelRef.current;
+    projectorLocalDataChannelRef.current = null;
+    if (channel && channel.readyState !== 'closed') channel.close();
+    const peer = projectorLocalPeerRef.current;
+    projectorLocalPeerRef.current = null;
+    if (peer) peer.close();
+  }
+
+  function stopLocalProjectorConnection() {
+    closeLocalProjectorPeer();
+    setProjectorLocalMode(false);
+    setProjectorLocalRole(null);
+    setProjectorLocalStatus('idle');
+    setProjectorLocalOfferQr('');
+    setProjectorLocalAnswerQr('');
+    setProjectorLocalError('');
+    setProjectorQrScanPurpose(null);
+    setProjectorDisplayData(null);
+    setProjectorDisplayStatus('connecting');
+  }
+
+  async function waitForLocalIceGathering(peer: RTCPeerConnection) {
+    if (peer.iceGatheringState === 'complete') return;
+    await new Promise<void>(resolve => {
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timeout);
+        peer.removeEventListener('icegatheringstatechange', onChange);
+        resolve();
+      };
+      const onChange = () => { if (peer.iceGatheringState === 'complete') finish(); };
+      const timeout = window.setTimeout(finish, 15000);
+      peer.addEventListener('icegatheringstatechange', onChange);
+    });
+  }
+
+  async function createLocalPairingQr(type: 'offer' | 'answer', sdp: string) {
+    return QRCode.toDataURL(JSON.stringify({ type, sdp }), {
+      errorCorrectionLevel: 'L', margin: 2, width: 560, color: { dark: '#071426', light: '#FFFFFF' }
+    });
+  }
+
+  function renderProjectorQrScanner(instruction: string) {
+    if (!projectorQrScanPurpose) return null;
+    return <div className="projector-local-scanner">
+      <video ref={projectorQrVideoRef} autoPlay muted playsInline />
+      <p>{instruction}</p>
+      <button type="button" onClick={() => setProjectorQrScanPurpose(null)}>Cancelar leitura</button>
+    </div>;
+  }
+
+  async function startLocalProjectorDisplay() {
+    closeLocalProjectorPeer();
+    setProjectorLocalMode(true);
+    setProjectorLocalRole('display');
+    setProjectorLocalStatus('preparing');
+    setProjectorLocalOfferQr('');
+    setProjectorLocalAnswerQr('');
+    setProjectorLocalError('');
+    setProjectorDisplayData(null);
+    try {
+      const peer = new RTCPeerConnection({ iceServers: [] });
+      projectorLocalPeerRef.current = peer;
+      const channel = peer.createDataChannel('meu-pulpito-presentation', { ordered: true });
+      projectorLocalDataChannelRef.current = channel;
+      channel.onopen = () => setProjectorLocalStatus('connected');
+      channel.onclose = () => setProjectorLocalStatus('waiting-answer');
+      channel.onmessage = event => {
+        try {
+          const next = JSON.parse(String(event.data)) as ProjectorPresentation;
+          if (typeof next?.title !== 'string' || typeof next?.text !== 'string') return;
+          setProjectorDisplayData(next);
+          setProjectorDisplayStatus('connected');
+        } catch { /* ignora pacotes inválidos */ }
+      };
+      peer.onconnectionstatechange = () => {
+        if (peer.connectionState === 'failed') {
+          setProjectorLocalStatus('error');
+          setProjectorLocalError('Não foi possível conectar os aparelhos. Confirme se estão na mesma rede Wi-Fi e se ela permite comunicação entre dispositivos.');
+        }
+      };
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      await waitForLocalIceGathering(peer);
+      const sdp = peer.localDescription?.sdp;
+      if (!sdp) throw new Error('Não foi possível preparar o convite de conexão local.');
+      setProjectorLocalOfferQr(await createLocalPairingQr('offer', sdp));
+      setProjectorLocalStatus('waiting-answer');
+      setProjectorQrScanPurpose('answer');
+    } catch (error) {
+      setProjectorLocalStatus('error');
+      setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível iniciar a conexão local.');
+    }
+  }
+
+  function startLocalProjectorController() {
+    closeLocalProjectorPeer();
+    setProjectorLocalMode(true);
+    setProjectorLocalRole('controller');
+    setProjectorLocalStatus('scanning');
+    setProjectorLocalOfferQr('');
+    setProjectorLocalAnswerQr('');
+    setProjectorLocalError('');
+    setProjectorQrScanPurpose('offer');
+  }
+
+  async function acceptLocalProjectorOffer(raw: string) {
+    try {
+      const signal = JSON.parse(raw) as { type?: string; sdp?: string };
+      if (signal.type !== 'offer' || typeof signal.sdp !== 'string') throw new Error('Este QR não contém um convite válido do Data Show.');
+      closeLocalProjectorPeer();
+      setProjectorLocalStatus('connecting');
+      setProjectorLocalError('');
+      const peer = new RTCPeerConnection({ iceServers: [] });
+      projectorLocalPeerRef.current = peer;
+      peer.ondatachannel = event => {
+        const channel = event.channel;
+        projectorLocalDataChannelRef.current = channel;
+        channel.onopen = () => {
+          setProjectorLocalStatus('connected');
+          setProjectorLocalAnswerQr('');
+          const payload = projectorPayloadRef.current;
+          if (payload) {
+            try { channel.send(JSON.stringify(payload)); } catch { /* aguarda próxima atualização */ }
+          }
+        };
+        channel.onclose = () => setProjectorLocalStatus('error');
+        peer.onconnectionstatechange = () => {
+          if (peer.connectionState === 'failed') {
+            setProjectorLocalStatus('error');
+            setProjectorLocalError('A conexão local foi interrompida. Tente parear novamente.');
+          }
+        };
+      };
+      await peer.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+      await waitForLocalIceGathering(peer);
+      const sdp = peer.localDescription?.sdp;
+      if (!sdp) throw new Error('Não foi possível preparar a resposta de conexão local.');
+      setProjectorLocalAnswerQr(await createLocalPairingQr('answer', sdp));
+      setProjectorLocalStatus('waiting-answer');
+    } catch (error) {
+      setProjectorLocalStatus('error');
+      setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível ler o QR do Data Show.');
+    }
+  }
+
+  async function acceptLocalProjectorAnswer(raw: string) {
+    try {
+      const signal = JSON.parse(raw) as { type?: string; sdp?: string };
+      if (signal.type !== 'answer' || typeof signal.sdp !== 'string') throw new Error('Este QR não contém uma resposta válida do aparelho do pregador.');
+      const peer = projectorLocalPeerRef.current;
+      if (!peer) throw new Error('A conexão local foi reiniciada. Gere um novo QR.');
+      await peer.setRemoteDescription({ type: 'answer', sdp: signal.sdp });
+      setProjectorLocalStatus('connecting');
+      setProjectorLocalError('');
+    } catch (error) {
+      setProjectorLocalStatus('error');
+      setProjectorLocalError(error instanceof Error ? error.message : 'Não foi possível concluir o pareamento local.');
+    }
   }
 
   function connectProjectorDisplay() {
@@ -2910,7 +3156,12 @@ export default function App() {
 
   function renderProjectorDisplay() {
     const current = projectorDisplayData;
-    const statusText = !projectorDisplayCode ? 'AGUARDANDO CÓDIGO'
+    const statusText = projectorLocalMode
+      ? projectorLocalStatus === 'connected' ? 'AO VIVO • REDE LOCAL'
+        : projectorLocalStatus === 'error' ? 'FALHA NA CONEXÃO LOCAL'
+        : projectorLocalStatus === 'waiting-answer' ? 'AGUARDANDO RESPOSTA'
+        : 'PREPARANDO CONEXÃO LOCAL'
+      : !projectorDisplayCode ? 'AGUARDANDO CÓDIGO'
       : projectorDisplayStatus === 'connected' ? 'AO VIVO'
       : projectorDisplayStatus === 'ended' ? 'APRESENTAÇÃO ENCERRADA'
       : projectorDisplayStatus === 'error' ? 'FALHA NA CONEXÃO' : 'AGUARDANDO CONEXÃO';
@@ -2920,7 +3171,7 @@ export default function App() {
         <span className="projector-screen-brand">MEU PÚLPITO</span>
         <span className="projector-screen-label">PALAVRA • FÉ • EDIFICAÇÃO</span>
       </div>
-      {!projectorDisplayCode ? <section className="projector-screen-entry">
+      {!projectorDisplayCode && !projectorLocalMode ? <section className="projector-screen-entry">
         <div className="projector-screen-waiting-mark"><MonitorPlay size={34} /></div>
         <span className="projector-screen-reference">TELA DE PROJEÇÃO</span>
         <h1>Conectar ao Data Show</h1>
@@ -2940,6 +3191,7 @@ export default function App() {
         </form>
         {projectorCodeError && <p className="projector-code-error" role="alert">{projectorCodeError}</p>}
         <p className="projector-screen-entry-hint">Não precisa do Holyrics. A conexão é feita diretamente pelo MEU PÚLPITO.</p>
+        <button type="button" className="projector-offline-start" onClick={() => void startLocalProjectorDisplay()}><Wifi size={17}/> Conectar sem internet</button>
       </section> : current ? <section className={'projector-screen-content' + (current.mode === 'preach' ? ' projector-screen-preach-content' : '')}>
         {current.mode === 'preach' ? <>
           <h1>{current.title}</h1>
@@ -2962,6 +3214,14 @@ export default function App() {
             <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
           </div>
         </>}
+      </section> : projectorLocalMode ? <section className="projector-screen-local-pairing">
+        <span className="projector-screen-reference">MODO LOCAL • SEM INTERNET</span>
+        <h1>Conectar pela rede Wi-Fi</h1>
+        <p>Deixe este QR visível. No aparelho do pregador, escolha “Conectar sem internet” e leia o código.</p>
+        {projectorLocalOfferQr && <img className="projector-screen-pairing-qr" src={projectorLocalOfferQr} alt="QR para parear o aparelho do pregador"/>}
+        {projectorQrScanPurpose === 'answer' && renderProjectorQrScanner('A câmera do computador está pronta. Mostre a ela o QR de resposta que aparecerá no aparelho do pregador.')}
+        {projectorLocalError && <p className="projector-local-error" role="alert">{projectorLocalError}</p>}
+        {projectorLocalStatus === 'error' && <button type="button" className="projector-offline-start" onClick={() => void startLocalProjectorDisplay()}><Wifi size={16}/> Gerar novo QR</button>}
       </section> : <section className="projector-screen-waiting">
         <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
         <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
@@ -2974,6 +3234,7 @@ export default function App() {
       <div className="projector-screen-bottom">
         <span className={'projector-screen-live ' + projectorDisplayStatus}><i />{statusText}</span>
         {projectorDisplayCode && <button className="projector-change-code" type="button" onClick={resetProjectorDisplayCode}>Trocar código</button>}
+        {projectorLocalMode && <button className="projector-change-code" type="button" onClick={stopLocalProjectorConnection}>Encerrar conexão local</button>}
       </div>
     </main>;
   }
