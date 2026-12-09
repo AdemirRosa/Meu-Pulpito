@@ -4022,7 +4022,7 @@ export default function App() {
         </div>
         <div className="reader-controls-grid">
           <label className="field-label">Tradução para leitura
-            <select value={readerVersion} onChange={e => { setReaderVersion(e.target.value); if (!bibleBooks.length) { setBooksLoaded(false); setBooksError(''); } setFocusVerseStart(null); setFocusVerseEnd(null); setChapterSearch(''); }}>
+            <select value={readerVersion} onChange={e => { setReaderVersion(e.target.value); if (!bibleBooks.length) { setBooksLoaded(false); setBooksError(''); } setChapterSearch(''); }}>
               {OPEN_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id}>{version.short} — {version.label} ({version.testament === 'new' ? 'somente NT' : 'AT + NT'})</option>)}
               {PENDING_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id} disabled>{version.short} — {version.label} (importação pendente)</option>)}
             </select>
@@ -4091,8 +4091,6 @@ export default function App() {
                   if (!version) return;
                   setReaderVersion(version);
                   if (!bibleBooks.length) { setBooksLoaded(false); setBooksError(''); }
-                  setFocusVerseStart(null);
-                  setFocusVerseEnd(null);
                   setChapterSearch('');
                   e.target.value = '';
                 }}
