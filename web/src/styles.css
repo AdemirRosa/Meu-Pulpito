@@ -2956,7 +2956,7 @@ html.meu-pulpito-preach-border-alert::after {
   gap:9px; max-width:100%; margin:8px auto 16px; padding:11px 16px;
   border:1px solid rgba(213,177,99,.42); border-radius:12px;
   background:rgba(213,177,99,.08); color:#e8d19a;
-  font:600 14px/1.4 inherit; text-align:center; cursor:pointer;
+  font-family:inherit; font-size:14px; font-weight:600; line-height:1.4; text-align:center; cursor:pointer;
   transition:background .18s ease,border-color .18s ease,transform .18s ease;
 }
 .preach-reference-toggle:hover,
