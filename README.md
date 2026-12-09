@@ -125,3 +125,9 @@ O cliente web usa a URL do projeto e a chave publishable pública. A chave públ
 A tabela public.user_backups usa Row Level Security (RLS): cada usuário autenticado só pode ler e alterar a própria linha, vinculada a auth.uid(). O backup é um documento JSON por conta e usa a regra de última gravação; evite editar simultaneamente a mesma biblioteca em vários dispositivos. Os dados continuam no armazenamento local do navegador mesmo quando o usuário sai da conta ou fica sem internet.
 
 Se a tabela ainda não existir, o aplicativo exibirá erro de sincronização até que o SQL seja executado. O cadastro e o login usam Supabase Auth; ajuste a confirmação de e-mail conforme sua preferência no painel Supabase.
+
+## Modo Data Show
+
+- Segunda tela independente para projeção, com celular como controle e computador/tablet ligado ao projetor como tela de exibição.
+- Conexão temporária por código/link, sincronizada em tempo real pelo Supabase Realtime Broadcast e Presence.
+- A tela do projetor não exibe menus, anotações privadas nem controles do pregador.
