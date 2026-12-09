@@ -213,6 +213,7 @@ const BIBLE_VERSIONS = [
 ] as const;
 const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const today = () => new Date().toISOString().slice(0, 10);
+const DRAFT_RECOVERY_KEY = 'meu-pulpito-editor-draft-recovery-v1';
 function loadData<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
@@ -411,6 +412,16 @@ export default function App() {
   const [studyAiResponse, setStudyAiResponse] = useState('');
   const [studyPromptPreview, setStudyPromptPreview] = useState('');
   const [draft, setDraft] = useState<Message | null>(null);
+  const [recoveredDraft, setRecoveredDraft] = useState<Message | null>(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_RECOVERY_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw) as Partial<Message>;
+      return typeof saved.id === 'string' && Array.isArray(saved.topics) ? saved as Message : null;
+    } catch { return null; }
+  });
+  const [draftSaveStatus, setDraftSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const draftRecoverySkipSaveRef = useRef(false);
   const [draftVerseText, setDraftVerseText] = useState('');
   const [draftVerseStatus, setDraftVerseStatus] = useState('');
   const [draftVerseLoading, setDraftVerseLoading] = useState(false);
@@ -580,6 +591,52 @@ export default function App() {
     if ('vibrate' in navigator) navigator.vibrate(secondsLeft === 0 ? [250, 120, 250, 120, 400] : [180, 100, 180]);
   }, [secondsLeft, timerRunning, preachVibration, firedTimerAlerts]);
   useEffect(() => { localStorage.setItem(KEYS.messages, JSON.stringify(messages)); }, [messages]);
+  useEffect(() => {
+    if (page !== 'editor' || !draft) return;
+    const hasContent = Boolean(
+      draft.title.trim() || draft.reference.trim() || draft.introduction.trim() || draft.conclusion.trim() || draft.notes.trim() ||
+      draft.topics.some(topic => topic.title.trim() || topic.verse.trim() || topic.explanation.trim() || topic.application.trim() || topic.illustration.trim())
+    );
+    const savedMessage = messages.find(item => item.id === draft.id);
+    const unchangedSavedMessage = Boolean(savedMessage && JSON.stringify(savedMessage) === JSON.stringify(draft));
+    const shouldPersist = hasContent && !unchangedSavedMessage;
+    if (shouldPersist) setDraftSaveStatus('saving');
+    else setDraftSaveStatus('idle');
+
+    const persist = (updateStatus: boolean) => {
+      if (!shouldPersist) return;
+      try {
+        localStorage.setItem(DRAFT_RECOVERY_KEY, JSON.stringify(draft));
+        if (updateStatus) setDraftSaveStatus('saved');
+      } catch {
+        if (updateStatus) setDraftSaveStatus('error');
+      }
+    };
+    const timer = shouldPersist ? window.setTimeout(() => persist(true), 650) : null;
+    const handlePageHide = () => {
+      if (timer !== null) window.clearTimeout(timer);
+      persist(false);
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      window.removeEventListener('pagehide', handlePageHide);
+      if (draftRecoverySkipSaveRef.current) {
+        draftRecoverySkipSaveRef.current = false;
+        return;
+      }
+      persist(false);
+    };
+  }, [page, draft, messages]);
+  useEffect(() => {
+    if (page === 'editor') return;
+    try {
+      const raw = localStorage.getItem(DRAFT_RECOVERY_KEY);
+      if (!raw) { setRecoveredDraft(null); return; }
+      const saved = JSON.parse(raw) as Partial<Message>;
+      setRecoveredDraft(typeof saved.id === 'string' && Array.isArray(saved.topics) ? saved as Message : null);
+    } catch { setRecoveredDraft(null); }
+  }, [page]);
   useEffect(() => { localStorage.setItem('meu-pulpito-message-folders-v1', JSON.stringify(messageFolders)); }, [messageFolders]);
   useEffect(() => { localStorage.setItem(KEYS.events, JSON.stringify(events)); }, [events]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preaching-history-v1', JSON.stringify(preachingHistory)); }, [preachingHistory]);
@@ -1404,6 +1461,10 @@ export default function App() {
   function openEditor(item: Message) { setDraft({ ...item, topics: item.topics.map(topic => ({ ...topic })) }); setPage('editor'); }
   function saveDraft() {
     if (!draft || !draft.title.trim()) return;
+    draftRecoverySkipSaveRef.current = true;
+    try { localStorage.removeItem(DRAFT_RECOVERY_KEY); } catch { /* a mensagem continua sendo salva na biblioteca */ }
+    setRecoveredDraft(null);
+    setDraftSaveStatus('idle');
     const saved = { ...draft, updatedAt: new Date().toISOString() };
     setMessages(current => current.some(item => item.id === saved.id) ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current]);
     setDraft(null);
@@ -2892,7 +2953,7 @@ export default function App() {
   function renderEditor() {
     if (!draft) return <EmptyState icon={<FileText />} title="Nenhuma mensagem selecionada" text="Volte à biblioteca e escolha uma mensagem." />;
     return <div className="page-stack editor-page">
-      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint"><CheckCircle2 size={15} /> Salve para manter suas alterações</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
+      <div className="editor-toolbar"><Button variant="ghost" onClick={() => setPage('messages')}><ArrowLeft size={17} /> Voltar</Button><span className={'save-hint' + (draftSaveStatus === 'error' ? ' save-hint-error' : '')}>{draftSaveStatus === 'saving' ? <RefreshCw size={15} /> : <CheckCircle2 size={15} />}{draftSaveStatus === 'saving' ? 'Salvando rascunho...' : draftSaveStatus === 'saved' ? 'Rascunho salvo neste aparelho' : draftSaveStatus === 'error' ? 'Não foi possível salvar automaticamente' : 'Salvamento automático ativo'}</span><Button onClick={saveDraft} disabled={!draft.title.trim()}>Salvar mensagem</Button></div>
       <section className="panel form-panel"><span className="eyebrow">EXPORTAR E COMPARTILHAR</span><h3>Esta mensagem</h3><div className="settings-actions"><Button variant="secondary" onClick={() => exportMessageWord(draft)}>Exportar Word</Button><Button variant="secondary" onClick={() => downloadMessagePdf(draft)}><Download size={16}/> Baixar PDF</Button><Button variant="secondary" onClick={() => shareMessagePdfWhatsApp(draft)}><MessageCircle size={16}/> WhatsApp PDF</Button><Button variant="secondary" onClick={() => printMessage(draft)}><Printer size={16}/> Imprimir</Button></div><small className="muted">As notas particulares não são enviadas pelo WhatsApp.</small></section>
       <section className="panel form-panel">
         <span className="eyebrow">IDENTIFICAÇÃO</span><h3>Informações principais</h3>
@@ -4879,6 +4940,17 @@ export default function App() {
           </div>
         </div>}
       </header>
+      {recoveredDraft && page !== 'editor' && <section className="draft-recovery-banner" role="status" aria-live="polite">
+        <div className="draft-recovery-copy">
+          <span>RASCUNHO RECUPERADO</span>
+          <strong>{recoveredDraft.title.trim() || 'Mensagem em preparação'}</strong>
+          <p>Encontramos uma mensagem que não foi salva na biblioteca. A cópia automática está neste aparelho.</p>
+        </div>
+        <div className="draft-recovery-actions">
+          <Button onClick={() => { setDraft({ ...recoveredDraft, topics: recoveredDraft.topics.map(topic => ({ ...topic })) }); setDraftSaveStatus('saved'); setRecoveredDraft(null); setPage('editor'); }}>Continuar rascunho</Button>
+          <Button variant="secondary" onClick={() => { try { localStorage.removeItem(DRAFT_RECOVERY_KEY); } catch { /* a cópia deixa de ser oferecida nesta sessão */ } setRecoveredDraft(null); }}>Descartar</Button>
+        </div>
+      </section>}
       <div className="page-content">
         {page === 'home' && renderHome()}
         {page === 'dashboard' && renderDashboard()}
