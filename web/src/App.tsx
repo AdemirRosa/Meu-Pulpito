@@ -2311,8 +2311,12 @@ export default function App() {
     return () => {
       active = false;
       if (projectorChannelRef.current === channel) projectorChannelRef.current = null;
-      void channel.untrack();
-      void supabase.removeChannel(channel);
+      const removeChannel = () => {
+        void channel.untrack();
+        void supabase.removeChannel(channel);
+      };
+      void channel.send({ type: 'broadcast', event: 'presentation_end', payload: { ended: true } })
+        .then(removeChannel, removeChannel);
     };
   }, [projectorRoomCode, page]);
 
@@ -2344,7 +2348,8 @@ export default function App() {
         const presence = channel.presenceState() as Record<string, Array<{ role?: string }>>;
         const controllerConnected = Object.values(presence).some(entries => entries.some(entry => entry.role === 'controller'));
         if (active && !controllerConnected) {
-          setProjectorDisplayStatus(previous => previous === 'connected' ? 'waiting' : previous);
+          setProjectorDisplayData(null);
+          setProjectorDisplayStatus(previous => previous === 'ended' ? 'ended' : 'waiting');
         }
       })
       .subscribe(async status => {
@@ -2585,13 +2590,7 @@ export default function App() {
   }
 
   function stopProjectorSession() {
-    const channel = projectorChannelRef.current;
-    if (channel) {
-      void channel.send({ type: 'broadcast', event: 'presentation_end', payload: { ended: true } });
-      void channel.untrack();
-      void supabase.removeChannel(channel);
-      projectorChannelRef.current = null;
-    }
+    // O efeito do canal envia o encerramento antes de desconectar o telão.
     setProjectorRoomCode('');
     setProjectorRoomStatus('idle');
     setProjectorCopyNotice('');
