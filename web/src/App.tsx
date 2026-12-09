@@ -2808,6 +2808,10 @@ export default function App() {
           {chapterMeta?.copyright && <div className="bible-copyright"><strong>Crédito e licença da tradução principal</strong><p>{chapterMeta.copyright}</p>{actualVersionInfo?.source && <a href={actualVersionInfo.source} target="_blank" rel="noreferrer">Consultar fonte e licença oficial <ChevronRight size={13} /></a>}</div>}
           {compareEnabled && compareMeta?.copyright && <div className="bible-copyright"><strong>Crédito e licença da tradução comparada</strong><p>{compareMeta.copyright}</p>{OPEN_BIBLE_VERSIONS.find(item => item.id === compareVersion)?.source && <a href={OPEN_BIBLE_VERSIONS.find(item => item.id === compareVersion)?.source} target="_blank" rel="noreferrer">Consultar fonte e licença oficial <ChevronRight size={13} /></a>}</div>}
           {chapterMeta?.versionNotice && <div className="reader-error">A fonte informou uma substituição de tradução: {chapterMeta.versionNotice.message}</div>}
+          <div className="reader-chapter-nav reader-chapter-nav-bottom" aria-label="Navegação entre capítulos">
+            <Button variant="secondary" onClick={() => moveBibleChapter(-1)}><ChevronLeft size={15} /> Anterior</Button>
+            <Button variant="secondary" onClick={() => moveBibleChapter(1)}>Próximo <ChevronRight size={15} /></Button>
+          </div>
         </div>}
       </section>
 
