@@ -418,8 +418,11 @@ export default function App() {
   const [sectionIndex, setSectionIndex] = useState(0);
   const [preachReferenceVisible, setPreachReferenceVisible] = useState(false);
   const [preachReferenceText, setPreachReferenceText] = useState('');
+  const [preachReferenceLabel, setPreachReferenceLabel] = useState('');
+  const [preachReferenceSourceId, setPreachReferenceSourceId] = useState('main');
   const [preachReferenceLoading, setPreachReferenceLoading] = useState(false);
   const [preachReferenceError, setPreachReferenceError] = useState('');
+  const preachReferenceRequestRef = useRef(0);
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -1298,20 +1301,35 @@ export default function App() {
   function beginPreaching(id: string) {
     const item = messages.find(message => message.id === id);
     if (!item) return;
-    setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setPreachReferenceText(''); setPreachReferenceLoading(false); setPreachReferenceError(''); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
+    preachReferenceRequestRef.current += 1;
+    setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setPreachReferenceText('');
+    setPreachReferenceLabel(item.reference || ''); setPreachReferenceSourceId('main');
+    setPreachReferenceLoading(false); setPreachReferenceError(''); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
   }
   function beginSlides(id: string) { setActiveMessageId(id); setSlideIndex(0); setPage('slides'); }
   function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); setFiredTimerAlerts([]); }
 
-  async function loadPreachReferenceText() {
-    if (!activeMessage?.reference.trim()) return;
+  async function loadPreachReferenceText(referenceToLoad: string) {
+    if (!referenceToLoad.trim()) return;
+    const requestId = ++preachReferenceRequestRef.current;
     setPreachReferenceLoading(true);
     setPreachReferenceError('');
     try {
-      const pasted = activeMessage.reference.trim().replace(/\s+/g, ' ');
+      const pasted = referenceToLoad.trim().replace(/\s+/g, ' ');
       const referenceOnly = pasted.split(/\s+[—–]\s+/)[0].trim().replace(/[–—]/g, '-');
-      const parsed = referenceOnly.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
-      if (!parsed) throw new Error('Não consegui identificar a referência. Use, por exemplo, João 3:16 ou Marcos 4:35-41.');
+      const normalizedReference = referenceOnly.replace(
+        /^(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/,
+        (_match, book, chapter, start, end) => book + ' ' + chapter + ':' + start + (end ? '-' + end : '')
+      );
+      const parsed = normalizedReference.match(/^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
+      if (!parsed) {
+        // O campo do tópico também aceita o próprio texto do versículo, não apenas a referência.
+        if (!/\d+\s*[:.,]\s*\d+/.test(referenceOnly)) {
+          if (requestId === preachReferenceRequestRef.current) setPreachReferenceText(referenceToLoad.trim());
+          return;
+        }
+        throw new Error('Não consegui identificar a referência. Use, por exemplo, João 3:16 ou Marcos 4:35-41.');
+      }
       const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
       const normalizeBook = (value: string) => normalizeBibleSearchText(value).replace(/[^a-z0-9]/g, '');
       const normalizedQuery = normalizeBook(bookQuery);
@@ -1394,22 +1412,30 @@ export default function App() {
         }
       }
       if (!verseLines.length) throw new Error('O texto completo desta referência não está disponível na tradução selecionada.');
-      setPreachReferenceText(verseLines.join('\n'));
+      if (requestId === preachReferenceRequestRef.current) setPreachReferenceText(verseLines.join('\n'));
     } catch (error) {
-      setPreachReferenceText('');
-      setPreachReferenceError(error instanceof Error ? error.message : 'Não foi possível carregar o texto bíblico.');
+      if (requestId === preachReferenceRequestRef.current) {
+        setPreachReferenceText('');
+        setPreachReferenceError(error instanceof Error ? error.message : 'Não foi possível carregar o texto bíblico.');
+      }
     } finally {
-      setPreachReferenceLoading(false);
+      if (requestId === preachReferenceRequestRef.current) setPreachReferenceLoading(false);
     }
   }
 
-  async function togglePreachReference() {
-    if (preachReferenceVisible) {
+  async function togglePreachReference(referenceToLoad: string, sourceId: string) {
+    if (preachReferenceVisible && preachReferenceSourceId === sourceId) {
+      preachReferenceRequestRef.current += 1;
       setPreachReferenceVisible(false);
+      setPreachReferenceLoading(false);
       return;
     }
     setPreachReferenceVisible(true);
-    if (!preachReferenceText && !preachReferenceLoading) await loadPreachReferenceText();
+    setPreachReferenceLabel(referenceToLoad);
+    setPreachReferenceSourceId(sourceId);
+    setPreachReferenceText('');
+    setPreachReferenceError('');
+    await loadPreachReferenceText(referenceToLoad);
   }
 
 
@@ -2372,9 +2398,13 @@ export default function App() {
   }
 
   const sections = useMemo(() => activeMessage ? [
-    { title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
-    ...activeMessage.topics.map(topic => ({ title: topic.title || 'Tópico', text: [topic.verse, topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || 'Sem conteúdo neste tópico.' })),
-    { title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
+    { id: 'introduction', title: 'Introdução', text: activeMessage.introduction || 'Adicione a introdução no editor da mensagem.' },
+    ...activeMessage.topics.map(topic => ({
+      id: topic.id, verse: topic.verse,
+      title: topic.title || 'Tópico',
+      text: [topic.explanation, topic.application, topic.illustration].filter(Boolean).join('\n\n') || (!topic.verse ? 'Sem conteúdo neste tópico.' : '')
+    })),
+    { id: 'conclusion', title: 'Conclusão', text: activeMessage.conclusion || 'Adicione a conclusão no editor da mensagem.' }
   ] : [], [activeMessage]);
   const slideItems = useMemo(() => activeMessage ? [
     { title: activeMessage.title, text: activeMessage.reference },
@@ -2387,7 +2417,8 @@ export default function App() {
     if (page === 'preach' && sections.length) {
       const index = Math.min(sectionIndex, sections.length - 1);
       const current = sections[index];
-      return { mode: 'preach', messageTitle: activeMessage.title, reference: activeMessage.reference,
+      return { mode: 'preach', messageTitle: activeMessage.title,
+        reference: preachReferenceVisible ? preachReferenceLabel : activeMessage.reference,
         referenceVisible: preachReferenceVisible, referenceText: preachReferenceText,
         referenceLoading: preachReferenceLoading, referenceError: preachReferenceError,
         title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
@@ -2401,7 +2432,7 @@ export default function App() {
     }
     return null;
   }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize,
-    preachReferenceVisible, preachReferenceText, preachReferenceLoading, preachReferenceError]);
+    preachReferenceVisible, preachReferenceLabel, preachReferenceText, preachReferenceLoading, preachReferenceError]);
   projectorPayloadRef.current = projectorPresentation;
 
   // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
@@ -2905,10 +2936,11 @@ export default function App() {
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
         <div className="preach-message-title">
-          {activeMessage.reference.trim() && <button type="button" className="preach-reference-toggle" aria-expanded={preachReferenceVisible} onClick={() => void togglePreachReference()}>
-            <BookOpen size={14} /> <span>{activeMessage.reference}</span><small>{preachReferenceVisible ? 'Ocultar texto' : 'Ver texto completo'}</small>
+          {activeMessage.reference.trim() && <button type="button" className="preach-reference-toggle" aria-expanded={preachReferenceVisible && preachReferenceSourceId === 'main'} onClick={() => void togglePreachReference(activeMessage.reference, 'main')}>
+            <BookOpen size={14} /> <span>{activeMessage.reference}</span><small>{preachReferenceVisible && preachReferenceSourceId === 'main' ? 'Ocultar texto' : 'Ver texto completo'}</small>
           </button>}
-          {preachReferenceVisible && <div className="preach-reference-expanded" aria-live="polite">
+          {preachReferenceVisible && preachReferenceSourceId === 'main' && <div className="preach-reference-expanded" aria-live="polite">
+            <strong>{preachReferenceLabel}</strong>
             {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
               : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
               : preachReferenceText.split('\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
@@ -2923,7 +2955,19 @@ export default function App() {
           {sections.map((section, index) => <section className={'preach-section' + (index > 0 && index < sections.length - 1 ? ' preach-topic-section' : index === sections.length - 1 ? ' preach-conclusion-section' : '')} id={'preach-section-' + index} key={index}>
             <span className="eyebrow">PARTE {index + 1} DE {sections.length}</span>
             <h1>{section.title}</h1>
-            <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>
+            {section.verse?.trim() && <button type="button" className="preach-topic-verse-toggle"
+              aria-expanded={preachReferenceVisible && preachReferenceSourceId === section.id}
+              onClick={() => void togglePreachReference(section.verse!, section.id)}>
+              <BookOpen size={15} /><span>{section.verse}</span>
+              <small>{preachReferenceVisible && preachReferenceSourceId === section.id ? 'Ocultar texto' : 'Ver texto completo'}</small>
+            </button>}
+            {preachReferenceVisible && preachReferenceSourceId === section.id && <div className="preach-reference-expanded preach-topic-reference-expanded" aria-live="polite">
+              <strong>{preachReferenceLabel}</strong>
+              {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
+                : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
+                : preachReferenceText.split('\n').filter(Boolean).map((line, lineIndex) => <p key={lineIndex}>{line}</p>)}
+            </div>}
+            {section.text && <p style={{fontSize:preachFontSize,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{section.text}</p>}
           </section>)}
         </div>
       </div>
