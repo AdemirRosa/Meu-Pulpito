@@ -3147,7 +3147,7 @@ export default function App() {
       ctx.fillRect(460, 202, 160, 3);
 
       const maxWidth = 860;
-      const words = item.text.trim().split(/\\s+/);
+      const words = item.text.trim().split(/\s+/);
       let fontSize = 62;
       const wrap = (size: number) => {
         ctx.font = '500 ' + size + 'px Georgia, serif';
