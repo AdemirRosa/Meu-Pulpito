@@ -170,17 +170,6 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .preach-message-title { border-bottom: 1px solid rgba(255,255,255,.1); padding-bottom: 17px; }
 .preach-message-title span { color: #d2b77f; font-size: 11px; }
 .preach-message-title h2 { margin: 5px 0 0; font: 600 22px 'Playfair Display', Georgia, serif; }
-.preach-reference-toggle {
-  display:inline-flex; align-items:center; gap:8px; max-width:100%;
-  border:1px solid rgba(244,197,66,.35); border-radius:999px;
-  padding:8px 13px; color:#e2c477; background:rgba(244,197,66,.08);
-  font:600 12px Arial,sans-serif; text-align:left; overflow-wrap:anywhere; cursor:pointer;
-}
-.preach-reference-toggle:hover { background:rgba(244,197,66,.16); }
-.preach-reference-toggle:focus-visible { outline:2px solid #e2c477; outline-offset:3px; }
-.app-shell[data-theme="light"] .preach-reference-toggle {
-  color:#765a25; border-color:rgba(185,155,101,.45); background:rgba(185,155,101,.09);
-}
 .preach-section { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px 4vw; }
 .preach-section .eyebrow { color: #c5a56c; }
 .preach-section h1 { color: #f3e6cc; font: 600 clamp(29px,4vw,48px) 'Playfair Display', Georgia, serif; margin: 13px 0 18px; }
@@ -2883,18 +2872,6 @@ html.meu-pulpito-preach-border-alert::after {
   font-size:clamp(34px,5vw,72px); line-height:1.12; font-weight:700;
   text-shadow:0 3px 30px rgba(214,177,99,.16);
 }
-.projector-screen-preach-only .projector-screen-top,
-.projector-screen-preach-only .projector-screen-live { display:none; }
-.projector-screen-preach-only .projector-screen-content {
-  min-height:calc(100vh - 120px); justify-content:center; gap:clamp(24px,5vh,58px);
-}
-.projector-screen-preach-only .projector-screen-content h1 {
-  max-width:1500px; font-size:clamp(44px,7vw,104px);
-}
-.projector-screen-preach-only .projector-screen-reference {
-  font-size:clamp(20px,2.5vw,36px);
-}
-.projector-screen-preach-only .projector-screen-bottom { justify-content:flex-end; }
 .projector-screen-text {
   width:100%; max-width:1320px; color:#fffdf7; font-family:Georgia,"Times New Roman",serif;
   font-weight:400; line-height:1.42; white-space:pre-wrap; overflow-wrap:anywhere;
@@ -2972,87 +2949,32 @@ html.meu-pulpito-preach-border-alert::after {
   .projector-code-form input { min-height:62px; }
 }
 
-/* Apresentação do modo pregação: composição horizontal inspirada no vídeo de referência.
-   Estas regras afetam somente a tela independente do Data Show. */
-.projector-screen.projector-screen-preach-only {
-  background:#f7f5ef; color:#242321; padding:clamp(28px,4.2vh,58px) clamp(34px,6vw,110px);
-  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+/* Texto bíblico revelado pelo pregador: somente no modo de pregação/Data Show. */
+.preach-reference-toggle { flex-wrap:wrap; }
+.preach-reference-toggle small {
+  font-size:10px; font-weight:600; opacity:.72; white-space:nowrap;
 }
-.projector-screen.projector-screen-preach-only::before {
-  inset:14px; border:2px solid rgba(177,139,66,.48); border-radius:5px;
+.preach-reference-expanded {
+  width:min(100%,980px); margin:14px auto 22px; padding:16px 20px;
+  border:1px solid rgba(213,177,99,.3); border-left:4px solid #d5b163;
+  border-radius:12px; background:rgba(213,177,99,.07); color:var(--text-primary,#f5f1e8);
 }
-.projector-screen-preach-only .projector-screen-top,
-.projector-screen-preach-only .projector-screen-bottom { display:none; }
-.projector-sermon {
-  position:relative; z-index:1; width:min(100%,1500px); height:100%; min-height:0;
-  margin:0 auto; display:grid; grid-template-rows:auto minmax(0,1fr) auto;
-  gap:clamp(16px,2.5vh,30px); text-align:left;
+.preach-reference-expanded p {
+  margin:0 0 9px; font-size:clamp(15px,1.5vw,20px); line-height:1.65;
+  white-space:pre-wrap;
 }
-.projector-sermon-heading {
-  display:flex; flex-direction:column; align-items:flex-start;
-  padding-bottom:clamp(12px,2vh,22px); border-bottom:1px solid rgba(157,126,68,.24);
+.preach-reference-expanded p:last-child { margin-bottom:0; }
+.preach-reference-error { color:#d97777 !important; }
+.projector-screen-reference-panel {
+  width:min(100%,1250px); display:flex; flex-direction:column; align-items:center;
+  gap:clamp(12px,2vh,24px); margin-top:clamp(12px,2vh,24px);
 }
-.projector-sermon-brand {
-  color:#9a783b; font-size:clamp(10px,.9vw,14px); font-weight:900;
-  letter-spacing:.22em; text-transform:uppercase; margin-bottom:clamp(8px,1.2vh,14px);
+.projector-screen-reference-panel > p {
+  width:100%; margin:0; color:#fffdf7; font-family:Georgia,"Times New Roman",serif;
+  font-size:clamp(20px,2.4vw,38px); line-height:1.5; white-space:pre-wrap;
+  overflow-wrap:anywhere; text-align:center;
 }
-.projector-sermon-heading h2 {
-  margin:0; color:#8a6733; font:800 clamp(24px,3.1vw,48px)/1.12 Georgia,"Times New Roman",serif;
-  letter-spacing:.015em; text-transform:uppercase;
-}
-.projector-sermon-heading h1 {
-  margin:clamp(10px,1.5vh,18px) 0 0; color:#252321;
-  font:800 clamp(21px,2.25vw,34px)/1.2 Inter,ui-sans-serif,system-ui,sans-serif;
-  letter-spacing:.01em; text-transform:uppercase;
-}
-.projector-sermon-body {
-  min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
-  scrollbar-color:rgba(153,120,58,.35) transparent;
-  display:flex; flex-direction:column; align-items:stretch;
-  gap:clamp(12px,1.7vh,22px); padding:2px 8px 8px 0;
-}
-.projector-sermon-block { color:#292825; font-size:clamp(17px,1.55vw,25px); line-height:1.5; }
-.projector-sermon-block p { margin:0 0 .55em; white-space:pre-wrap; overflow-wrap:anywhere; }
-.projector-sermon-block p:last-child { margin-bottom:0; }
-.projector-sermon-verse {
-  padding:clamp(12px,1.6vw,22px) clamp(16px,2vw,28px);
-  background:#eee8da; border-left:5px solid #b18b42; border-radius:3px;
-  color:#625033; font:italic 600 clamp(18px,1.65vw,27px)/1.45 Georgia,"Times New Roman",serif;
-}
-.projector-sermon-application {
-  padding-top:clamp(10px,1.4vh,18px); border-top:1px solid rgba(157,126,68,.24);
-}
-.projector-sermon-illustration {
-  padding:clamp(12px,1.5vw,20px) clamp(16px,1.8vw,24px);
-  background:#efeee9; border-radius:4px; color:#514d45;
-  font-family:Georgia,"Times New Roman",serif; font-style:italic;
-}
-.projector-sermon-block-label {
-  display:block; margin-bottom:7px; color:#9a783b;
-  font-size:.62em; font-weight:900; letter-spacing:.17em; text-transform:uppercase;
-}
-.projector-sermon-bullet { position:relative; padding-left:1.15em; }
-.projector-sermon-bullet::before {
-  content:"•"; position:absolute; left:.12em; top:0; color:#b18b42; font-weight:900;
-}
-.projector-sermon-reference {
-  display:flex; align-items:center; justify-content:space-between; gap:20px;
-  padding:clamp(10px,1.3vh,16px) clamp(14px,1.7vw,22px);
-  background:#eee8da; border:1px solid rgba(177,139,66,.22); border-radius:4px;
-}
-.projector-sermon-reference span {
-  color:#9a783b; font-size:clamp(9px,.8vw,12px); font-weight:900; letter-spacing:.16em;
-}
-.projector-sermon-reference strong {
-  color:#3a342a; font-size:clamp(16px,1.4vw,22px); font-weight:800;
-}
-@media (max-aspect-ratio: 4/3) {
-  .projector-screen.projector-screen-preach-only { padding:30px 34px; }
-  .projector-sermon-heading h2 { font-size:clamp(24px,3.8vw,42px); }
-  .projector-sermon-heading h1 { font-size:clamp(20px,2.8vw,30px); }
-  .projector-sermon-block { font-size:clamp(16px,2vw,23px); }
-}
+.projector-screen-reference-panel > p:not(.projector-screen-reference-text) { color:#e7cd8e; }
 @media (max-width:760px) {
-  .projector-screen.projector-screen-preach-only { padding:26px 28px; }
-  .projector-sermon-reference { align-items:flex-start; flex-direction:column; gap:5px; }
+  .preach-reference-expanded { padding:13px 15px; }
 }
