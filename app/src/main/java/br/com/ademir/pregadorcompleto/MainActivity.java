@@ -16,6 +16,11 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "pregador_local";
+    private static final Set<String> TRUSTED_DOCUMENT_AUTHORITIES = new HashSet<>(Arrays.asList(
+            "com.android.externalstorage.documents",
+            "com.android.providers.downloads.documents",
+            "com.android.providers.media.documents"
+    ));
     private static final String KEY = "items";
     private static final String[] CATS = {"Sermões", "Estudos bíblicos", "Mensagens", "Biblioteca"};
     private final int GOLD = Color.rgb(212,175,55), BG = Color.rgb(16,16,16), PANEL = Color.rgb(31,31,31);
@@ -202,8 +207,12 @@ public class MainActivity extends Activity {
                 || !android.provider.DocumentsContract.isDocumentUri(this, uri)) {
             throw new IOException("Documento inválido.");
         }
+        String authority = uri.getAuthority();
+        if (authority == null || !TRUSTED_DOCUMENT_AUTHORITIES.contains(authority)) {
+            throw new IOException("Provedor de documentos não confiável.");
+        }
         android.content.pm.ProviderInfo provider = getPackageManager()
-                .resolveContentProvider(uri.getAuthority(), 0);
+                .resolveContentProvider(authority, 0);
         if (provider == null || provider.applicationInfo == null
                 || provider.applicationInfo.uid == android.os.Process.myUid()
                 || !provider.exported || !provider.grantUriPermissions
