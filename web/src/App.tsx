@@ -144,6 +144,26 @@ const OPEN_BIBLE_VERSIONS: Array<{ id: string; label: string; short: string; tes
   { id: 'ntbbr', label: 'Nova Tradução BibliaTodo', short: 'NTB-BR', testament: 'both', books: 66, chapters: 1189, license: 'Licença gratuita de uso e distribuição', source: 'https://www.bibliatodo.org/pt/ntb-br/', description: 'Bíblia completa em português brasileiro; preservar a redação e incluir a atribuição oficial da BibliaTodo Bible Society.' },
   { id: 'tb1917', label: 'Tradução Brasileira (1917)', short: 'TB 1917', testament: 'both', books: 66, chapters: 1189, license: 'Domínio público', source: 'https://arc.dbs.org/data/scripture/PORTB1/index.html', description: 'Edição histórica de 1917; registro da Digital Bible Society informa cânon protestante completo e domínio público.' }
 ];
+const DAILY_VERSES = [
+  { reference: 'Salmos 119:105', text: 'Lâmpada para os meus pés é tua palavra, e luz para o meu caminho.' },
+  { reference: 'Salmos 23:1', text: 'O SENHOR é o meu pastor; nada me faltará.' },
+  { reference: 'Provérbios 3:5', text: 'Confia no SENHOR de todo o teu coração, e não te estribes no teu próprio entendimento.' },
+  { reference: 'Mateus 11:28', text: 'Vinde a mim, todos os que estais cansados e oprimidos, e eu vos aliviarei.' },
+  { reference: 'Salmos 46:1', text: 'Deus é o nosso refúgio e fortaleza, socorro bem presente na angústia.' },
+  { reference: 'Isaías 41:10', text: 'Não temas, porque eu sou contigo; não te assombres, porque eu sou teu Deus; eu te fortaleço, e te ajudo, e te sustento com a destra da minha justiça.' },
+  { reference: '2 Timóteo 1:7', text: 'Porque Deus não nos deu o espírito de temor, mas de fortaleza, e de amor, e de moderação.' }
+] as const;
+
+function getLocalDateKey(date = new Date()) {
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function getDailyVerseForDate(dateKey: string) {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const dayOfYear = Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 0)) / 86400000);
+  return DAILY_VERSES[(dayOfYear - 1) % DAILY_VERSES.length];
+}
+
 const PENDING_BIBLE_VERSIONS: Array<{ id: string; label: string; short: string; books: number; coverage: string; license: string; source: string; status: string; description: string }> = [];
 const BIBLE_VERSION_KEY = 'meu-pulpito-bible-version-v1';
 const BIBLE_VERSIONS = [
@@ -487,6 +507,7 @@ export default function App() {
   const [verseRef, setVerseRef] = useState('');
   const [verseText, setVerseText] = useState('');
   const [verseNote, setVerseNote] = useState('');
+  const [dailyVerseDateKey, setDailyVerseDateKey] = useState(() => getLocalDateKey());
   const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
   const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
   const previousCloudPayloadJsonRef = useRef<string | null>(null);
@@ -497,6 +518,18 @@ export default function App() {
   syncReadyRef.current = syncReady;
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+
+  useEffect(() => {
+    const refreshDailyVerseDate = () => setDailyVerseDateKey(getLocalDateKey());
+    const interval = window.setInterval(refreshDailyVerseDate, 60000);
+    window.addEventListener('focus', refreshDailyVerseDate);
+    document.addEventListener('visibilitychange', refreshDailyVerseDate);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshDailyVerseDate);
+      document.removeEventListener('visibilitychange', refreshDailyVerseDate);
+    };
+  }, []);
 
   useEffect(() => {
     const purpose = projectorQrScanPurpose;
@@ -1590,6 +1623,7 @@ export default function App() {
     return all.map((text, index) => ({ number: firstVerse + index, text }))
       .filter(item => !query || item.text.toLocaleLowerCase('pt-BR').includes(query));
   }, [chapterData, chapterSearch]);
+  const dailyVerse = getDailyVerseForDate(dailyVerseDateKey);
   const accountName = displayName.trim() || 'Pregador';
   const accountInitials = accountName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'MP';
   const pageTitle: Record<Page, string> = {
@@ -1597,6 +1631,13 @@ export default function App() {
     bible: 'Bíblia e referências', favorites: 'Versículos favoritos', artstudio: 'Artes para pregação', studies: 'Estudos bíblicos', agenda: 'Agenda de pregações', history: 'Histórico de pregações', notes: 'Minhas anotações', settings: 'Configurações',
     preach: 'Modo pregação', slides: 'Apresentação', exports: 'Exportações e compartilhamento'
   };
+
+  function openDailyVerseInReader() {
+    setReferenceError('');
+    setReferenceInput(dailyVerse.reference);
+    setPendingFavoriteReference(dailyVerse.reference);
+    setPage('bible');
+  }
 
   function navigateToPage(nextPage: Page) {
     if (nextPage !== 'preach' && nextPage !== 'slides') stopProjectorSession();
@@ -2989,6 +3030,20 @@ export default function App() {
         <div className="home-avatar">{accountInitials}</div>
         <div className="home-greeting-copy"><span className="eyebrow">BEM-VINDO AO MEU PÚLPITO</span><h2>Olá, <strong>{accountName}</strong></h2><p>Seu espaço para estudar, organizar e ministrar.</p></div>
         <div className="home-greeting-date"><span>HOJE</span><strong>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</strong></div>
+      </section>
+      <section className="daily-verse-card" aria-label="Versículo do dia">
+        <div className="daily-verse-mark"><BookOpen size={19} /></div>
+        <div className="daily-verse-content">
+          <div className="daily-verse-topline">
+            <span className="eyebrow">VERSÍCULO DO DIA</span>
+            <span className="daily-verse-source">ALMEIDA 1911 · DOMÍNIO PÚBLICO</span>
+          </div>
+          <p className="daily-verse-quote">“{dailyVerse.text}”</p>
+          <div className="daily-verse-bottom">
+            <strong>{dailyVerse.reference}</strong>
+            <button className="daily-verse-link" type="button" onClick={openDailyVerseInReader} aria-label={'Ir para ' + dailyVerse.reference + ' na Bíblia'} title="Abrir este livro na Bíblia"><BookOpen size={13} /> Ir para o livro</button>
+          </div>
+        </div>
       </section>
       <section className="welcome-card">
         <div className="welcome-copy">
