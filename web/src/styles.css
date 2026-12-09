@@ -2579,10 +2579,17 @@ html.meu-pulpito-preach-border-alert::after {
     column-gap: 9px;
     row-gap: 4px;
   }
-  .reader-sticky-reference > span { gap: 1px; }
+  .reader-sticky-reference > span { gap: 2px; }
   .reader-sticky-reference strong { font-size: 15px; line-height: 1.05; }
-  .reader-sticky-reference small { font-size: 8px; line-height: 1; }
-  .reader-sticky-reference small.reader-sticky-version-name { display: none; }
+  .reader-sticky-reference small { font-size: 8px; line-height: 1.1; }
+  .reader-sticky-reference small.reader-sticky-version-name {
+    display: block;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    line-height: 1.15;
+  }
   .reader-sticky-font-controls { gap: 3px; }
   .reader-sticky-font-controls .reader-font-size-button {
     width: 28px;
