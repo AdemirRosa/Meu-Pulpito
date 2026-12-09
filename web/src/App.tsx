@@ -20,15 +20,16 @@ type Message = {
   id: string; title: string; reference: string; date: string; category: string; folder?: string;
   introduction: string; topics: Topic[]; conclusion: string; notes: string; updatedAt: string;
 };
-type ProjectorContentBlock = { kind: 'paragraph' | 'verse' | 'application' | 'illustration'; text: string };
 type ProjectorPresentation = {
   mode: 'preach' | 'slides';
   messageTitle: string;
   reference: string;
   referenceVisible: boolean;
+  referenceText: string;
+  referenceLoading: boolean;
+  referenceError: string;
   title: string;
   text: string;
-  blocks?: ProjectorContentBlock[];
   index: number;
   total: number;
   fontSize: number;
@@ -416,6 +417,9 @@ export default function App() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [sectionIndex, setSectionIndex] = useState(0);
   const [preachReferenceVisible, setPreachReferenceVisible] = useState(false);
+  const [preachReferenceText, setPreachReferenceText] = useState('');
+  const [preachReferenceLoading, setPreachReferenceLoading] = useState(false);
+  const [preachReferenceError, setPreachReferenceError] = useState('');
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -1294,10 +1298,116 @@ export default function App() {
   function beginPreaching(id: string) {
     const item = messages.find(message => message.id === id);
     if (!item) return;
-    setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
+    setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setPreachReferenceText(''); setPreachReferenceLoading(false); setPreachReferenceError(''); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
   }
   function beginSlides(id: string) { setActiveMessageId(id); setSlideIndex(0); setPage('slides'); }
   function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); setFiredTimerAlerts([]); }
+
+  async function loadPreachReferenceText() {
+    if (!activeMessage?.reference.trim()) return;
+    setPreachReferenceLoading(true);
+    setPreachReferenceError('');
+    try {
+      const pasted = activeMessage.reference.trim().replace(/\\s+/g, ' ');
+      const referenceOnly = pasted.split(/\\s+[—–]\\s+/)[0].trim().replace(/[–—]/g, '-');
+      const parsed = referenceOnly.match(/^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/);
+      if (!parsed) throw new Error('Não consegui identificar a referência. Use, por exemplo, João 3:16 ou Marcos 4:35-41.');
+      const [, bookQuery, chapterText, verseStartText, verseEndText] = parsed;
+      const normalizeBook = (value: string) => normalizeBibleSearchText(value).replace(/[^a-z0-9]/g, '');
+      const normalizedQuery = normalizeBook(bookQuery);
+      const aliases: Record<string, string[]> = {
+        joao: ['john'], salmos: ['psalms'], proverbios: ['proverbs'],
+        apocalipse: ['revelation'], exodo: ['exodus']
+      };
+      const aliasSlugs = aliases[normalizedQuery] || [];
+      const chapter = Number(chapterText);
+      const verseStart = verseStartText ? Number(verseStartText) : null;
+      const verseEnd = verseEndText ? Number(verseEndText) : verseStart;
+
+      const localVersion = OFFLINE_BIBLE_FILES.find(version => version.id === readerVersion);
+      let verseLines: string[] = [];
+      if (localVersion) {
+        const existingLocalData = readerVersion === 'onbv' ? onbvData
+          : readerVersion === 'jfaal' ? jfaalData
+          : readerVersion === 'ntbbr' ? ntbbrData
+          : readerVersion === 'bpm' ? bpmData
+          : tbData;
+        let localData = existingLocalData;
+        if (!localData) {
+          const response = await fetchBibleAsset(import.meta.env.BASE_URL + 'data/' + localVersion.file);
+          if (!response.ok) throw new Error('Não foi possível carregar a tradução bíblica selecionada.');
+          localData = await response.json() as LocalBibleData;
+        }
+        const localBook = localData.books.find(book =>
+          [book.name, book.nameEn, book.slug, book.short, book.code].some(alias => {
+            const normalized = normalizeBook(alias);
+            return normalized === normalizedQuery || aliasSlugs.includes(normalized);
+          })
+        );
+        if (!localBook) throw new Error('Não encontrei esse livro na tradução selecionada.');
+        const verses = localBook.chapters[chapter - 1];
+        if (!verses?.length) throw new Error('Não encontrei esse capítulo na tradução selecionada.');
+        const start = verseStart ?? 1;
+        const end = verseEnd ?? verses.length;
+        if (start < 1 || end < start || end > verses.length) throw new Error('A referência ultrapassa os versículos disponíveis neste capítulo.');
+        verseLines = verses.slice(start - 1, end).map((text, index) => (start + index) + '. ' + text);
+      } else {
+        const responseBooks = bibleBooks.length
+          ? bibleBooks
+          : await fetchBibleAsset(BIBLE_API + '/books').then(async response => {
+              if (!response.ok) throw new Error('Não foi possível carregar a lista de livros bíblicos.');
+              const payload = await response.json();
+              const loadedBooks = Array.isArray(payload.data) ? payload.data as BibleBook[] : [];
+              if (!loadedBooks.length) throw new Error('A lista de livros bíblicos está vazia.');
+              setBibleBooks(loadedBooks);
+              setBooksLoaded(true);
+              return loadedBooks;
+            });
+        const book = responseBooks.find(item =>
+          [...Object.values(item.name), ...Object.values(item.slug), ...Object.values(item.abbrev)]
+            .some(alias => normalizeBook(alias) === normalizedQuery)
+        ) || responseBooks.find(item =>
+          aliasSlugs.includes(item.slug.en) || aliasSlugs.includes(item.slug['pt-br'])
+        );
+        if (!book) throw new Error('Não encontrei esse livro na tradução selecionada.');
+        if (!Number.isInteger(chapter) || chapter < 1 || chapter > book.chapters) throw new Error('O capítulo informado não existe neste livro.');
+        const versionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion);
+        if (versionInfo?.testament === 'new' && book.testament === 'old') throw new Error('A tradução selecionada contém somente o Novo Testamento.');
+        const response = await fetchBibleAsset(BIBLE_API + '/' + encodeURIComponent(readerVersion) + '/' +
+          encodeURIComponent(book.slug.en || book.slug['pt-br']) + '/' + chapter + '?locale=pt-br');
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload?.error?.message || 'Não foi possível carregar o texto bíblico.');
+        const data = payload.data as BiblePassageData;
+        const verses = data.verses || [];
+        const firstVerse = data.verse || 1;
+        const start = verseStart ?? firstVerse;
+        const end = verseEnd ?? (verses.length ? firstVerse + verses.length - 1 : data.verseEnd);
+        if (verses.length) {
+          verseLines = verses.map((text, index) => ({ number: firstVerse + index, text }))
+            .filter(item => item.number >= start && item.number <= end)
+            .map(item => item.number + '. ' + item.text);
+        } else if (data.text) {
+          verseLines = [data.text];
+        }
+      }
+      if (!verseLines.length) throw new Error('O texto completo desta referência não está disponível na tradução selecionada.');
+      setPreachReferenceText(verseLines.join('\\n'));
+    } catch (error) {
+      setPreachReferenceText('');
+      setPreachReferenceError(error instanceof Error ? error.message : 'Não foi possível carregar o texto bíblico.');
+    } finally {
+      setPreachReferenceLoading(false);
+    }
+  }
+
+  async function togglePreachReference() {
+    if (preachReferenceVisible) {
+      setPreachReferenceVisible(false);
+      return;
+    }
+    setPreachReferenceVisible(true);
+    if (!preachReferenceText && !preachReferenceLoading) await loadPreachReferenceText();
+  }
 
 
   async function submitAccessRequest() {
@@ -2274,33 +2384,21 @@ export default function App() {
     if (page === 'preach' && sections.length) {
       const index = Math.min(sectionIndex, sections.length - 1);
       const current = sections[index];
-      const blocks: ProjectorContentBlock[] = [];
-      if (index === 0) {
-        if (activeMessage.introduction.trim()) blocks.push({ kind: 'paragraph', text: activeMessage.introduction });
-      } else if (index === sections.length - 1) {
-        if (activeMessage.conclusion.trim()) blocks.push({ kind: 'paragraph', text: activeMessage.conclusion });
-      } else {
-        const topic = activeMessage.topics[index - 1];
-        if (topic) {
-          if (topic.verse.trim()) blocks.push({ kind: 'verse', text: topic.verse });
-          if (topic.explanation.trim()) blocks.push({ kind: 'paragraph', text: topic.explanation });
-          if (topic.application.trim()) blocks.push({ kind: 'application', text: topic.application });
-          if (topic.illustration.trim()) blocks.push({ kind: 'illustration', text: topic.illustration });
-        }
-      }
-      const projectorTitle = index > 0 && index < sections.length - 1 ? `${index}. ${current.title}` : current.title;
       return { mode: 'preach', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        referenceVisible: preachReferenceVisible, title: projectorTitle, text: current.text, blocks, index, total: sections.length, fontSize: preachFontSize };
+        referenceVisible: preachReferenceVisible, referenceText: preachReferenceText,
+        referenceLoading: preachReferenceLoading, referenceError: preachReferenceError,
+        title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
     }
     if (page === 'slides' && slideItems.length) {
       const index = Math.min(slideIndex, slideItems.length - 1);
       const current = slideItems[index];
       return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        referenceVisible: true, title: current.title, text: current.text || '',
-        blocks: current.text ? [{ kind: 'paragraph', text: current.text }] : [], index, total: slideItems.length, fontSize: preachFontSize };
+        referenceVisible: true, referenceText: '', referenceLoading: false, referenceError: '',
+        title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
     }
     return null;
-  }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize, preachReferenceVisible]);
+  }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize,
+    preachReferenceVisible, preachReferenceText, preachReferenceLoading, preachReferenceError]);
   projectorPayloadRef.current = projectorPresentation;
 
   // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
@@ -2760,38 +2858,24 @@ export default function App() {
         </form>
         {projectorCodeError && <p className="projector-code-error" role="alert">{projectorCodeError}</p>}
         <p className="projector-screen-entry-hint">Não precisa do Holyrics. A conexão é feita diretamente pelo MEU PÚLPITO.</p>
-      </section> : current ? current.mode === 'preach' ? <section className="projector-sermon">
-        <header className="projector-sermon-heading">
-          <span className="projector-sermon-brand">MEU PÚLPITO</span>
-          <h2>{current.messageTitle}</h2>
+      </section> : current ? <section className={'projector-screen-content' + (current.mode === 'preach' ? ' projector-screen-preach-content' : '')}>
+        {current.mode === 'preach' ? <>
           <h1>{current.title}</h1>
-        </header>
-        <div className="projector-sermon-body">
-          {(current.blocks?.length ? current.blocks : [{ kind: 'paragraph' as const, text: current.text }]).map((block, blockIndex) => {
-            const lines = block.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-            return <article className={'projector-sermon-block projector-sermon-' + block.kind} key={block.kind + '-' + blockIndex}>
-              {block.kind === 'application' && <span className="projector-sermon-block-label">APLICAÇÃO</span>}
-              {block.kind === 'illustration' && <span className="projector-sermon-block-label">ILUSTRAÇÃO</span>}
-              {lines.map((line, lineIndex) => {
-                const bullet = line.match(/^\s*(?:[•*]|[-–])\s+(.*)$/);
-                return bullet
-                  ? <p className="projector-sermon-bullet" key={lineIndex}>{bullet[1]}</p>
-                  : <p key={lineIndex}>{line}</p>;
-              })}
-            </article>;
-          })}
-        </div>
-        {current.referenceVisible && current.reference && <footer className="projector-sermon-reference">
-          <span>REFERÊNCIA BÍBLICA</span><strong>{current.reference}</strong>
-        </footer>}
-      </section> : <section className="projector-screen-content">
-        <span className="projector-screen-reference">{current.reference}</span>
-        <h1>{current.title}</h1>
-        <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
-        <div className="projector-screen-footer">
-          <span>{current.messageTitle}</span>
-          <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
-        </div>
+          {current.referenceVisible && current.reference && <div className="projector-screen-reference-panel">
+            <span className="projector-screen-reference">{current.reference}</span>
+            {current.referenceLoading ? <p>Carregando texto bíblico…</p>
+              : current.referenceError ? <p>{current.referenceError}</p>
+              : current.referenceText && <p className="projector-screen-reference-text">{current.referenceText}</p>}
+          </div>}
+        </> : <>
+          <span className="projector-screen-reference">{current.reference}</span>
+          <h1>{current.title}</h1>
+          <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
+          <div className="projector-screen-footer">
+            <span>{current.messageTitle}</span>
+            <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
+          </div>
+        </>}
       </section> : <section className="projector-screen-waiting">
         <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
         <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
@@ -2818,9 +2902,14 @@ export default function App() {
       <div className="preach-content">
         {!preachFocusMode && <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Espaço para iniciar/pausar o cronômetro · Home/End para início/fim</p>}
         <div className="preach-message-title">
-          {activeMessage.reference.trim() && <button type="button" className="preach-reference-toggle" aria-expanded={preachReferenceVisible} onClick={() => setPreachReferenceVisible(value => !value)}>
-            <BookOpen size={14} /> {preachReferenceVisible ? activeMessage.reference : 'Mostrar referência bíblica'}
+          {activeMessage.reference.trim() && <button type="button" className="preach-reference-toggle" aria-expanded={preachReferenceVisible} onClick={() => void togglePreachReference()}>
+            <BookOpen size={14} /> <span>{activeMessage.reference}</span><small>{preachReferenceVisible ? 'Ocultar texto' : 'Ver texto completo'}</small>
           </button>}
+          {preachReferenceVisible && <div className="preach-reference-expanded" aria-live="polite">
+            {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
+              : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
+              : preachReferenceText.split('\\n').filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
+          </div>}
           <h2>{activeMessage.title}</h2>
         </div>
         <div className="preach-reading-tools"><span className="eyebrow">TAMANHO DO TEXTO</span><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.max(20,value-2))} disabled={preachFontSize<=20}>A−</Button><strong>{preachFontSize}px</strong><Button variant="secondary" onClick={() => setPreachFontSize(value => Math.min(48,value+2))} disabled={preachFontSize>=48}>A+</Button><Button variant="ghost" onClick={() => setPreachFontSize(30)}>Restaurar</Button></div>
