@@ -2764,7 +2764,32 @@ export default function App() {
             <strong>{chapterData.bookName}</strong>
           </span>
           <span><small>CAPÍTULO</small><strong>{chapterData.chapter}</strong></span>
-          <span><small>VERSÍCULO</small><strong>{currentReadingVerse}</strong></span>
+          <span className="reader-sticky-verse-info">
+            <small>VERSÍCULO</small>
+            <div className="reader-sticky-verse-row">
+              <strong>{currentReadingVerse}</strong>
+              <select
+                className="reader-sticky-version-switch"
+                aria-label="Trocar tradução da Bíblia"
+                defaultValue=""
+                disabled={chapterLoading}
+                onChange={e => {
+                  const version = e.target.value;
+                  if (!version) return;
+                  setReaderVersion(version);
+                  if (!bibleBooks.length) { setBooksLoaded(false); setBooksError(''); }
+                  setFocusVerseStart(null);
+                  setFocusVerseEnd(null);
+                  setChapterSearch('');
+                  e.target.value = '';
+                }}
+              >
+                <option value="">Trocar tradução</option>
+                {OPEN_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id}>{version.short} — {version.label}</option>)}
+                {PENDING_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id} disabled>{version.short} — {version.label} (importação pendente)</option>)}
+              </select>
+            </div>
+          </span>
           <div className="reader-sticky-font-controls" aria-label="Ajustar tamanho do texto">
             <button type="button" className="button button-secondary reader-font-size-button" onClick={() => setReaderFontSize(value => Math.max(14,value-1))} disabled={readerFontSize<=14} aria-label="Diminuir tamanho do texto">A−</button>
             <small className="reader-sticky-font-size">{readerFontSize}px</small>
