@@ -194,13 +194,79 @@ public class MainActivity extends Activity {
             startActivityForResult(i,3);
         } catch(Exception e) { toast("Falha ao gerar PDF: "+e.getMessage()); }
     }
-    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(res!=RESULT_OK||data==null)return;try{
-        if(req==3&&pendingPdfBytes!=null){OutputStream o=getContentResolver().openOutputStream(data.getData());o.write(pendingPdfBytes);o.close();pendingPdfBytes=null;toast("PDF exportado.");}
-        if(req==1){OutputStream o=getContentResolver().openOutputStream(data.getData());o.write(items.toString(2).getBytes("UTF-8"));o.close();toast("Backup salvo.");}
-        if(req==2){InputStream in=getContentResolver().openInputStream(data.getData());ByteArrayOutputStream b=new ByteArrayOutputStream();copy(in,b);items=new JSONArray(b.toString("UTF-8"));save();toast("Backup restaurado.");home();}
-    }catch(Exception e){toast("Não foi possível concluir: "+e.getMessage());}}
-    private void backup(){Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"pregador-completo-backup.json");startActivityForResult(i,1);}
-    private void restore(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,2);}
-    private void copy(InputStream in,OutputStream out)throws Exception{byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)out.write(buf,0,n);in.close();out.close();}
+    private static final int MAX_BACKUP_BYTES = 16 * 1024 * 1024;
+
+    private Uri checkedDocument(Intent data, int mode) throws IOException {
+        Uri uri = data.getData();
+        if (uri == null || !"content".equals(uri.getScheme())
+                || !android.provider.DocumentsContract.isDocumentUri(this, uri)) {
+            throw new IOException("Documento inválido.");
+        }
+        android.content.pm.ProviderInfo provider = getPackageManager()
+                .resolveContentProvider(uri.getAuthority(), 0);
+        if (provider == null || provider.applicationInfo == null
+                || provider.applicationInfo.uid == android.os.Process.myUid()
+                || !provider.exported || !provider.grantUriPermissions
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.readPermission)
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.writePermission)
+                || (data.getFlags() & mode) != mode
+                || checkUriPermission(uri, android.os.Process.myPid(),
+                        android.os.Process.myUid(), mode) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            throw new IOException("Acesso ao documento não autorizado.");
+        }
+        return uri;
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK || data == null || (req != 1 && req != 2 && req != 3)) return;
+        try {
+            Uri uri = checkedDocument(data, req == 2 ? Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    : Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            if (req == 3 || req == 1) {
+                byte[] bytes = req == 3 ? pendingPdfBytes : items.toString(2).getBytes("UTF-8");
+                if (bytes == null) throw new IOException("PDF indisponível.");
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new IOException("Documento indisponível.");
+                    out.write(bytes);
+                }
+                if (req == 3) pendingPdfBytes = null;
+                toast(req == 3 ? "PDF exportado." : "Backup salvo.");
+            } else {
+                JSONArray restored;
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                    if (in == null) throw new IOException("Documento indisponível.");
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) != -1) {
+                        if (n > MAX_BACKUP_BYTES - bytes.size()) throw new IOException("Backup muito grande.");
+                        bytes.write(buf, 0, n);
+                    }
+                    JSONTokener parser = new JSONTokener(bytes.toString("UTF-8"));
+                    Object value = parser.nextValue();
+                    if (!(value instanceof JSONArray) || parser.nextClean() != 0)
+                        throw new IOException("Backup inválido.");
+                    restored = (JSONArray) value;
+                    for (int j = 0; j < restored.length(); j++) {
+                        JSONObject item = restored.getJSONObject(j);
+                        for (String key : new String[]{"title", "reference", "content", "category"}) {
+                            if (!(item.opt(key) instanceof String)) throw new IOException("Backup inválido.");
+                        }
+                        if (item.getString("title").trim().isEmpty() || !Arrays.asList(CATS).contains(item.getString("category")))
+                            throw new IOException("Backup inválido.");
+                    }
+                }
+                final JSONArray candidate = restored;
+                new AlertDialog.Builder(this).setMessage("Restaurar este backup e substituir os conteúdos atuais?")
+                    .setNegativeButton("Cancelar", null).setPositiveButton("Restaurar", (d,w) -> {
+                        if (getSharedPreferences(PREF,0).edit().putString(KEY,candidate.toString()).commit()) {
+                            items = candidate; toast("Backup restaurado."); home();
+                        } else toast("Não foi possível salvar o backup.");
+                    }).show();
+            }
+        } catch (Exception e) { toast("Não foi possível concluir a operação com segurança."); }
+    }
+    private void backup(){Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"pregador-completo-backup.json");startActivityForResult(i,1);}
+    private void restore(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,2);}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
 }
