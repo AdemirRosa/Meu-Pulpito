@@ -33,7 +33,21 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .brand small { display: block; margin-top: 4px; color: #aeb8c5; font-size: 9px; letter-spacing: 1.5px; }
 .sidebar-label, .eyebrow { color: #9a8a6c; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
 .sidebar-label { padding: 0 12px 12px; color: #8796a8; }
-.sidebar nav { display: grid; gap: 5px; }
+.sidebar nav {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(197,165,108,.5) transparent;
+}
+.sidebar nav::-webkit-scrollbar { width: 5px; }
+.sidebar nav::-webkit-scrollbar-thumb { background: rgba(197,165,108,.5); border-radius: 8px; }
+.sidebar nav::-webkit-scrollbar-track { background: transparent; }
 .nav-item { display: flex; align-items: center; gap: 13px; border: 0; background: transparent; color: #c6cfda; border-radius: 10px; padding: 12px 13px; text-align: left; font-size: 13px; transition: .18s ease; }
 .nav-item:hover { color: #fff; background: rgba(255,255,255,.07); }
 .nav-item.active { background: rgba(197,165,108,.16); color: #f0d7a8; box-shadow: inset 3px 0 0 var(--gold); }
