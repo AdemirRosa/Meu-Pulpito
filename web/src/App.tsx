@@ -423,6 +423,7 @@ export default function App() {
   const [preachReferenceLoading, setPreachReferenceLoading] = useState(false);
   const [preachReferenceError, setPreachReferenceError] = useState('');
   const preachReferenceRequestRef = useRef(0);
+  const previousPreachSectionIndexRef = useRef(0);
   const [preachFontSize, setPreachFontSize] = useState(30);
   const [preachFocusMode, setPreachFocusMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -1302,6 +1303,7 @@ export default function App() {
     const item = messages.find(message => message.id === id);
     if (!item) return;
     preachReferenceRequestRef.current += 1;
+    previousPreachSectionIndexRef.current = 0;
     setActiveMessageId(id); setSectionIndex(0); setPreachReferenceVisible(false); setPreachReferenceText('');
     setPreachReferenceLabel(item.reference || ''); setPreachReferenceSourceId('main');
     setPreachReferenceLoading(false); setPreachReferenceError(''); setDuration(30); setSecondsLeft(30 * 60); setTimerRunning(false); setPage('preach');
@@ -2421,7 +2423,8 @@ export default function App() {
         reference: preachReferenceVisible ? preachReferenceLabel : activeMessage.reference,
         referenceVisible: preachReferenceVisible, referenceText: preachReferenceText,
         referenceLoading: preachReferenceLoading, referenceError: preachReferenceError,
-        title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
+        title: preachReferenceVisible && preachReferenceSourceId === 'main' ? 'Referência bíblica' : current.title,
+        text: current.text, index, total: sections.length, fontSize: preachFontSize };
     }
     if (page === 'slides' && slideItems.length) {
       const index = Math.min(slideIndex, slideItems.length - 1);
@@ -2465,6 +2468,22 @@ export default function App() {
       window.removeEventListener('resize', updateSectionFromScroll);
     };
   }, [page, activeMessageId, sections.length]);
+
+  // Ao mudar de seção (rolagem, navegação ou atalhos), recolhe a referência
+  // que estava aberta para não deixar o versículo anterior preso no Data Show.
+  // A referência bíblica principal continua independente enquanto a seção não muda.
+  useEffect(() => {
+    if (previousPreachSectionIndexRef.current !== sectionIndex) {
+      previousPreachSectionIndexRef.current = sectionIndex;
+      if (preachReferenceVisible) {
+        preachReferenceRequestRef.current += 1;
+        setPreachReferenceVisible(false);
+        setPreachReferenceText('');
+        setPreachReferenceLoading(false);
+        setPreachReferenceError('');
+      }
+    }
+  }, [sectionIndex, preachReferenceVisible]);
 
   const timerPercent = duration > 0 ? secondsLeft / (duration * 60) : 1;
   const timerTone = timerPercent <= 0.2 ? 'timer-danger' : timerPercent <= 0.5 ? 'timer-warning' : 'timer-normal';
