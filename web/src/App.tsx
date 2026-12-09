@@ -20,6 +20,7 @@ type Message = {
   id: string; title: string; reference: string; date: string; category: string; folder?: string;
   introduction: string; topics: Topic[]; conclusion: string; notes: string; updatedAt: string;
 };
+type ProjectorContentBlock = { kind: 'paragraph' | 'verse' | 'application' | 'illustration'; text: string };
 type ProjectorPresentation = {
   mode: 'preach' | 'slides';
   messageTitle: string;
@@ -27,6 +28,7 @@ type ProjectorPresentation = {
   referenceVisible: boolean;
   title: string;
   text: string;
+  blocks?: ProjectorContentBlock[];
   index: number;
   total: number;
   fontSize: number;
@@ -2272,14 +2274,30 @@ export default function App() {
     if (page === 'preach' && sections.length) {
       const index = Math.min(sectionIndex, sections.length - 1);
       const current = sections[index];
+      const blocks: ProjectorContentBlock[] = [];
+      if (index === 0) {
+        if (activeMessage.introduction.trim()) blocks.push({ kind: 'paragraph', text: activeMessage.introduction });
+      } else if (index === sections.length - 1) {
+        if (activeMessage.conclusion.trim()) blocks.push({ kind: 'paragraph', text: activeMessage.conclusion });
+      } else {
+        const topic = activeMessage.topics[index - 1];
+        if (topic) {
+          if (topic.verse.trim()) blocks.push({ kind: 'verse', text: topic.verse });
+          if (topic.explanation.trim()) blocks.push({ kind: 'paragraph', text: topic.explanation });
+          if (topic.application.trim()) blocks.push({ kind: 'application', text: topic.application });
+          if (topic.illustration.trim()) blocks.push({ kind: 'illustration', text: topic.illustration });
+        }
+      }
+      const projectorTitle = index > 0 && index < sections.length - 1 ? `${index}. ${current.title}` : current.title;
       return { mode: 'preach', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        referenceVisible: preachReferenceVisible, title: current.title, text: current.text, index, total: sections.length, fontSize: preachFontSize };
+        referenceVisible: preachReferenceVisible, title: projectorTitle, text: current.text, blocks, index, total: sections.length, fontSize: preachFontSize };
     }
     if (page === 'slides' && slideItems.length) {
       const index = Math.min(slideIndex, slideItems.length - 1);
       const current = slideItems[index];
       return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
-        referenceVisible: true, title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
+        referenceVisible: true, title: current.title, text: current.text || '',
+        blocks: current.text ? [{ kind: 'paragraph', text: current.text }] : [], index, total: slideItems.length, fontSize: preachFontSize };
     }
     return null;
   }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize, preachReferenceVisible]);
@@ -2742,19 +2760,38 @@ export default function App() {
         </form>
         {projectorCodeError && <p className="projector-code-error" role="alert">{projectorCodeError}</p>}
         <p className="projector-screen-entry-hint">Não precisa do Holyrics. A conexão é feita diretamente pelo MEU PÚLPITO.</p>
-      </section> : current ? <section className={'projector-screen-content' + (current.mode === 'preach' ? ' projector-screen-preach-content' : '')}>
-        {current.mode === 'preach' ? <>
-          {current.referenceVisible && current.reference && <span className="projector-screen-reference">{current.reference}</span>}
+      </section> : current ? current.mode === 'preach' ? <section className="projector-sermon">
+        <header className="projector-sermon-heading">
+          <span className="projector-sermon-brand">MEU PÚLPITO</span>
+          <h2>{current.messageTitle}</h2>
           <h1>{current.title}</h1>
-        </> : <>
-          <span className="projector-screen-reference">{current.reference}</span>
-          <h1>{current.title}</h1>
-          <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
-          <div className="projector-screen-footer">
-            <span>{current.messageTitle}</span>
-            <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
-          </div>
-        </>}
+        </header>
+        <div className="projector-sermon-body">
+          {(current.blocks?.length ? current.blocks : [{ kind: 'paragraph' as const, text: current.text }]).map((block, blockIndex) => {
+            const lines = block.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            return <article className={'projector-sermon-block projector-sermon-' + block.kind} key={block.kind + '-' + blockIndex}>
+              {block.kind === 'application' && <span className="projector-sermon-block-label">APLICAÇÃO</span>}
+              {block.kind === 'illustration' && <span className="projector-sermon-block-label">ILUSTRAÇÃO</span>}
+              {lines.map((line, lineIndex) => {
+                const bullet = line.match(/^\s*(?:[•*]|[-–])\s+(.*)$/);
+                return bullet
+                  ? <p className="projector-sermon-bullet" key={lineIndex}>{bullet[1]}</p>
+                  : <p key={lineIndex}>{line}</p>;
+              })}
+            </article>;
+          })}
+        </div>
+        {current.referenceVisible && current.reference && <footer className="projector-sermon-reference">
+          <span>REFERÊNCIA BÍBLICA</span><strong>{current.reference}</strong>
+        </footer>}
+      </section> : <section className="projector-screen-content">
+        <span className="projector-screen-reference">{current.reference}</span>
+        <h1>{current.title}</h1>
+        <div className="projector-screen-text" style={{ fontSize: 'clamp(25px, ' + contentSize + 'vw, 68px)' }}>{current.text}</div>
+        <div className="projector-screen-footer">
+          <span>{current.messageTitle}</span>
+          <strong>{String(current.index + 1).padStart(2, '0')} / {String(current.total).padStart(2, '0')}</strong>
+        </div>
       </section> : <section className="projector-screen-waiting">
         <div className="projector-screen-waiting-mark"><BookOpen size={34} /></div>
         <h1>{projectorDisplayStatus === 'ended' ? 'Apresentação encerrada' : 'Aguardando o pregador'}</h1>
