@@ -214,6 +214,7 @@ const BIBLE_VERSIONS = [
 const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const today = () => new Date().toISOString().slice(0, 10);
 const DRAFT_RECOVERY_KEY = 'meu-pulpito-editor-draft-recovery-v1';
+const CLOUD_PENDING_SYNC_KEY = 'meu-pulpito-cloud-pending-sync-v1';
 function loadData<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
@@ -284,6 +285,9 @@ export default function App() {
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
+  const cloudSyncPayload = useMemo(() => ({ messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies }), [messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+  const cloudSyncPayloadJson = useMemo(() => JSON.stringify(cloudSyncPayload), [cloudSyncPayload]);
+  const previousCloudPayloadJsonRef = useRef<string | null>(null);
   const [cloudError, setCloudError] = useState('');
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -753,10 +757,12 @@ export default function App() {
     const updateNetworkStatus = () => setNetworkOnline(navigator.onLine);
     window.addEventListener('online', updateNetworkStatus);
     window.addEventListener('offline', updateNetworkStatus);
+    window.addEventListener('focus', updateNetworkStatus);
     updateNetworkStatus();
     return () => {
       window.removeEventListener('online', updateNetworkStatus);
       window.removeEventListener('offline', updateNetworkStatus);
+      window.removeEventListener('focus', updateNetworkStatus);
     };
   }, []);
 
@@ -881,6 +887,35 @@ export default function App() {
     async function loadCloudBackup() {
       setCloudStatus('Buscando seus dados na nuvem...');
       setCloudError('');
+      const pendingRaw = localStorage.getItem(CLOUD_PENDING_SYNC_KEY);
+      if (pendingRaw) {
+        try {
+          const pendingPayload = JSON.parse(pendingRaw) as Record<string, unknown>;
+          if (!pendingPayload || typeof pendingPayload !== 'object' || Array.isArray(pendingPayload)) throw new Error('Fila de sincronização inválida.');
+          setCloudStatus('Enviando alterações que aguardavam conexão...');
+          const { error: pendingError } = await supabase.from('user_backups').upsert(
+            { user_id: authUser!.id, payload: pendingPayload },
+            { onConflict: 'user_id' }
+          );
+          if (!active) return;
+          if (pendingError) {
+            setCloudError(pendingError.message);
+            setCloudStatus('Não foi possível enviar as alterações pendentes. Elas continuam guardadas neste aparelho.');
+            return;
+          }
+          localStorage.removeItem(CLOUD_PENDING_SYNC_KEY);
+          setCloudStatus('Alterações que aguardavam conexão foram sincronizadas.');
+          const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
+          if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
+          await refreshBackupHistory();
+          if (active) setSyncReady(true);
+          return;
+        } catch (error) {
+          setCloudError(error instanceof Error ? error.message : 'Não foi possível ler as alterações pendentes.');
+          setCloudStatus('A fila de sincronização precisa ser verificada. Seus dados locais continuam guardados.');
+          return;
+        }
+      }
       const { data, error } = await supabase
         .from('user_backups')
         .select('payload')
@@ -943,15 +978,30 @@ export default function App() {
         { onConflict: 'user_id' }
       );
       if (error) {
+        try { localStorage.setItem(CLOUD_PENDING_SYNC_KEY, JSON.stringify(payload)); } catch { /* o armazenamento local principal continua ativo */ }
         setCloudError(error.message);
-        setCloudStatus('Falha na sincronização. Seus dados locais continuam guardados.');
+        setCloudStatus('Falha na sincronização. Suas alterações ficaram guardadas e serão reenviadas quando a conexão voltar.');
       } else {
+        try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* a sincronização já foi concluída */ }
         setCloudError('');
         setCloudStatus('Tudo sincronizado com a nuvem.');
       }
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [authUser?.id, syncReady, networkOnline, messages, events, notes, verses, favoriteVerses, favoriteFolders, savedStudies]);
+
+  useEffect(() => {
+    const previous = previousCloudPayloadJsonRef.current;
+    previousCloudPayloadJsonRef.current = cloudSyncPayloadJson;
+    if (!authUser || networkOnline || previous === null || previous === cloudSyncPayloadJson) return;
+    try {
+      localStorage.setItem(CLOUD_PENDING_SYNC_KEY, cloudSyncPayloadJson);
+      setCloudStatus('Sem internet. Alterações guardadas neste aparelho e aguardando conexão para sincronizar.');
+      setCloudError('');
+    } catch {
+      setCloudError('O armazenamento deste aparelho está cheio. Libere espaço para proteger as alterações pendentes.');
+    }
+  }, [authUser?.id, networkOnline, cloudSyncPayloadJson]);
 
   useEffect(() => {
     localStorage.setItem('meu-pulpito-art-bible-version-v1', JSON.stringify(artBibleVersion));
@@ -4803,16 +4853,18 @@ export default function App() {
     }
     setCloudError('');
     setCloudStatus('Enviando seus dados para a nuvem...');
-    const payload = { messages, events, notes, verses, favoriteVerses, favoriteFolders, studies: savedStudies };
+    const payload = cloudSyncPayload;
     const { error } = await supabase.from('user_backups').upsert(
       { user_id: authUser.id, payload },
       { onConflict: 'user_id' }
     );
     if (error) {
+      try { localStorage.setItem(CLOUD_PENDING_SYNC_KEY, JSON.stringify(payload)); } catch { /* os dados locais permanecem salvos */ }
       setCloudError(error.message);
-      setCloudStatus('Não foi possível concluir a sincronização. Seus dados locais permanecem neste dispositivo.');
+      setCloudStatus('Não foi possível concluir a sincronização. Suas alterações ficaram guardadas para nova tentativa.');
       return;
     }
+    try { localStorage.removeItem(CLOUD_PENDING_SYNC_KEY); } catch { /* backup atualizado */ }
     const { error: snapshotError } = await supabase.rpc('create_daily_user_backup_snapshot');
     if (snapshotError) setHistoryError('Backup diário: ' + snapshotError.message);
     await refreshBackupHistory();
