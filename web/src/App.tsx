@@ -2710,12 +2710,12 @@ export default function App() {
     if (!activeMessage || slideItems.length === 0) return <EmptyState icon={<Presentation />} title="Apresentação indisponível" text="Escolha uma mensagem para preparar os slides." />;
     const current = slideItems[Math.min(slideIndex, slideItems.length - 1)];
     return <div className="slides-page">
-      <div className="editor-toolbar"><Button variant="ghost" onClick={() => { stopProjectorSession(); setPage('messages'); }}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint">Prévia da apresentação · {slideIndex + 1}/{slideItems.length}</span><Button variant="secondary" onClick={() => document.documentElement.requestFullscreen?.()}><MonitorPlay size={16} /> Tela cheia</Button></div>
+      <div className="editor-toolbar"><Button variant="ghost" onClick={() => { stopProjectorSession(); setPage('messages'); }}><ArrowLeft size={17} /> Voltar</Button><span className="save-hint">Controle da apresentação · {slideIndex + 1}/{slideItems.length}</span><Button variant="secondary" onClick={() => document.documentElement.requestFullscreen?.()}><MonitorPlay size={16} /> Tela cheia</Button></div>
       {renderProjectorConnectionPanel()}
       <p className="presentation-shortcuts">Atalhos: ← → ou Page Up / Page Down para navegar · Home/End para primeiro/último slide</p>
       <div className="slide-canvas"><span className="slide-brand">MEU PÚLPITO</span><div><span className="eyebrow">{activeMessage.reference}</span><h1>{current.title}</h1><p>{current.text || 'Adicione o conteúdo deste slide no editor da mensagem.'}</p></div><span className="slide-number">{String(slideIndex + 1).padStart(2,'0')}</span></div>
       <div className="preach-controls"><Button variant="secondary" onClick={() => setSlideIndex(value => Math.max(0,value - 1))} disabled={slideIndex === 0}><ChevronLeft /> Anterior</Button><span>Slide {slideIndex + 1} de {slideItems.length}</span><Button onClick={() => setSlideIndex(value => Math.min(slideItems.length - 1,value + 1))} disabled={slideIndex >= slideItems.length - 1}>Próximo <ChevronRight /></Button></div>
-      <p className="muted center-text">Esta versão cria uma prévia local dos slides. A projeção sincronizada entre dispositivos será adicionada na etapa de conexão em nuvem.</p>
+      <p className="muted center-text">Esta tela fica com o pregador como controle. Ao conectar o Data Show acima, o telão exibirá a apresentação separadamente.</p>
     </div>;
   }
 
