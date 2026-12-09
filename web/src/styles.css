@@ -170,6 +170,17 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .preach-message-title { border-bottom: 1px solid rgba(255,255,255,.1); padding-bottom: 17px; }
 .preach-message-title span { color: #d2b77f; font-size: 11px; }
 .preach-message-title h2 { margin: 5px 0 0; font: 600 22px 'Playfair Display', Georgia, serif; }
+.preach-reference-toggle {
+  display:inline-flex; align-items:center; gap:8px; max-width:100%;
+  border:1px solid rgba(244,197,66,.35); border-radius:999px;
+  padding:8px 13px; color:#e2c477; background:rgba(244,197,66,.08);
+  font:600 12px inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer;
+}
+.preach-reference-toggle:hover { background:rgba(244,197,66,.16); }
+.preach-reference-toggle:focus-visible { outline:2px solid #e2c477; outline-offset:3px; }
+.app-shell[data-theme="light"] .preach-reference-toggle {
+  color:#765a25; border-color:rgba(185,155,101,.45); background:rgba(185,155,101,.09);
+}
 .preach-section { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px 4vw; }
 .preach-section .eyebrow { color: #c5a56c; }
 .preach-section h1 { color: #f3e6cc; font: 600 clamp(29px,4vw,48px) 'Playfair Display', Georgia, serif; margin: 13px 0 18px; }
@@ -2872,6 +2883,18 @@ html.meu-pulpito-preach-border-alert::after {
   font-size:clamp(34px,5vw,72px); line-height:1.12; font-weight:700;
   text-shadow:0 3px 30px rgba(214,177,99,.16);
 }
+.projector-screen-preach-only .projector-screen-top,
+.projector-screen-preach-only .projector-screen-live { display:none; }
+.projector-screen-preach-only .projector-screen-content {
+  min-height:calc(100vh - 120px); justify-content:center; gap:clamp(24px,5vh,58px);
+}
+.projector-screen-preach-only .projector-screen-content h1 {
+  max-width:1500px; font-size:clamp(44px,7vw,104px);
+}
+.projector-screen-preach-only .projector-screen-reference {
+  font-size:clamp(20px,2.5vw,36px);
+}
+.projector-screen-preach-only .projector-screen-bottom { justify-content:flex-end; }
 .projector-screen-text {
   width:100%; max-width:1320px; color:#fffdf7; font-family:Georgia,"Times New Roman",serif;
   font-weight:400; line-height:1.42; white-space:pre-wrap; overflow-wrap:anywhere;
