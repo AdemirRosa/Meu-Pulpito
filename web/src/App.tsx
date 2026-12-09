@@ -1503,6 +1503,7 @@ export default function App() {
     const matchesSearch = !q || [item.title, item.theme, item.reference, item.method].some(value => value.toLocaleLowerCase('pt-BR').includes(q));
     return matchesSearch && (studyThemeFilter === 'Todos' || item.theme === studyThemeFilter) && (studyBookFilter === 'Todos' || book === studyBookFilter);
   }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [savedStudies, studySearch, studyThemeFilter, studyBookFilter]);
+  const isAdmin = authUser?.id === ADMIN_USER_ID;
   const selectedBibleInfo = BIBLE_VERSIONS.find(version => version.id === selectedBibleVersion) ?? BIBLE_VERSIONS[0];
   const readerVersionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion) ?? OPEN_BIBLE_VERSIONS[0];
   const visibleBibleBooks = useMemo(() => readerVersionInfo.testament === 'new' ? bibleBooks.filter(book => book.testament === 'new') : bibleBooks, [bibleBooks, readerVersion]);
@@ -4067,7 +4068,7 @@ export default function App() {
         </div>}
       </section>
 
-      <section className="panel form-panel">
+      {isAdmin && <section className="panel form-panel">
         <span className="eyebrow">BIBLIOTECA GRATUITA</span><h3>Traduções abertas integradas</h3>
         <p className="muted">O catálogo abaixo reúne as traduções em português brasileiro que o Meu Púlpito oferece para leitura, comparação e pesquisa. A cobertura é identificada por versão: “AT + NT” indica a Bíblia completa; “somente NT” indica apenas os 27 livros do Novo Testamento.</p>
         <div className="bible-version-grid">
@@ -4091,9 +4092,9 @@ export default function App() {
           <p>O leitor mantém apenas traduções que cobrem o Antigo e o Novo Testamento. A Tradução Brasileira de 1917 foi incluída a partir de um pacote identificado como domínio público, com validação de 66 livros, 39 do Antigo Testamento, 27 do Novo Testamento e 1.189 capítulos. A NTB-BR também está integrada a partir do pacote USFM oficial, com autorização de distribuição digital e leitura offline da BibliaTodo, preservando o texto e a atribuição. As versões comerciais, como NTLH, KJA e KJF, permanecem no catálogo de solicitações e dependem de autorização específica antes da reprodução integral.</p>
         </div>
         <a className="bible-source-link" href="https://api.midvash.com/pt-br" target="_blank" rel="noreferrer">Consultar o catálogo de traduções abertas da Midvash <ChevronRight size={15} /></a>
-      </section>
+      </section>}
 
-      <section className="panel form-panel">
+      {isAdmin && <section className="panel form-panel">
         <span className="eyebrow">TRADUÇÕES COM DIREITOS RESERVADOS</span><h3>Versões comerciais solicitadas</h3>
         <p className="muted">ARC, ARA, NVI, NBV comercial, ACF e NVT continuam separadas das edições abertas. Só serão ativadas se houver licença ou autorização específica para o uso integral no aplicativo.</p>
         <div className="bible-version-grid">
@@ -4107,7 +4108,7 @@ export default function App() {
             </div>
           </article>)}
         </div>
-      </section>
+      </section>}
 
       <section className="panel form-panel">
         <span className="eyebrow">CADERNO DE ESTUDO</span><h3>Guardar uma referência pessoal</h3>
