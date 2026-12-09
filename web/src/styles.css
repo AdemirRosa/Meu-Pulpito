@@ -2573,13 +2573,16 @@ html.meu-pulpito-preach-border-alert::after {
 }
 @media (max-width: 760px) {
   .reader-sticky-reference {
-    /* Cabeçalho mobile compacto: aproxima o quadro sem cobrir o título. */
+    /* Quadro mais baixo no celular, mantendo os dados principais legíveis. */
     top: calc(90px + env(safe-area-inset-top, 0px));
-    padding: 8px 10px;
-    gap: 8px;
+    padding: 6px 9px;
+    column-gap: 9px;
+    row-gap: 4px;
   }
-  .reader-sticky-reference strong { font-size: 15px; }
-  .reader-sticky-reference small.reader-sticky-version-name { font-size: 7px; }
+  .reader-sticky-reference > span { gap: 1px; }
+  .reader-sticky-reference strong { font-size: 15px; line-height: 1.05; }
+  .reader-sticky-reference small { font-size: 8px; line-height: 1; }
+  .reader-sticky-reference small.reader-sticky-version-name { display: none; }
   .reader-sticky-font-controls { gap: 3px; }
   .reader-sticky-font-controls .reader-font-size-button {
     width: 28px;
@@ -2590,6 +2593,18 @@ html.meu-pulpito-preach-border-alert::after {
     font-size: 10px;
   }
   .reader-sticky-font-size { min-width: 25px; font-size: 9px; }
+}
+.reader-chapter-nav-bottom {
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px 16px 18px;
+  border-top: 1px solid var(--line);
+}
+.reader-chapter-nav-bottom .button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 12px;
 }
 
 
