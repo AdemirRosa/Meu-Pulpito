@@ -3098,3 +3098,147 @@ html.meu-pulpito-preach-border-alert::after {
   background: rgba(213, 177, 99, .07);
   outline: none;
 }
+
+
+/* Pareamento local do Data Show por QR Code — funciona sem serviço de sinalização online. */
+.projector-local-hint {
+  margin-top: 8px !important;
+  color: #8b7651 !important;
+  font-size: 12px !important;
+}
+.projector-local-controller { align-items: flex-start; }
+.projector-local-status-title {
+  display: block;
+  margin-top: 7px;
+  color: var(--navy);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 21px;
+}
+.projector-local-scanner {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 380px);
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid rgba(197,165,108,.38);
+  border-radius: 14px;
+  background: rgba(255,255,255,.72);
+}
+.projector-local-scanner video {
+  display: block;
+  width: 100%;
+  max-height: 270px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 9px;
+  background: #071426;
+}
+.projector-local-scanner p,
+.projector-local-qr-card p {
+  margin: 0;
+  color: #526071;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.projector-local-scanner button {
+  border: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #657080;
+  background: #edf0f3;
+  font-size: 11px;
+}
+.projector-local-qr-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 340px);
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(197,165,108,.45);
+  border-radius: 14px;
+  background: #fff;
+}
+.projector-local-qr-card img {
+  display: block;
+  width: min(100%, 300px);
+  height: auto;
+  image-rendering: pixelated;
+}
+.projector-local-error {
+  display: block;
+  margin-top: 10px;
+  color: #a74747;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.projector-offline-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 11px 17px;
+  border: 1px solid rgba(231,201,121,.62);
+  border-radius: 10px;
+  color: #f3dfb1;
+  background: rgba(213,177,99,.12);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.projector-screen-local-pairing {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vh, 22px);
+  width: min(100%, 1050px);
+  margin: auto;
+  padding: 24px 12px;
+  text-align: center;
+}
+.projector-screen-local-pairing h1 {
+  margin: 0;
+  color: #fff;
+  font: 700 clamp(30px, 4vw, 54px)/1.12 Georgia, 'Times New Roman', serif;
+}
+.projector-screen-local-pairing > p {
+  max-width: 760px;
+  margin: 0;
+  color: rgba(255,255,255,.76);
+  font-size: clamp(14px, 1.35vw, 19px);
+  line-height: 1.55;
+}
+.projector-screen-pairing-qr {
+  display: block;
+  width: min(42vh, 360px);
+  height: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff;
+}
+.projector-screen-local-pairing .projector-local-scanner {
+  width: min(100%, 420px);
+  padding: 10px;
+  background: rgba(255,255,255,.96);
+}
+.projector-screen-local-pairing .projector-local-scanner video {
+  max-height: 220px;
+}
+.projector-screen-local-pairing .projector-local-error {
+  color: #ffb9b9;
+}
+@media (max-width: 760px) {
+  .projector-local-controller { flex-direction: column; }
+  .projector-local-controller .projector-connect-actions { width: 100%; }
+  .projector-local-controller .projector-connect-actions .button { flex: 1; }
+  .projector-screen-local-pairing { gap: 12px; }
+  .projector-screen-pairing-qr { width: min(48vw, 280px); }
+}
