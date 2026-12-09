@@ -24,6 +24,7 @@ type ProjectorPresentation = {
   mode: 'preach' | 'slides';
   messageTitle: string;
   reference: string;
+  referenceVersion: string;
   referenceVisible: boolean;
   referenceText: string;
   referenceVerseIndex: number;
@@ -1314,7 +1315,7 @@ export default function App() {
   function beginSlides(id: string) { setActiveMessageId(id); setSlideIndex(0); setPage('slides'); }
   function resetTimer(nextDuration = duration) { setTimerRunning(false); setDuration(nextDuration); setSecondsLeft(nextDuration * 60); setFiredTimerAlerts([]); }
 
-  async function loadPreachReferenceText(referenceToLoad: string) {
+  async function loadPreachReferenceText(referenceToLoad: string, versionToLoad = readerVersion) {
     if (!referenceToLoad.trim()) return;
     const requestId = ++preachReferenceRequestRef.current;
     setPreachReferenceLoading(true);
@@ -1350,14 +1351,14 @@ export default function App() {
       if (verseStart !== null && (!Number.isInteger(verseStart) || verseStart < 1)) throw new Error('Informe um versículo inicial válido.');
       if (verseEnd !== null && (!Number.isInteger(verseEnd) || verseEnd < (verseStart ?? 1))) throw new Error('O intervalo de versículos informado não é válido.');
 
-      const localVersion = OFFLINE_BIBLE_FILES.find(version => version.id === readerVersion);
+      const localVersion = OFFLINE_BIBLE_FILES.find(version => version.id === versionToLoad);
       let verseLines: string[] = [];
       if (localVersion) {
-        const existingLocalData = readerVersion === 'onbv' ? onbvData
-          : readerVersion === 'jfaal' ? jfaalData
-          : readerVersion === 'ntbbr' ? ntbbrData
-          : readerVersion === 'bpm' ? bpmData
-          : tbData;
+        const existingLocalData = versionToLoad === 'onbv' ? onbvData
+          : versionToLoad === 'jfaal' ? jfaalData
+          : versionToLoad === 'ntbbr' ? ntbbrData
+          : versionToLoad === 'bpm' ? bpmData
+          : versionToLoad === 'tb1917' ? tbData : null;
         let localData = existingLocalData;
         if (!localData) {
           const response = await fetchBibleAsset(import.meta.env.BASE_URL + 'data/' + localVersion.file);
@@ -1397,9 +1398,9 @@ export default function App() {
         );
         if (!book) throw new Error('Não encontrei esse livro na tradução selecionada.');
         if (!Number.isInteger(chapter) || chapter < 1 || chapter > book.chapters) throw new Error('O capítulo informado não existe neste livro.');
-        const versionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === readerVersion);
+        const versionInfo = OPEN_BIBLE_VERSIONS.find(version => version.id === versionToLoad);
         if (versionInfo?.testament === 'new' && book.testament === 'old') throw new Error('A tradução selecionada contém somente o Novo Testamento.');
-        const response = await fetchBibleAsset(BIBLE_API + '/' + encodeURIComponent(readerVersion) + '/' +
+        const response = await fetchBibleAsset(BIBLE_API + '/' + encodeURIComponent(versionToLoad) + '/' +
           encodeURIComponent(book.slug.en || book.slug['pt-br']) + '/' + chapter + '?locale=pt-br');
         const payload = await response.json();
         if (!response.ok) throw new Error(payload?.error?.message || 'Não foi possível carregar o texto bíblico.');
@@ -1442,6 +1443,16 @@ export default function App() {
     setPreachReferenceText('');
     setPreachReferenceError('');
     await loadPreachReferenceText(referenceToLoad);
+  }
+
+  function changePreachReferenceVersion(versionId: string) {
+    if (versionId === readerVersion || !OPEN_BIBLE_VERSIONS.some(version => version.id === versionId)) return;
+    setReaderVersion(versionId);
+    setPreachReferenceVerseIndex(0);
+    setPreachReferenceText('');
+    if (preachReferenceVisible && preachReferenceLabel.trim()) {
+      void loadPreachReferenceText(preachReferenceLabel, versionId);
+    }
   }
 
 
@@ -2426,6 +2437,7 @@ export default function App() {
       const referenceLines = preachReferenceText.split('\n').filter(Boolean);
       return { mode: 'preach', messageTitle: activeMessage.title,
         reference: preachReferenceVisible ? preachReferenceLabel : activeMessage.reference,
+        referenceVersion: readerVersionInfo.short + ' — ' + readerVersionInfo.label,
         referenceVisible: preachReferenceVisible, referenceText: referenceLines[preachReferenceVerseIndex] || '',
         referenceVerseIndex: preachReferenceVerseIndex, referenceVerseTotal: referenceLines.length,
         referenceLoading: preachReferenceLoading, referenceError: preachReferenceError,
@@ -2436,12 +2448,13 @@ export default function App() {
       const index = Math.min(slideIndex, slideItems.length - 1);
       const current = slideItems[index];
       return { mode: 'slides', messageTitle: activeMessage.title, reference: activeMessage.reference,
+        referenceVersion: readerVersionInfo.short + ' — ' + readerVersionInfo.label,
         referenceVisible: true, referenceText: '', referenceVerseIndex: 0, referenceVerseTotal: 0, referenceLoading: false, referenceError: '',
         title: current.title, text: current.text || '', index, total: slideItems.length, fontSize: preachFontSize };
     }
     return null;
   }, [page, activeMessage, sections, slideItems, sectionIndex, slideIndex, preachFontSize,
-    preachReferenceVisible, preachReferenceLabel, preachReferenceText, preachReferenceVerseIndex, preachReferenceLoading, preachReferenceError]);
+    preachReferenceVisible, preachReferenceLabel, preachReferenceText, preachReferenceVerseIndex, preachReferenceLoading, preachReferenceError, readerVersion]);
   projectorPayloadRef.current = projectorPresentation;
 
   // No modo de pregação o texto é contínuo. Acompanhar a rolagem atualiza
@@ -2922,6 +2935,7 @@ export default function App() {
           <h1>{current.title}</h1>
           {current.referenceVisible && current.reference && <div className="projector-screen-reference-panel">
             <span className="projector-screen-reference">{current.reference}</span>
+            <small className="projector-screen-translation">TRADUÇÃO: {current.referenceVersion}</small>
             {current.referenceLoading ? <p>Carregando texto bíblico…</p>
               : current.referenceError ? <p>{current.referenceError}</p>
                : current.referenceText && <>
@@ -2960,6 +2974,14 @@ export default function App() {
     const current = sections[Math.min(sectionIndex, Math.max(0, sections.length - 1))];
     const referenceLines = preachReferenceText.split('\n').filter(Boolean);
     const selectedReferenceLine = referenceLines[preachReferenceVerseIndex] || '';
+    const normalizedPreachReference = preachReferenceLabel.trim().replace(/\\s+/g, ' ').split(/\\s+[—–]\\s+/)[0].trim().replace(/[–—]/g, '-').replace(/^(.+?)\\s+(\\d+)\\s+(\\d+)(?:\\s+(\\d+))?$/, (_match, book, chapter, start, end) => book + ' ' + chapter + ':' + start + (end ? '-' + end : ''));
+    const canChangePreachReferenceVersion = /^(.+?)\\s+(\\d+)(?::(\\d+)(?:-(\\d+))?)?$/.test(normalizedPreachReference);
+    const referenceVersionSelector = canChangePreachReferenceVersion ? <label className="preach-reference-version-select">
+      <span>TRADUÇÃO BÍBLICA</span>
+      <select value={readerVersion} onChange={event => changePreachReferenceVersion(event.target.value)}>
+        {OPEN_BIBLE_VERSIONS.map(version => <option value={version.id} key={version.id}>{version.short} — {version.label}</option>)}
+      </select>
+    </label> : null;
     const referenceVerseControls = referenceLines.length > 1 ? <div className="preach-reference-verse-controls">
       <Button variant="secondary" onClick={() => setPreachReferenceVerseIndex(value => Math.max(0, value - 1))} disabled={preachReferenceVerseIndex <= 0}><ChevronLeft size={15} /> Anterior</Button>
       <span>Versículo {preachReferenceVerseIndex + 1} de {referenceLines.length}</span>
@@ -2976,6 +2998,7 @@ export default function App() {
           </button>}
           {preachReferenceVisible && preachReferenceSourceId === 'main' && <div className="preach-reference-expanded" aria-live="polite">
             <strong>{preachReferenceLabel}</strong>
+            {referenceVersionSelector}
             {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
               : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
               : selectedReferenceLine && <p>{selectedReferenceLine}</p>}
@@ -2999,6 +3022,7 @@ export default function App() {
             </button>}
             {preachReferenceVisible && preachReferenceSourceId === section.id && <div className="preach-reference-expanded preach-topic-reference-expanded" aria-live="polite">
               <strong>{preachReferenceLabel}</strong>
+              {referenceVersionSelector}
               {preachReferenceLoading ? <p>Carregando texto bíblico…</p>
                 : preachReferenceError ? <p className="preach-reference-error">{preachReferenceError}</p>
                 : selectedReferenceLine && <p>{selectedReferenceLine}</p>}
