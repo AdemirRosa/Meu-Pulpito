@@ -284,6 +284,7 @@ export default function App() {
   const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [cloudRetryTick, setCloudRetryTick] = useState(0);
   const [cloudStatus, setCloudStatus] = useState('Entre na sua conta para ativar a sincronização.');
   const [cloudError, setCloudError] = useState('');
   const [backupHistory, setBackupHistory] = useState<BackupVersion[]>([]);
@@ -754,15 +755,24 @@ export default function App() {
   useEffect(() => { localStorage.setItem('meu-pulpito-favorite-folders-v1', JSON.stringify(favoriteFolders)); }, [favoriteFolders]);
   useEffect(() => { localStorage.setItem(KEYS.studies, JSON.stringify(savedStudies)); }, [savedStudies]);
   useEffect(() => {
-    const updateNetworkStatus = () => setNetworkOnline(navigator.onLine);
+    const updateNetworkStatus = () => {
+      const online = navigator.onLine;
+      setNetworkOnline(online);
+      if (online) setCloudRetryTick(current => current + 1);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') updateNetworkStatus();
+    };
     window.addEventListener('online', updateNetworkStatus);
     window.addEventListener('offline', updateNetworkStatus);
     window.addEventListener('focus', updateNetworkStatus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     updateNetworkStatus();
     return () => {
       window.removeEventListener('online', updateNetworkStatus);
       window.removeEventListener('offline', updateNetworkStatus);
       window.removeEventListener('focus', updateNetworkStatus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
@@ -878,6 +888,7 @@ export default function App() {
 
   useEffect(() => {
     if (!authUser) { setSyncReady(false); return; }
+    if (syncReady && !localStorage.getItem(CLOUD_PENDING_SYNC_KEY)) return;
     if (!networkOnline) {
       setSyncReady(false);
       setCloudStatus('Sem internet. A biblioteca permanece salva neste aparelho; a nuvem será consultada quando a conexão voltar.');
@@ -962,7 +973,7 @@ export default function App() {
     }
     void loadCloudBackup();
     return () => { active = false; };
-  }, [authUser?.id, networkOnline]);
+  }, [authUser?.id, networkOnline, cloudRetryTick]);
 
   useEffect(() => {
     if (!authUser || !syncReady) return;
