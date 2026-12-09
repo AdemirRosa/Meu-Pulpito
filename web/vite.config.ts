@@ -1,8 +1,20 @@
 import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const webRoot = fileURLToPath(new URL('.', import.meta.url));
+
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(webRoot, 'index.html'),
+        projector: resolve(webRoot, 'projetor/index.html')
+      }
+    }
+  },
   base: '/Meu-Pulpito/',
   plugins: [
     react(),
