@@ -2890,15 +2890,6 @@ export default function App() {
   }
 
   function renderProjectorConnectionPanel() {
-    if (!projectorRoomCode) {
-      return <section className="projector-connect-panel">
-        <div className="projector-connect-copy">
-          <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
-          <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
-        </div>
-        <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
-      </section>;
-    }
     if (projectorLocalRole === 'controller' && projectorLocalMode) {
       const localStatusText = projectorLocalStatus === 'connected' ? 'Conectado pela rede local. A apresentação está sincronizada sem internet.'
         : projectorLocalStatus === 'waiting-answer' ? 'Mostre o QR abaixo para a câmera do computador do Data Show.'
@@ -2910,6 +2901,7 @@ export default function App() {
           <strong className="projector-local-status-title">{projectorLocalStatus === 'connected' ? 'Data Show conectado' : 'Conectar pela rede Wi-Fi'}</strong>
           <p className="projector-connect-status">{localStatusText}</p>
           {projectorQrScanPurpose === 'offer' && renderProjectorQrScanner('Aponte a câmera do aparelho para o QR exibido no computador do telão.')}
+          {projectorLocalStatus === 'scanning' && !projectorQrScanPurpose && <Button variant="secondary" onClick={() => { setProjectorLocalError(''); setProjectorQrScanPurpose('offer'); }}><Wifi size={15}/> Ler QR do Data Show</Button>}
           {projectorLocalAnswerQr && <div className="projector-local-qr-card"><img src={projectorLocalAnswerQr} alt="QR de resposta para conectar o Data Show"/><p>Mostre este QR para a câmera do computador do telão.</p></div>}
           {projectorLocalError && <small className="projector-local-error" role="alert">{projectorLocalError}</small>}
         </div>
@@ -2917,6 +2909,15 @@ export default function App() {
           {projectorLocalStatus === 'error' && <Button onClick={startLocalProjectorController}><Wifi size={15}/> Tentar novamente</Button>}
           <Button variant="secondary" onClick={stopLocalProjectorConnection}>Encerrar modo local</Button>
         </div>
+      </section>;
+    }
+    if (!projectorRoomCode) {
+      return <section className="projector-connect-panel">
+        <div className="projector-connect-copy">
+          <strong><MonitorPlay size={17} /> Projetar em uma segunda tela</strong>
+          <p>Copie o link para o computador conectado ao projetor. Na tela que abrir, digite o código mostrado aqui. Não precisa do Holyrics.</p>
+        </div>
+        <Button onClick={startProjectorSession}><Presentation size={16} /> Conectar Data Show</Button>
       </section>;
     }
     if (!projectorRoomCode) {
@@ -3014,6 +3015,7 @@ export default function App() {
   }
 
   async function startLocalProjectorDisplay() {
+    enterProjectorFullscreen();
     closeLocalProjectorPeer();
     setProjectorLocalMode(true);
     setProjectorLocalRole('display');
@@ -3220,6 +3222,7 @@ export default function App() {
         <p>Deixe este QR visível. No aparelho do pregador, escolha “Conectar sem internet” e leia o código.</p>
         {projectorLocalOfferQr && <img className="projector-screen-pairing-qr" src={projectorLocalOfferQr} alt="QR para parear o aparelho do pregador"/>}
         {projectorQrScanPurpose === 'answer' && renderProjectorQrScanner('A câmera do computador está pronta. Mostre a ela o QR de resposta que aparecerá no aparelho do pregador.')}
+        {projectorLocalStatus === 'waiting-answer' && !projectorQrScanPurpose && <button type="button" className="projector-offline-start" onClick={() => { setProjectorLocalError(''); setProjectorQrScanPurpose('answer'); }}><Wifi size={16}/> Ler QR de resposta</button>}
         {projectorLocalError && <p className="projector-local-error" role="alert">{projectorLocalError}</p>}
         {projectorLocalStatus === 'error' && <button type="button" className="projector-offline-start" onClick={() => void startLocalProjectorDisplay()}><Wifi size={16}/> Gerar novo QR</button>}
       </section> : <section className="projector-screen-waiting">
@@ -3232,7 +3235,7 @@ export default function App() {
             : 'Código conectado. A apresentação aparecerá aqui assim que o pregador iniciar.'}</p>
       </section>}
       <div className="projector-screen-bottom">
-        <span className={'projector-screen-live ' + projectorDisplayStatus}><i />{statusText}</span>
+        <span className={'projector-screen-live ' + (projectorLocalMode ? (projectorLocalStatus === 'connected' ? 'connected' : projectorLocalStatus === 'error' ? 'error' : 'waiting') : projectorDisplayStatus)}><i />{statusText}</span>
         {projectorDisplayCode && <button className="projector-change-code" type="button" onClick={resetProjectorDisplayCode}>Trocar código</button>}
         {projectorLocalMode && <button className="projector-change-code" type="button" onClick={stopLocalProjectorConnection}>Encerrar conexão local</button>}
       </div>
