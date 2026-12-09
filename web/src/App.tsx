@@ -340,6 +340,7 @@ export default function App() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [compareError, setCompareError] = useState('');
   const [favoriteVerses, setFavoriteVerses] = useState<BibleFavorite[]>(() => loadData(KEYS.favorites, []));
+  const [pendingFavoriteReference, setPendingFavoriteReference] = useState<string | null>(null);
   const [favoriteFolders, setFavoriteFolders] = useState<string[]>(() => loadData('meu-pulpito-favorite-folders-v1', ['Geral', 'Pregações', 'Fé', 'Família', 'Oração', 'Salvação']));
   const [activeFavoriteFolder, setActiveFavoriteFolder] = useState('Todas');
   const [newFavoriteFolder, setNewFavoriteFolder] = useState('');
@@ -1713,6 +1714,25 @@ export default function App() {
     setReferenceInput(query);
     setChapterSearch('');
   }
+  useEffect(() => {
+    if (page !== 'bible' || !pendingFavoriteReference || !booksLoaded || bibleBooks.length === 0) return;
+    const reference = pendingFavoriteReference;
+    setPendingFavoriteReference(null);
+    void goToBibleReference(reference);
+  }, [page, pendingFavoriteReference, booksLoaded, bibleBooks, readerVersion]);
+
+  function openFavoriteInReader(item: BibleFavorite) {
+    setReferenceError('');
+    setReferenceInput(item.reference);
+    setReaderVersion(item.version);
+    setBibleBooks([]);
+    setBooksLoaded(false);
+    setBooksLoading(false);
+    setBooksError('');
+    setPendingFavoriteReference(item.reference);
+    setPage('bible');
+  }
+
   function moveBibleChapter(delta: number) {
     if (!selectedBook) return;
     const nextChapter = selectedChapter + delta;
@@ -3612,7 +3632,7 @@ export default function App() {
         {filteredFavorites.length === 0 ? <EmptyState icon={<Star />} title={favoriteVerses.length === 0 ? 'Nenhum versículo favoritado' : 'Esta pasta está vazia'} text={favoriteVerses.length === 0 ? 'Toque na estrela ao lado de um versículo no leitor para guardá-lo aqui.' : 'Mova um versículo para esta pasta ou escolha outra pasta.'} /> : filteredFavorites.map(item => <article className="favorite-verse-card" key={item.id}>
           <div className="favorite-verse-head"><strong>{item.reference}</strong><span className="category-pill">{item.versionName}</span></div>
           <p>{item.text}</p>
-          <div className="favorite-verse-foot"><small>{item.version}</small><label className="favorite-move-label">Pasta<select aria-label={'Mover ' + item.reference + ' para uma pasta'} value={item.folder || 'Geral'} onChange={e => setFavoriteVerses(current => current.map(v => v.id === item.id ? { ...v, folder: e.target.value } : v))}>{favoriteFolders.map(folder => <option value={folder} key={folder}>{folder}</option>)}</select></label><button className="text-link" onClick={() => { setReaderVersion(item.version); void goToBibleReference(item.reference); }}>Abrir no leitor <ChevronRight size={14} /></button><button className="icon-button danger-icon" onClick={() => setFavoriteVerses(current => current.filter(v => v.id !== item.id))} aria-label="Remover favorito"><Trash2 size={16} /></button></div>
+          <div className="favorite-verse-foot"><small>{item.version}</small><label className="favorite-move-label">Pasta<select aria-label={'Mover ' + item.reference + ' para uma pasta'} value={item.folder || 'Geral'} onChange={e => setFavoriteVerses(current => current.map(v => v.id === item.id ? { ...v, folder: e.target.value } : v))}>{favoriteFolders.map(folder => <option value={folder} key={folder}>{folder}</option>)}</select></label><button className="text-link" onClick={() => openFavoriteInReader(item)}>Abrir no leitor <ChevronRight size={14} /></button><button className="icon-button danger-icon" onClick={() => setFavoriteVerses(current => current.filter(v => v.id !== item.id))} aria-label="Remover favorito"><Trash2 size={16} /></button></div>
           <div className="favorite-share-actions"><button className="text-link" onClick={() => { setShareFavoriteId(item.id); setShareImageData(''); }}><Sparkles size={14} /> Criar arte</button></div>
           {item.copyright && <small className="favorite-copyright">{item.copyright}</small>}
         </article>)}
