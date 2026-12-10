@@ -1853,9 +1853,27 @@ export default function App() {
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
     if (authUser?.id !== ADMIN_USER_ID) return;
-    const { error } = await supabase.from('access_requests').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: ADMIN_EMAIL }).eq('id', id);
-    if (error) { setAccessError('Não foi possível atualizar esta solicitação.'); return; }
-    setAccessRequests(current => current.map(request => request.id === id ? { ...request, status } : request));
+    setAccessError('');
+
+    const { data, error } = await supabase
+      .from('access_requests')
+      .update({
+        status,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: ADMIN_EMAIL
+      })
+      .eq('id', id)
+      .neq('status', 'deleted')
+      .select('id')
+      .maybeSingle();
+
+    if (error || !data) {
+      await loadAccessRequests();
+      setAccessError('Não foi possível atualizar esta solicitação. Ela pode ter sido excluída.');
+      return;
+    }
+
+    await loadAccessRequests();
   }
 
   async function excludeAccessRequest(request: AccessRequest) {
