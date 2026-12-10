@@ -14,7 +14,7 @@ import {
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
 const ADMIN_USER_ID = 'ae970030-1d26-4f48-b2bd-c8464589d7b3';
 
-type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended'; created_at: string; reviewed_at?: string | null };
+type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null };
 
 type Page = 'home' | 'dashboard' | 'messages' | 'editor' | 'bible' | 'favorites' | 'artstudio' | 'studies' | 'agenda' | 'notes' | 'history' | 'settings' | 'preach' | 'slides' | 'exports';
 type Topic = { id: string; title: string; verse: string; explanation: string; application: string; illustration: string };
@@ -301,7 +301,7 @@ export default function App() {
   const [accessError, setAccessError] = useState('');
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [accessLoading, setAccessLoading] = useState(false);
-  const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing' | 'error'>('checking');
+  const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'deleted' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [cloudRetryTick, setCloudRetryTick] = useState(0);
@@ -845,12 +845,12 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    async function checkAccess() {
+    async function checkAccess(initial = false) {
       if (!authUser) { setAccessApprovalStatus('missing'); return; }
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
-      setAccessApprovalStatus('checking');
+      if (initial) setAccessApprovalStatus('checking');
       const offlineApprovalKey = 'meu-pulpito-offline-approved-v1-' + authUser.id;
-      const { data, error } = await supabase.from('access_requests').select('status, full_name').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase.from('access_requests').select('status, full_name').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle();
       if (!active) return;
       if (error) {
         // Uma autorização aprovada anteriormente permite abrir a biblioteca local
@@ -863,13 +863,17 @@ export default function App() {
         setDisplayName(data.full_name);
         localStorage.setItem('meu-pulpito-display-name-' + authUser.id, data.full_name);
       }
-      const nextStatus = data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing';
+      const nextStatus = data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'deleted' ? 'deleted' : data?.status === 'pending' ? 'pending' : 'missing';
       if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
       else localStorage.removeItem(offlineApprovalKey);
       setAccessApprovalStatus(nextStatus);
     }
-    void checkAccess();
-    return () => { active = false; };
+    void checkAccess(true);
+    const recheck = () => { if (navigator.onLine) void checkAccess(); };
+    window.addEventListener('online', recheck);
+    window.addEventListener('focus', recheck);
+    const interval = window.setInterval(recheck, 60000);
+    return () => { active = false; window.clearInterval(interval); window.removeEventListener('online', recheck); window.removeEventListener('focus', recheck); };
   }, [authUser?.id, authUser?.email]);
 
   useEffect(() => {
@@ -1841,16 +1845,44 @@ export default function App() {
   async function loadAccessRequests() {
     if (authUser?.id !== ADMIN_USER_ID) return;
     setAccessLoading(true);
-    const { data, error } = await supabase.from('access_requests').select('*').order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await supabase.from('access_requests').select('*').neq('status', 'deleted').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
     setAccessLoading(false);
     if (error) { setAccessError('Não foi possível carregar os pedidos. Confira a configuração do banco.'); return; }
     setAccessRequests((data || []) as AccessRequest[]);
   }
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
-    const { error } = await supabase.from('access_requests').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: ADMIN_EMAIL }).eq('id', id);
-    if (error) { setAccessError('Não foi possível atualizar esta solicitação.'); return; }
-    setAccessRequests(current => current.map(request => request.id === id ? { ...request, status } : request));
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setAccessError('');
+
+    const { data, error } = await supabase
+      .from('access_requests')
+      .update({
+        status,
+        reviewed_at: new Date().toISOString(),
+        reviewed_by: ADMIN_EMAIL
+      })
+      .eq('id', id)
+      .neq('status', 'deleted')
+      .select('id')
+      .maybeSingle();
+
+    if (error || !data) {
+      await loadAccessRequests();
+      setAccessError('Não foi possível atualizar esta solicitação. Ela pode ter sido excluída.');
+      return;
+    }
+
+    await loadAccessRequests();
+  }
+
+  async function excludeAccessRequest(request: AccessRequest) {
+    if (authUser?.id !== ADMIN_USER_ID || request.email.trim().toLowerCase() === ADMIN_EMAIL) return;
+    if (!window.confirm(`Excluir o acesso de ${request.full_name} (${request.email})? Os dados e backups serão preservados.`)) return;
+    setAccessError('');
+    const { data, error } = await supabase.rpc('exclude_user_access', { target_request_id: request.id });
+    if (error || !data) { setAccessError('Não foi possível excluir o acesso. Atualize a lista e tente novamente.'); return; }
+    await loadAccessRequests();
   }
 
   async function signUpWithEmail() {
@@ -5100,7 +5132,7 @@ export default function App() {
       </section>
       {authUser?.id === ADMIN_USER_ID && <section className="panel form-panel">
         <div className="section-heading"><div><span className="eyebrow">PAINEL EXCLUSIVO DO ADMINISTRADOR</span><h3>Pedidos de autorização</h3><p className="muted">Administrador: {ADMIN_EMAIL}</p></div><Button variant="secondary" onClick={() => void loadAccessRequests()} disabled={accessLoading}><RefreshCw size={15}/> Atualizar</Button></div>
-        {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item" key={request.id}><div className="backup-history-info"><strong>{request.full_name}</strong><small>{request.email} · {request.device}</small><small>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.message && <small>{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <div className="settings-actions"><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}</div>)}
+        {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item" key={request.id}><div className="backup-history-info"><strong>{request.full_name}</strong><small>{request.email} · {request.device}</small><small>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.message && <small>{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <div className="settings-actions"><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}{request.email.trim().toLowerCase() !== ADMIN_EMAIL && <div className="settings-actions"><Button variant="secondary" onClick={() => void excludeAccessRequest(request)}><Trash2 size={16}/> Excluir acesso</Button></div>}</div>)}
         {accessError && <p className="cloud-error">{accessError}</p>}
       </section>}
       <section className="panel form-panel cloud-account-panel">
@@ -5152,8 +5184,8 @@ export default function App() {
       {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
     </section></main>;
   }
-  if (!authUser || (authUser.email?.toLowerCase() !== ADMIN_EMAIL && accessApprovalStatus !== 'approved')) {
-    const gateMessage = !authUser ? 'Para utilizar o Meu Púlpito, solicite autorização e entre com sua conta.' : accessApprovalStatus === 'pending' ? 'Sua solicitação está aguardando a aprovação do administrador.' : accessApprovalStatus === 'rejected' ? 'Sua solicitação não foi aprovada. Entre em contato com o administrador.' : accessApprovalStatus === 'suspended' ? 'Seu acesso está temporariamente suspenso. Entre em contato com o administrador.' : accessApprovalStatus === 'error' ? 'Não foi possível verificar sua autorização. Tente novamente mais tarde.' : 'Não encontramos uma solicitação aprovada para este e-mail. Envie seu pedido abaixo.';
+  if (!authUser || (authUser.id !== ADMIN_USER_ID && accessApprovalStatus !== 'approved')) {
+    const gateMessage = !authUser ? 'Para utilizar o Meu Púlpito, solicite autorização e entre com sua conta.' : accessApprovalStatus === 'pending' ? 'Sua solicitação está aguardando a aprovação do administrador.' : accessApprovalStatus === 'rejected' ? 'Sua solicitação não foi aprovada. Entre em contato com o administrador.' : accessApprovalStatus === 'suspended' ? 'Seu acesso está temporariamente suspenso. Entre em contato com o administrador.' : accessApprovalStatus === 'deleted' ? 'Seu acesso foi excluído pelo administrador. Entre em contato para solicitar nova autorização.' : accessApprovalStatus === 'error' ? 'Não foi possível verificar sua autorização. Tente novamente mais tarde.' : 'Não encontramos uma solicitação aprovada para este e-mail. Envie seu pedido abaixo.';
     return <main className="auth-gate"><section className="panel form-panel">
       <div className="brand"><div className="brand-icon"><BookOpen size={24}/></div><div><strong>Meu Púlpito</strong><small>PREPARAÇÃO E PALAVRA</small></div></div>
       <h2>Acesso mediante autorização</h2><p className="muted">{gateMessage}</p>

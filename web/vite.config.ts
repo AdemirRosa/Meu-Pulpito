@@ -6,6 +6,10 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const webRoot = fileURLToPath(new URL('.', import.meta.url));
 
+const basePath = process.env.VERCEL === '1'
+  ? '/'
+  : '/Meu-Pulpito/';
+
 export default defineConfig({
   build: {
     rollupOptions: {
@@ -15,7 +19,7 @@ export default defineConfig({
       }
     }
   },
-  base: '/Meu-Pulpito/',
+  base: basePath,
   plugins: [
     react(),
     VitePWA({
@@ -30,8 +34,8 @@ export default defineConfig({
         background_color: '#080A0F',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/Meu-Pulpito/',
-        scope: '/Meu-Pulpito/',
+        start_url: basePath,
+        scope: basePath,
         icons: [
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
         ]
