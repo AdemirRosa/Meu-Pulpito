@@ -904,13 +904,22 @@ export default function App() {
     setCloudError('');
     setSyncReady(false);
     const payload = version.payload;
+    const { error: snapshotError } = await supabase.rpc('create_backup_snapshot_before_restore', {
+      p_payload: cloudSyncPayload
+    });
+    if (snapshotError) {
+      setCloudError(snapshotError.message);
+      setCloudStatus('Não foi possível preservar a versão atual. A restauração foi cancelada e seus dados não foram alterados.');
+      setRestoringBackupId(null);
+      return;
+    }
     const { error } = await supabase.from('user_backups').upsert(
       { user_id: authUser.id, payload },
       { onConflict: 'user_id' }
     );
     if (error) {
       setCloudError(error.message);
-      setCloudStatus('Não foi possível restaurar esta versão.');
+      setCloudStatus('A versão atual foi preservada no histórico, mas não foi possível concluir a restauração.');
       setRestoringBackupId(null);
       return;
     }
