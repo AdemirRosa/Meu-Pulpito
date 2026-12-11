@@ -1849,9 +1849,20 @@ export default function App() {
   }
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
-    const { error } = await supabase.from('access_requests').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: ADMIN_EMAIL }).eq('id', id);
-    if (error) { setAccessError('Não foi possível atualizar esta solicitação.'); return; }
-    setAccessRequests(current => current.map(request => request.id === id ? { ...request, status } : request));
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setAccessError('');
+    const { data, error } = await supabase.from('access_requests').update({ status, reviewed_at: new Date().toISOString(), reviewed_by: ADMIN_EMAIL }).eq('id', id).neq('status', 'deleted').select('id').maybeSingle();
+    if (error || !data) { await loadAccessRequests(); setAccessError('Não foi possível atualizar esta solicitação. Ela pode ter sido removida.'); return; }
+    await loadAccessRequests();
+  }
+
+  async function excludeAccessRequest(request: AccessRequest) {
+    if (authUser?.id !== ADMIN_USER_ID || request.email.trim().toLowerCase() === ADMIN_EMAIL) return;
+    if (!window.confirm(`Remover o acesso de ${request.full_name} (${request.email})? Os dados e backups serão preservados.`)) return;
+    setAccessError('');
+    const { data, error } = await supabase.rpc('exclude_user_access', { target_request_id: request.id });
+    if (error || !data) { setAccessError('Não foi possível remover o acesso. Atualize a lista e tente novamente.'); return; }
+    await loadAccessRequests();
   }
 
   async function signUpWithEmail() {
