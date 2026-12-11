@@ -15,7 +15,8 @@ export default defineConfig({
       }
     }
   },
-  base: '/Meu-Pulpito/',
+  // GitHub Pages publica em /Meu-Pulpito/; Vercel serve a prévia na raiz do domínio.
+  base: process.env.VERCEL ? '/' : '/Meu-Pulpito/',
   plugins: [
     react(),
     VitePWA({
