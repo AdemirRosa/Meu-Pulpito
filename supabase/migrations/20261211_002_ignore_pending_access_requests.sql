@@ -23,7 +23,7 @@ begin
   select ar.status, ar.full_name
   from public.access_requests as ar
   where lower(trim(ar.email)) = current_email
-    and ar.status in ('approved', 'rejected', 'suspended')
+    and ar.status in ('approved', 'rejected', 'suspended', 'deleted')
   order by coalesce(ar.reviewed_at, ar.created_at) desc,
            ar.created_at desc,
            ar.id desc
