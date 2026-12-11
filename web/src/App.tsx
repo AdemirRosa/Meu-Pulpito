@@ -81,6 +81,21 @@ function buildLocalBibleBookCatalog(data: LocalBibleData): BibleBook[] {
   }));
 }
 type BackupVersion = { id: number; created_at: string; snapshot_reason: string; payload: Record<string, unknown> };
+
+function getBackupVersionTitles(payload: Record<string, unknown>): string[] {
+  const messageTitles = Array.isArray(payload.messages)
+    ? payload.messages.map(item => (item as { title?: unknown })?.title).filter((title): title is string => typeof title === 'string' && title.trim().length > 0)
+    : [];
+  const studyTitles = Array.isArray(payload.studies)
+    ? payload.studies.map(item => {
+        const study = item as { title?: unknown; theme?: unknown };
+        return typeof study.title === 'string' && study.title.trim()
+          ? study.title
+          : typeof study.theme === 'string' ? study.theme : '';
+      }).filter((title): title is string => title.trim().length > 0)
+    : [];
+  return Array.from(new Set([...messageTitles, ...studyTitles].map(title => title.trim())));
+}
 type StudyRecord = {
   id: string; title: string; theme: string; reference: string; method: string; audience: string;
   objective: string; context: string; observations: string; interpretation: string;
@@ -5148,7 +5163,7 @@ export default function App() {
         <div className="section-heading"><div><span className="eyebrow">PROTEÇÃO DOS SEUS DADOS</span><h3>Histórico de versões</h3><p className="muted">Guardamos versões anteriores antes de alterações e uma cópia diária quando você abre o aplicativo. Até 30 versões são mantidas.</p></div><Button variant="secondary" onClick={() => void refreshBackupHistory()} disabled={historyLoading}><RefreshCw size={15} /> Atualizar</Button></div>
         {historyLoading ? <p className="muted">Carregando histórico...</p> : backupHistory.length === 0 ? <p className="muted">Ainda não há versões anteriores. Uma cópia diária será criada quando houver um backup salvo na nuvem.</p> : <div className="backup-history-list">
           {backupHistory.map(version => <div className="backup-history-item" key={version.id}>
-            <div className="backup-history-info"><strong>{version.snapshot_reason}</strong><small>{new Date(version.created_at).toLocaleString('pt-BR')}</small><small>{Array.isArray(version.payload.messages) ? version.payload.messages.length : 0} mensagens · {Array.isArray(version.payload.studies) ? version.payload.studies.length : 0} estudos</small></div>
+            <div className="backup-history-info"><strong>{version.snapshot_reason}</strong><small>{new Date(version.created_at).toLocaleString('pt-BR')}</small><small><strong>Títulos dos temas:</strong> {getBackupVersionTitles(version.payload).length ? getBackupVersionTitles(version.payload).join(' · ') : 'Nenhum título registrado nesta versão'}</small><small>{Array.isArray(version.payload.messages) ? version.payload.messages.length : 0} mensagens · {Array.isArray(version.payload.studies) ? version.payload.studies.length : 0} estudos</small></div>
             <Button variant="secondary" onClick={() => void restoreBackupVersion(version)} disabled={restoringBackupId !== null}>{restoringBackupId === version.id ? 'Restaurando...' : 'Restaurar'}</Button>
           </div>)}
         </div>}
