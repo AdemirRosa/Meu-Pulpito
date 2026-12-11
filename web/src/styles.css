@@ -3431,3 +3431,88 @@ html.meu-pulpito-preach-border-alert::after {
   .daily-verse-quote { font-size: 15px; line-height: 1.48; }
   .daily-verse-source { font-size: 8px; }
 }
+
+/* Ajuste responsivo: manter grupos de botões centralizados e dentro dos cartões. */
+.message-card,
+.panel,
+.backup-history-item {
+  min-width: 0;
+}
+.message-card-footer {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.message-card-footer > small {
+  flex: 1 1 100%;
+  text-align: center;
+}
+.card-actions {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.card-actions .button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.settings-actions {
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.settings-actions > .button,
+.settings-actions > .file-button {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.backup-history-item {
+  flex-wrap: wrap;
+}
+.backup-history-item > .settings-actions {
+  flex: 1 1 100%;
+}
+.preach-controls {
+  flex-wrap: wrap;
+  justify-content: center;
+  text-align: center;
+}
+.preach-controls .button {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.projector-connect-actions {
+  min-width: 0;
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .card-actions,
+  .settings-actions {
+    width: 100%;
+    justify-content: center;
+  }
+  .card-actions .button,
+  .settings-actions > .button,
+  .settings-actions > .file-button {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .backup-history-item {
+    align-items: center;
+    justify-content: center;
+  }
+  .backup-history-info {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}
+
