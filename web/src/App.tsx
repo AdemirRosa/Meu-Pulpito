@@ -301,7 +301,7 @@ export default function App() {
   const [accessError, setAccessError] = useState('');
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [accessLoading, setAccessLoading] = useState(false);
-  const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'missing' | 'error'>('checking');
+  const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'deleted' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [cloudRetryTick, setCloudRetryTick] = useState(0);
