@@ -23,7 +23,13 @@ as $function$
 declare
   target_email text;
 begin
-  if auth.uid() is distinct from 'ae970030-1d26-4f48-b2bd-c8464589d7b3'::uuid then
+  if auth.uid() is distinct from (
+    select u.id
+    from auth.users as u
+    where lower(u.email) = 'ade1000r2010@gmail.com'
+    order by u.created_at
+    limit 1
+  ) then
     raise exception 'Administrator required' using errcode = '42501';
   end if;
 
