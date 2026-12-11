@@ -1,9 +1,15 @@
 import { createClient } from '@supabase/supabase-js';
 
-// A publishable key is intended for use in browser applications.
-// Access is protected by Supabase Auth and Row Level Security policies.
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://zllqtmgohxqetfayairx.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_KxDNMkkpDsOR7ieKKzmTeA_UMQ316hF';
+// Never fall back to the production Supabase project in a preview build.
+// Configure these variables separately for Vercel Preview and Production.
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+  throw new Error(
+    'Supabase is not configured for this deployment. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY for this Vercel environment.'
+  );
+}
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
