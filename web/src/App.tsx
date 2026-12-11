@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
-const ADMIN_USER_ID = 'ae970030-1d26-4f48-b2bd-c8464589d7b3';
+// Configured per Vercel environment: production and test projects have different Auth UUIDs.
+const ADMIN_USER_ID = import.meta.env.VITE_ADMIN_USER_ID || '';
 
 type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null };
 
