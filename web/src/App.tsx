@@ -14,7 +14,7 @@ import {
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
 const ADMIN_USER_ID = 'ae970030-1d26-4f48-b2bd-c8464589d7b3';
 
-type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended'; created_at: string; reviewed_at?: string | null };
+type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null };
 
 type Page = 'home' | 'dashboard' | 'messages' | 'editor' | 'bible' | 'favorites' | 'artstudio' | 'studies' | 'agenda' | 'notes' | 'history' | 'settings' | 'preach' | 'slides' | 'exports';
 type Topic = { id: string; title: string; verse: string; explanation: string; application: string; illustration: string };
@@ -1842,7 +1842,7 @@ export default function App() {
   async function loadAccessRequests() {
     if (authUser?.id !== ADMIN_USER_ID) return;
     setAccessLoading(true);
-    const { data, error } = await supabase.from('access_requests').select('*').order('created_at', { ascending: false }).limit(100);
+    const { data, error } = await supabase.from('access_requests').select('*').neq('status', 'deleted').order('created_at', { ascending: false }).order('id', { ascending: false }).limit(100);
     setAccessLoading(false);
     if (error) { setAccessError('Não foi possível carregar os pedidos. Confira a configuração do banco.'); return; }
     setAccessRequests((data || []) as AccessRequest[]);
