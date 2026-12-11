@@ -1835,7 +1835,7 @@ export default function App() {
       device: accessDevice.trim() || 'Não informado', message: accessMessage.trim(), status: 'pending'
     });
     setAccessSending(false);
-    if (error) { setAccessError('Não foi possível enviar a solicitação. Tente novamente mais tarde.'); return; }
+    if (error) { console.error('Meu Púlpito access request insert failed:', error); setAccessError('Não foi possível enviar a solicitação: ' + error.message + (error.code ? ' (código ' + error.code + ')' : '')); return; }
     setAccessNotice('Solicitação enviada! O administrador analisará seu pedido.');
     setAccessName(''); setAccessEmail(''); setAccessDevice(''); setAccessMessage('');
   }
