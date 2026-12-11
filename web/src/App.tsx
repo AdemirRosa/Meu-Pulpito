@@ -864,7 +864,7 @@ export default function App() {
         setDisplayName(decision.full_name);
         localStorage.setItem('meu-pulpito-display-name-' + authUser.id, decision.full_name);
       }
-      const nextStatus = decision?.status === 'approved' ? 'approved' : decision?.status === 'rejected' ? 'rejected' : decision?.status === 'suspended' ? 'suspended' : decision?.status === 'pending' ? 'pending' : 'missing';
+      const nextStatus = decision?.status === 'approved' ? 'approved' : decision?.status === 'rejected' ? 'rejected' : decision?.status === 'suspended' ? 'suspended' : decision?.status === 'deleted' ? 'deleted' : decision?.status === 'pending' ? 'pending' : 'missing';
       if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
       else localStorage.removeItem(offlineApprovalKey);
       setAccessApprovalStatus(nextStatus);
@@ -5165,7 +5165,7 @@ export default function App() {
     </section></main>;
   }
   if (!authUser || (authUser.email?.toLowerCase() !== ADMIN_EMAIL && accessApprovalStatus !== 'approved')) {
-    const gateMessage = !authUser ? 'Para utilizar o Meu Púlpito, solicite autorização e entre com sua conta.' : accessApprovalStatus === 'pending' ? 'Sua solicitação está aguardando a aprovação do administrador.' : accessApprovalStatus === 'rejected' ? 'Sua solicitação não foi aprovada. Entre em contato com o administrador.' : accessApprovalStatus === 'suspended' ? 'Seu acesso está temporariamente suspenso. Entre em contato com o administrador.' : accessApprovalStatus === 'error' ? 'Não foi possível verificar sua autorização. Tente novamente mais tarde.' : 'Não encontramos uma solicitação aprovada para este e-mail. Envie seu pedido abaixo.';
+    const gateMessage = !authUser ? 'Para utilizar o Meu Púlpito, solicite autorização e entre com sua conta.' : accessApprovalStatus === 'pending' ? 'Sua solicitação está aguardando a aprovação do administrador.' : accessApprovalStatus === 'rejected' ? 'Sua solicitação não foi aprovada. Entre em contato com o administrador.' : accessApprovalStatus === 'suspended' ? 'Seu acesso está temporariamente suspenso. Entre em contato com o administrador.' : accessApprovalStatus === 'deleted' ? 'Seu acesso foi removido pelo administrador. Entre em contato para solicitar nova autorização.' : accessApprovalStatus === 'error' ? 'Não foi possível verificar sua autorização. Tente novamente mais tarde.' : 'Não encontramos uma solicitação aprovada para este e-mail. Envie seu pedido abaixo.';
     return <main className="auth-gate"><section className="panel form-panel">
       <div className="brand"><div className="brand-icon"><BookOpen size={24}/></div><div><strong>Meu Púlpito</strong><small>PREPARAÇÃO E PALAVRA</small></div></div>
       <h2>Acesso mediante autorização</h2><p className="muted">{gateMessage}</p>
