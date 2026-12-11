@@ -850,7 +850,7 @@ export default function App() {
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
       setAccessApprovalStatus('checking');
       const offlineApprovalKey = 'meu-pulpito-offline-approved-v1-' + authUser.id;
-      const { data, error } = await supabase.from('access_requests').select('status, full_name').eq('email', (authUser.email || '').toLowerCase()).order('created_at', { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await supabase.rpc('get_my_access_decision');
       if (!active) return;
       if (error) {
         // Uma autorização aprovada anteriormente permite abrir a biblioteca local
@@ -858,12 +858,13 @@ export default function App() {
         setAccessApprovalStatus(localStorage.getItem(offlineApprovalKey) === 'true' ? 'approved' : 'error');
         return;
       }
+      const decision = Array.isArray(data) ? data[0] : data;
       const metadataName = [authUser.user_metadata?.full_name, authUser.user_metadata?.name, authUser.user_metadata?.display_name].find(value => typeof value === 'string' && value.trim());
-      if (data?.full_name && !metadataName) {
-        setDisplayName(data.full_name);
-        localStorage.setItem('meu-pulpito-display-name-' + authUser.id, data.full_name);
+      if (decision?.full_name && !metadataName) {
+        setDisplayName(decision.full_name);
+        localStorage.setItem('meu-pulpito-display-name-' + authUser.id, decision.full_name);
       }
-      const nextStatus = data?.status === 'approved' ? 'approved' : data?.status === 'rejected' ? 'rejected' : data?.status === 'suspended' ? 'suspended' : data?.status === 'pending' ? 'pending' : 'missing';
+      const nextStatus = decision?.status === 'approved' ? 'approved' : decision?.status === 'rejected' ? 'rejected' : decision?.status === 'suspended' ? 'suspended' : decision?.status === 'pending' ? 'pending' : 'missing';
       if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
       else localStorage.removeItem(offlineApprovalKey);
       setAccessApprovalStatus(nextStatus);
