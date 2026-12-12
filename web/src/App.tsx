@@ -15,7 +15,7 @@ const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
 // Configured per Vercel environment: production and test projects have different Auth UUIDs.
 const ADMIN_USER_ID = import.meta.env.VITE_ADMIN_USER_ID || '';
 
-type AccessRequest = { id: number; full_name: string; email: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null };
+type AccessRequest = { id: number; full_name: string; email: string; phone: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null };
 
 type Page = 'home' | 'dashboard' | 'messages' | 'editor' | 'bible' | 'favorites' | 'artstudio' | 'studies' | 'agenda' | 'notes' | 'history' | 'settings' | 'preach' | 'slides' | 'exports';
 type Topic = { id: string; title: string; verse: string; explanation: string; application: string; illustration: string };
@@ -320,6 +320,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [accessName, setAccessName] = useState('');
   const [accessEmail, setAccessEmail] = useState('');
+  const [accessPhone, setAccessPhone] = useState('');
   const [accessDevice, setAccessDevice] = useState('');
   const [accessMessage, setAccessMessage] = useState('');
   const [accessSending, setAccessSending] = useState(false);
@@ -1864,19 +1865,19 @@ export default function App() {
 
 
   async function submitAccessRequest() {
-    if (accessName.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accessEmail.trim())) {
-      setAccessError('Informe seu nome e um e-mail válido para solicitar autorização.');
+    if (accessName.trim().length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(accessEmail.trim()) || accessPhone.replace(/\D/g, '').length < 10) {
+      setAccessError('Informe seu nome, um e-mail válido e um celular/WhatsApp com DDD.');
       return;
     }
     setAccessSending(true); setAccessError(''); setAccessNotice('');
     const { error } = await supabase.from('access_requests').insert({
-      full_name: accessName.trim(), email: accessEmail.trim().toLowerCase(),
+      full_name: accessName.trim(), email: accessEmail.trim().toLowerCase(), phone: accessPhone.replace(/\D/g, ''),
       device: accessDevice.trim() || 'Não informado', message: accessMessage.trim(), status: 'pending'
     });
     setAccessSending(false);
     if (error) { console.error('Meu Púlpito access request insert failed:', error); setAccessError('Não foi possível enviar a solicitação: ' + error.message + (error.code ? ' (código ' + error.code + ')' : '')); return; }
     setAccessNotice('Solicitação enviada! O administrador analisará seu pedido.');
-    setAccessName(''); setAccessEmail(''); setAccessDevice(''); setAccessMessage('');
+    setAccessName(''); setAccessEmail(''); setAccessPhone(''); setAccessDevice(''); setAccessMessage('');
   }
 
   async function loadAccessRequests() {
@@ -5144,6 +5145,7 @@ export default function App() {
         <p className="muted">Quer utilizar o Meu Púlpito em seu celular, tablet ou computador? Envie seu pedido ao administrador. O acesso só será liberado após análise e aprovação.</p>
         <label className="field-label">Nome completo<input value={accessName} onChange={e => setAccessName(e.target.value)} placeholder="Seu nome" /></label>
         <label className="field-label">E-mail<input type="email" value={accessEmail} onChange={e => setAccessEmail(e.target.value)} placeholder="seuemail@exemplo.com" /></label>
+        <label className="field-label">Celular / WhatsApp (obrigatório, com DDD)<input type="tel" autoComplete="tel" inputMode="tel" value={accessPhone} onChange={e => setAccessPhone(e.target.value)} placeholder="(11) 99999-9999" required /></label>
         <label className="field-label">Dispositivo<select value={accessDevice} onChange={e => setAccessDevice(e.target.value)}><option value="">Selecione</option><option>Android</option><option>iPhone / iPad</option><option>Tablet</option><option>Windows / PC</option><option>Outro dispositivo</option></select></label>
         <label className="field-label">Mensagem (opcional)<textarea value={accessMessage} onChange={e => setAccessMessage(e.target.value)} placeholder="Conte brevemente como pretende utilizar o aplicativo." rows={3} /></label>
         <Button onClick={() => void submitAccessRequest()} disabled={accessSending}><Mail size={16}/>{accessSending ? 'Enviando...' : 'Enviar pedido de autorização'}</Button>
@@ -5152,7 +5154,7 @@ export default function App() {
       </section>
       {authUser?.id === ADMIN_USER_ID && <section className="panel form-panel">
         <div className="section-heading"><div><span className="eyebrow">PAINEL EXCLUSIVO DO ADMINISTRADOR</span><h3>Pedidos de autorização</h3><p className="muted">Administrador: {ADMIN_EMAIL}</p></div><Button variant="secondary" onClick={() => void loadAccessRequests()} disabled={accessLoading}><RefreshCw size={15}/> Atualizar</Button></div>
-        {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item" key={request.id}><div className="backup-history-info"><strong>{request.full_name}</strong><small>{request.email} · {request.device}</small><small>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.message && <small>{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <div className="settings-actions"><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}{request.email.trim().toLowerCase() !== ADMIN_EMAIL && <div className="settings-actions"><Button variant="secondary" onClick={() => void excludeAccessRequest(request)}><Trash2 size={16}/> Excluir acesso</Button></div>}</div>)}
+        {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item" key={request.id}><div className="backup-history-info"><strong>{request.full_name}</strong><small>{request.email} · {request.device}</small><small>Celular / WhatsApp: {request.phone || "Não informado"}</small>{request.phone && <a className="text-link" href={"https://wa.me/" + request.phone.replace(/\D/g, "")} target="_blank" rel="noreferrer">Conversar pelo WhatsApp</a>}<small>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.message && <small>{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <div className="settings-actions"><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}{request.email.trim().toLowerCase() !== ADMIN_EMAIL && <div className="settings-actions"><Button variant="secondary" onClick={() => void excludeAccessRequest(request)}><Trash2 size={16}/> Excluir acesso</Button></div>}</div>)}
         {accessError && <p className="cloud-error">{accessError}</p>}
       </section>}
       <section className="panel form-panel cloud-account-panel">
@@ -5212,6 +5214,7 @@ export default function App() {
       {accessApprovalStatus === 'suspended' && <div className="cloud-error" role="alert"><strong>ACESSO SUSPENSO</strong><p>Sua autorização de uso do Meu Púlpito foi suspensa temporariamente pelo administrador.</p><p>Para solicitar esclarecimentos ou verificar a possibilidade de reativação, entre em contato com o administrador:</p><a href="mailto:ade1000r2010@gmail.com">ade1000r2010@gmail.com</a></div>}
       <label className="field-label">Nome completo<input value={accessName} onChange={e=>setAccessName(e.target.value)} placeholder="Seu nome"/></label>
       <label className="field-label">E-mail para autorização<input type="email" value={accessEmail} onChange={e=>setAccessEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+      <label className="field-label">Celular / WhatsApp (obrigatório)<input type="tel" autoComplete="tel" inputMode="tel" value={accessPhone} onChange={e=>setAccessPhone(e.target.value)} placeholder="(11) 99999-9999" required/></label>
       <label className="field-label">Dispositivo<select value={accessDevice} onChange={e=>setAccessDevice(e.target.value)}><option value="">Selecione</option><option>Android</option><option>iPhone / iPad</option><option>Tablet</option><option>Windows / PC</option><option>Outro dispositivo</option></select></label>
       <label className="field-label">Mensagem (opcional)<textarea rows={3} value={accessMessage} onChange={e=>setAccessMessage(e.target.value)} placeholder="Conte como pretende utilizar o aplicativo."/></label>
       <Button onClick={()=>void submitAccessRequest()} disabled={accessSending}><Mail size={16}/>{accessSending?'Enviando...':'Solicitar autorização'}</Button>
