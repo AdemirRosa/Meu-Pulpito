@@ -291,6 +291,7 @@ export default function App() {
   const [signupName, setSignupName] = useState('');
   const [showSignupForm, setShowSignupForm] = useState(false);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -5193,7 +5194,14 @@ export default function App() {
         <section className="auth-login-section">
           <h3>Já tem uma conta?</h3>
           <label className="field-label">E-mail da conta<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
-          <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha"/></label>
+          <label className="field-label">Senha
+            <span style={{display:'flex',alignItems:'center',position:'relative'}}>
+              <input type={showLoginPassword?'text':'password'} autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha" style={{width:'100%',paddingRight:48}}/>
+              <button type="button" aria-label={showLoginPassword?'Ocultar senha':'Mostrar senha'} title={showLoginPassword?'Ocultar senha':'Mostrar senha'} onClick={()=>setShowLoginPassword(v=>!v)} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:0,background:'transparent',padding:8,cursor:'pointer',color:'inherit',display:'flex',alignItems:'center',justifyContent:'center'}}>
+                {showLoginPassword?<EyeOff size={19}/>:<Eye size={19}/>}
+              </button>
+            </span>
+          </label>
           <Button onClick={signInWithEmail} disabled={authBusy}><LockKeyhole size={16}/>Entrar</Button>
           <button className="text-link" onClick={()=>void sendPasswordReset()} disabled={authBusy}>Esqueci minha senha</button>
           <button className="text-link" onClick={()=>{setShowSignupForm(true);setAuthError('');setAuthNotice('');setAuthPassword('');}}>Ainda não tem conta? Criar conta</button>
