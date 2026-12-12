@@ -288,7 +288,15 @@ const navItems: { id: Page; label: string; icon: ReactNode }[] = [
 ];
 
 export default function App() {
-  const [page, setPage] = useState<Page>('home');
+  const [page, setPage] = useState<Page>(() => {
+    const resumablePages: Page[] = ['home', 'dashboard', 'messages', 'bible', 'favorites', 'artstudio', 'studies', 'agenda', 'notes', 'history', 'settings', 'exports'];
+    try {
+      const savedPage = sessionStorage.getItem('meu-pulpito-last-page-v1') as Page | null;
+      return savedPage && resumablePages.includes(savedPage) ? savedPage : 'home';
+    } catch {
+      return 'home';
+    }
+  });
   const [appTheme, setAppTheme] = useState<'dark' | 'light'>(() => localStorage.getItem('meu-pulpito-theme-v1') === 'light' ? 'light' : 'dark');
   const [preachAccent, setPreachAccent] = useState<'red' | 'gold'>(() => localStorage.getItem('meu-pulpito-preach-accent-v1') === 'gold' ? 'gold' : 'red');
   const [preachVibration, setPreachVibration] = useState(() => localStorage.getItem('meu-pulpito-preach-vibration-v1') !== 'false');
@@ -639,6 +647,11 @@ export default function App() {
       if (currentWakeLock) void currentWakeLock.release().catch(() => {});
     };
   }, [page, projectorDisplayMode]);
+  useEffect(() => {
+    const resumablePages: Page[] = ['home', 'dashboard', 'messages', 'bible', 'favorites', 'artstudio', 'studies', 'agenda', 'notes', 'history', 'settings', 'exports'];
+    if (!resumablePages.includes(page)) return;
+    try { sessionStorage.setItem('meu-pulpito-last-page-v1', page); } catch { /* armazenamento de sessão indisponível */ }
+  }, [page]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-accent-v1', preachAccent); }, [preachAccent]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-vibration-v1', String(preachVibration)); }, [preachVibration]);
   useEffect(() => { localStorage.setItem('meu-pulpito-preach-visual-alerts-v1', String(preachVisualAlerts)); }, [preachVisualAlerts]);
