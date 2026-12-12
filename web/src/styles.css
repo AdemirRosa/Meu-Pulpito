@@ -3677,3 +3677,65 @@ html.meu-pulpito-preach-border-alert::after {
     justify-content: flex-start;
   }
 }
+
+
+/* Acessibilidade reforçada: leitura confortável dos pedidos no painel do administrador. */
+.app-shell .backup-history-item.admin-access-request {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 18px;
+  padding: 26px 28px;
+  min-height: 0;
+}
+.app-shell .backup-history-item.admin-access-request .backup-history-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+}
+.app-shell .backup-history-item.admin-access-request .backup-history-info strong {
+  font-size: 23px !important;
+  line-height: 1.35;
+  font-weight: 750;
+}
+.app-shell .backup-history-item.admin-access-request .backup-history-info small,
+.app-shell .backup-history-item.admin-access-request .backup-history-info .text-link {
+  font-size: 18px !important;
+  line-height: 1.6;
+}
+.app-shell .backup-history-item.admin-access-request > .settings-actions {
+  display: flex;
+  flex: 0 1 auto;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start !important;
+  gap: 12px;
+  margin: 0;
+}
+.app-shell .backup-history-item.admin-access-request > .settings-actions .button {
+  min-height: 48px;
+  padding: 11px 18px;
+  font-size: 16px !important;
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .app-shell .backup-history-item.admin-access-request {
+    padding: 20px 18px;
+    gap: 15px;
+  }
+  .app-shell .backup-history-item.admin-access-request .backup-history-info strong {
+    font-size: 21px !important;
+  }
+  .app-shell .backup-history-item.admin-access-request .backup-history-info small,
+  .app-shell .backup-history-item.admin-access-request .backup-history-info .text-link {
+    font-size: 17px !important;
+  }
+  .app-shell .backup-history-item.admin-access-request > .settings-actions {
+    justify-content: flex-start !important;
+  }
+}
