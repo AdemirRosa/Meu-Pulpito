@@ -8,7 +8,7 @@ import {
   ArrowLeft, BookMarked, BookOpen, CalendarDays, CheckCircle2, ChevronLeft,
   ChevronRight, Clock3, Download, FileText, Home, Library, Lightbulb,
   MonitorPlay, NotebookPen, Pause, Play, Plus, Presentation, RotateCcw,
-  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, RefreshCw, Printer, MessageCircle, Sun, Moon, Wifi
+  Search, Settings, Trash2, Upload, X, Star, Copy, GraduationCap, Sparkles, Cloud, LogOut, Mail, LockKeyhole, Eye, EyeOff, RefreshCw, Printer, MessageCircle, Sun, Moon, Wifi
 } from 'lucide-react';
 
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
@@ -290,6 +290,7 @@ export default function App() {
   const [authPassword, setAuthPassword] = useState('');
   const [signupName, setSignupName] = useState('');
   const [showSignupForm, setShowSignupForm] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -5163,7 +5164,14 @@ export default function App() {
         <p className="muted">Preencha seus dados para criar seu acesso pessoal ao Meu Púlpito.</p>
         <label className="field-label">Nome completo<input autoComplete="name" value={signupName} onChange={e=>setSignupName(e.target.value)} placeholder="Digite seu nome completo"/></label>
         <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
-        <label className="field-label">Senha<input type="password" autoComplete="new-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></label>
+        <label className="field-label">Senha
+          <span style={{display:'flex',alignItems:'center',position:'relative'}}>
+            <input type={showSignupPassword?'text':'password'} autoComplete="new-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" style={{width:'100%',paddingRight:48}}/>
+            <button type="button" aria-label={showSignupPassword?'Ocultar senha':'Mostrar senha'} title={showSignupPassword?'Ocultar senha':'Mostrar senha'} onClick={()=>setShowSignupPassword(v=>!v)} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:0,background:'transparent',padding:8,cursor:'pointer',color:'inherit',display:'flex',alignItems:'center',justifyContent:'center'}}>
+              {showSignupPassword?<EyeOff size={19}/>:<Eye size={19}/>}
+            </button>
+          </span>
+        </label>
         <Button onClick={()=>void signUpWithEmail()} disabled={authBusy}><Mail size={16}/>{authBusy?'Criando conta...':'Criar minha conta'}</Button>
         <button className="text-link" onClick={()=>{setShowSignupForm(false);setAuthError('');setAuthNotice('');}}>Voltar para acesso e solicitação</button>
         {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
