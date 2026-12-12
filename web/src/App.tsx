@@ -16,6 +16,7 @@ const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
 const ADMIN_USER_ID = import.meta.env.VITE_ADMIN_USER_ID || '';
 
 type AccessRequest = { id: number; full_name: string; email: string; phone: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null; trial_ends_at?: string | null; trial_days_granted?: number | null };
+type CommercialPayment = { payment_id: number; access_request_id: number; customer_name: string; customer_email: string; plan_type: 'monthly' | 'annual' | 'lifetime'; amount: number; payment_method: string; status: 'pending' | 'confirmed' | 'cancelled'; notes: string | null; created_at: string; confirmed_at: string | null };
 
 type Page = 'home' | 'dashboard' | 'messages' | 'editor' | 'bible' | 'favorites' | 'artstudio' | 'studies' | 'agenda' | 'notes' | 'history' | 'settings' | 'preach' | 'slides' | 'exports';
 type Topic = { id: string; title: string; verse: string; explanation: string; application: string; illustration: string };
@@ -331,6 +332,15 @@ export default function App() {
   const [trialHistory, setTrialHistory] = useState<Array<{ log_id: number; customer_name: string; customer_email: string; days_added: number; previous_trial_ends_at: string | null; new_trial_ends_at: string; changed_at: string; administrator_email: string }>>([]);
   const [trialHistoryLoading, setTrialHistoryLoading] = useState(false);
   const [commercialSettingsLoading, setCommercialSettingsLoading] = useState(false);
+  const [commercialPayments, setCommercialPayments] = useState<CommercialPayment[]>([]);
+  const [commercialPaymentsLoading, setCommercialPaymentsLoading] = useState(false);
+  const [commercialPaymentsSaving, setCommercialPaymentsSaving] = useState(false);
+  const [commercialPaymentsError, setCommercialPaymentsError] = useState('');
+  const [commercialPaymentsNotice, setCommercialPaymentsNotice] = useState('');
+  const [paymentRequestId, setPaymentRequestId] = useState('');
+  const [paymentPlan, setPaymentPlan] = useState<'monthly' | 'annual' | 'lifetime'>('monthly');
+  const [paymentAmount, setPaymentAmount] = useState('29.90');
+  const [paymentNotes, setPaymentNotes] = useState('');
   const [commercialSettingsSaving, setCommercialSettingsSaving] = useState(false);
   const [commercialSettingsNotice, setCommercialSettingsNotice] = useState('');
   const [commercialSettingsError, setCommercialSettingsError] = useState('');
@@ -1957,6 +1967,45 @@ export default function App() {
     setCommercialSettingsSaving(false);
     if (error) { setCommercialSettingsError('Não foi possível salvar. Confira se a migração 010 foi executada. ' + error.message); return; }
     setCommercialSettingsNotice('Configurações comerciais salvas com segurança.');
+  }
+
+  async function loadCommercialPayments() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setCommercialPaymentsLoading(true); setCommercialPaymentsError(''); setCommercialPaymentsNotice('');
+    const { data, error } = await supabase.rpc('admin_list_commercial_payments');
+    setCommercialPaymentsLoading(false);
+    if (error) { setCommercialPaymentsError('Não foi possível carregar pagamentos. Execute a migração 012 no Supabase de testes. ' + error.message); return; }
+    setCommercialPayments((data || []) as CommercialPayment[]);
+    setCommercialPaymentsNotice('Registros de pagamentos atualizados.');
+  }
+
+  async function createCommercialPayment() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    const amount = Number(paymentAmount.replace(',', '.'));
+    if (!paymentRequestId || !Number.isFinite(amount) || amount <= 0) {
+      setCommercialPaymentsError('Selecione um cliente e informe um valor válido.');
+      return;
+    }
+    setCommercialPaymentsSaving(true); setCommercialPaymentsError(''); setCommercialPaymentsNotice('');
+    const { error } = await supabase.rpc('admin_create_commercial_payment', {
+      p_access_request_id: Number(paymentRequestId), p_plan_type: paymentPlan,
+      p_amount: amount, p_notes: paymentNotes
+    });
+    setCommercialPaymentsSaving(false);
+    if (error) { setCommercialPaymentsError('Não foi possível registrar o pagamento: ' + error.message); return; }
+    setPaymentNotes('');
+    setCommercialPaymentsNotice('Pagamento registrado como pendente. Confirme somente depois de verificar o recebimento no banco.');
+    await loadCommercialPayments();
+  }
+
+  async function confirmCommercialPayment(payment: CommercialPayment) {
+    if (authUser?.id !== ADMIN_USER_ID || payment.status !== 'pending') return;
+    if (!window.confirm('Confirma que recebeu R$ ' + Number(payment.amount).toLocaleString('pt-BR', {minimumFractionDigits:2}) + ' de ' + payment.customer_name + ' via PIX? O acesso será atualizado conforme o plano.')) return;
+    setCommercialPaymentsError(''); setCommercialPaymentsNotice('');
+    const { error } = await supabase.rpc('admin_confirm_commercial_payment', { p_payment_id: payment.payment_id });
+    if (error) { setCommercialPaymentsError('Não foi possível confirmar o pagamento: ' + error.message); return; }
+    setCommercialPaymentsNotice('Pagamento confirmado e acesso atualizado.');
+    await Promise.all([loadCommercialPayments(), loadAccessRequests()]);
   }
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
@@ -5236,6 +5285,17 @@ export default function App() {
         {accessError && <p className="cloud-error">{accessError}</p>}
          <div className="section-heading" style={{ marginTop: 24 }}><div><span className="eyebrow">AUDITORIA</span><h3>Histórico comercial</h3><p className="muted">Prorrogações de períodos gratuitos registradas pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadTrialHistory()} disabled={trialHistoryLoading}><RefreshCw size={15}/> Atualizar histórico</Button></div>
          {trialHistoryLoading ? <p className="muted">Carregando histórico...</p> : trialHistory.length === 0 ? <p className="muted">Nenhuma prorrogação registrada ainda. As próximas alterações aparecerão aqui.</p> : trialHistory.map(item => <div className="backup-history-item" key={item.log_id}><div className="backup-history-info"><strong>{item.customer_name || item.customer_email}</strong><small>{item.customer_email} · +{item.days_added} dias concedidos</small><small>Vencimento anterior: {item.previous_trial_ends_at ? new Date(item.previous_trial_ends_at).toLocaleString('pt-BR') : 'Sem prazo anterior'}</small><small>Novo vencimento: {new Date(item.new_trial_ends_at).toLocaleString('pt-BR')}</small><small>Alterado em {new Date(item.changed_at).toLocaleString('pt-BR')} por {item.administrator_email || 'Administrador'}</small></div></div>)} 
+          <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
+          <div className="commercial-settings-grid">
+            <label className="field-label">Cliente<select value={paymentRequestId} onChange={e => setPaymentRequestId(e.target.value)}><option value="">Selecione um pedido de autorização</option>{accessRequests.filter(item => item.status !== 'rejected' && item.status !== 'deleted').map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
+            <label className="field-label">Plano<select value={paymentPlan} onChange={e => { const plan = e.target.value as 'monthly' | 'annual' | 'lifetime'; setPaymentPlan(plan); setPaymentAmount(plan === 'monthly' ? monthlyPrice : plan === 'annual' ? annualPrice : lifetimePrice); }}><option value="monthly">Mensal (30 dias)</option><option value="annual">Anual (365 dias)</option><option value="lifetime">Vitalício</option></select></label>
+            <label className="field-label">Valor recebido (R$)<input type="number" min="0.01" max="999999" step="0.01" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label>
+            <label className="field-label">Observação (opcional)<input value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} placeholder="Ex.: comprovante conferido" /></label>
+          </div>
+          <Button onClick={() => void createCommercialPayment()} disabled={commercialPaymentsSaving || accessRequests.length === 0}><Plus size={16}/>{commercialPaymentsSaving ? 'Registrando...' : 'Registrar pagamento pendente'}</Button>
+          {commercialPaymentsNotice && <p className="cloud-notice">{commercialPaymentsNotice}</p>}
+          {commercialPaymentsError && <p className="cloud-error">{commercialPaymentsError}</p>}
+          {commercialPaymentsLoading ? <p className="muted">Carregando pagamentos...</p> : commercialPayments.length === 0 ? <p className="muted">Nenhum pagamento registrado ainda. Atualize a lista depois de executar a migração 012.</p> : commercialPayments.map(payment => <div className="backup-history-item admin-access-request" key={payment.payment_id}><div className="backup-history-info"><strong className="admin-customer-name">{payment.customer_name}</strong><small className="admin-meta admin-email">{payment.customer_email}</small><small className="admin-meta admin-device">{payment.plan_type === 'monthly' ? 'Plano mensal · 30 dias' : payment.plan_type === 'annual' ? 'Plano anual · 365 dias' : 'Plano vitalício'}</small><small className="admin-meta admin-trial-date">R$ {Number(payment.amount).toLocaleString('pt-BR',{minimumFractionDigits:2})} · PIX</small><small className={'admin-meta admin-status admin-status-' + payment.status}>{payment.status === 'pending' ? 'Aguardando confirmação' : payment.status === 'confirmed' ? 'Pagamento confirmado' : 'Cancelado'} · {new Date(payment.created_at).toLocaleString('pt-BR')}</small>{payment.confirmed_at && <small className="admin-meta admin-phone">Confirmado em {new Date(payment.confirmed_at).toLocaleString('pt-BR')}</small>}{payment.notes && <small className="admin-meta admin-message">{payment.notes}</small>}</div>{payment.status === 'pending' && <div className="settings-actions"><Button onClick={() => void confirmCommercialPayment(payment)}>Confirmar pagamento</Button></div>}</div>)}
           <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">COMERCIALIZAÇÃO</span><h3>Planos e recebimento por PIX</h3><p className="muted">Configure os preços e a chave PIX. O pagamento continuará sendo conferido manualmente pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadCommercialSettings()} disabled={commercialSettingsLoading}><RefreshCw size={15}/> {commercialSettingsLoading ? 'Carregando...' : 'Carregar dados'}</Button></div>
           <div className="commercial-settings-grid">
             <label className="field-label">Plano mensal (R$)<input type="number" min="0" max="999999" step="0.01" value={monthlyPrice} onChange={e => setMonthlyPrice(e.target.value)} placeholder="Definir depois" /></label>
