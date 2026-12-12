@@ -3535,3 +3535,15 @@ html.meu-pulpito-preach-border-alert::after {
 .app-shell[data-theme="dark"] .backup-history-info small {
   color: #c0cad7;
 }
+
+
+/* Histórico de pregações: texto legível no tema escuro. */
+.app-shell[data-theme="dark"] .verse-card-head {
+  color: #f0cf65;
+}
+.app-shell[data-theme="dark"] .verse-card p {
+  color: #d5deea;
+}
+.app-shell[data-theme="dark"] .verse-card small {
+  color: #bdc8d6;
+}
