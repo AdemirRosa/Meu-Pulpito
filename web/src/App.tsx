@@ -1939,6 +1939,8 @@ export default function App() {
     setMonthlyPrice(row.monthly_price == null ? '' : String(row.monthly_price));
     setAnnualPrice(row.annual_price == null ? '' : String(row.annual_price));
     setLifetimePrice(row.lifetime_price == null ? '' : String(row.lifetime_price));
+    const selectedPlanPrice = paymentPlan === 'monthly' ? row.monthly_price : paymentPlan === 'annual' ? row.annual_price : row.lifetime_price;
+    setPaymentAmount(selectedPlanPrice == null ? '' : String(selectedPlanPrice));
     setPixKey(row.pix_key || '');
     setPixKeyType(row.pix_key_type || '');
     setPixReceiverName(row.pix_receiver_name || '');
@@ -1971,6 +1973,8 @@ export default function App() {
 
   async function loadCommercialPayments() {
     if (authUser?.id !== ADMIN_USER_ID) return;
+    // Also refresh plan prices so the selected plan always fills the amount field.
+    await loadCommercialSettings();
     setCommercialPaymentsLoading(true); setCommercialPaymentsError(''); setCommercialPaymentsNotice('');
     const { data, error } = await supabase.rpc('admin_list_commercial_payments');
     setCommercialPaymentsLoading(false);
@@ -5288,7 +5292,7 @@ export default function App() {
           <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
           <div className="commercial-settings-grid">
             <label className="field-label">Cliente<select value={paymentRequestId} onChange={e => setPaymentRequestId(e.target.value)}><option value="">Selecione um pedido de autorização</option>{accessRequests.filter(item => item.status !== 'rejected' && item.status !== 'deleted').map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
-            <label className="field-label">Plano<select value={paymentPlan} onChange={e => { const plan = e.target.value as 'monthly' | 'annual' | 'lifetime'; setPaymentPlan(plan); setPaymentAmount(plan === 'monthly' ? monthlyPrice : plan === 'annual' ? annualPrice : lifetimePrice); }}><option value="monthly">Mensal (30 dias)</option><option value="annual">Anual (365 dias)</option><option value="lifetime">Vitalício</option></select></label>
+            <label className="field-label">Plano<select value={paymentPlan} onChange={e => { const plan = e.target.value as 'monthly' | 'annual' | 'lifetime'; setPaymentPlan(plan); const price = plan === 'monthly' ? monthlyPrice : plan === 'annual' ? annualPrice : lifetimePrice; setPaymentAmount(price); }}><option value="monthly">Mensal (30 dias)</option><option value="annual">Anual (365 dias)</option><option value="lifetime">Vitalício</option></select></label>
             <label className="field-label">Valor recebido (R$)<input type="number" min="0.01" max="999999" step="0.01" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label>
             <label className="field-label">Observação (opcional)<input value={paymentNotes} onChange={e => setPaymentNotes(e.target.value)} placeholder="Ex.: comprovante conferido" /></label>
           </div>
