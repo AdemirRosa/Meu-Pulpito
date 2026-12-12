@@ -5356,6 +5356,66 @@ export default function App() {
         {accessError && <p className="cloud-error">{accessError}</p>}
          <div className="section-heading" style={{ marginTop: 24 }}><div><span className="eyebrow">AUDITORIA</span><h3>Histórico comercial</h3><p className="muted">Prorrogações de períodos gratuitos registradas pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadTrialHistory()} disabled={trialHistoryLoading}><RefreshCw size={15}/> Atualizar histórico</Button></div>
          {trialHistoryLoading ? <p className="muted">Carregando histórico...</p> : trialHistory.length === 0 ? <p className="muted">Nenhuma prorrogação registrada ainda. As próximas alterações aparecerão aqui.</p> : trialHistory.map(item => <div className="backup-history-item" key={item.log_id}><div className="backup-history-info"><strong>{item.customer_name || item.customer_email}</strong><small>{item.customer_email} · +{item.days_added} dias concedidos</small><small>Vencimento anterior: {item.previous_trial_ends_at ? new Date(item.previous_trial_ends_at).toLocaleString('pt-BR') : 'Sem prazo anterior'}</small><small>Novo vencimento: {new Date(item.new_trial_ends_at).toLocaleString('pt-BR')}</small><small>Alterado em {new Date(item.changed_at).toLocaleString('pt-BR')} por {item.administrator_email || 'Administrador'}</small></div></div>)} 
+          {(() => {
+            const subscriptionRows = accessRequests
+              .filter(request => request.status === 'approved' || request.status === 'suspended')
+              .map(request => {
+                const latestPayment = commercialPayments
+                  .filter(payment => payment.access_request_id === request.id && payment.status === 'confirmed')
+                  .sort((a, b) => new Date(b.confirmed_at || b.created_at).getTime() - new Date(a.confirmed_at || a.created_at).getTime())[0];
+                const expiry = request.trial_ends_at ? new Date(request.trial_ends_at) : null;
+                const daysRemaining = expiry ? Math.ceil((expiry.getTime() - Date.now()) / 86400000) : null;
+                const state = request.status === 'suspended' ? 'suspended'
+                  : latestPayment?.plan_type === 'lifetime' ? 'lifetime'
+                  : daysRemaining !== null && daysRemaining <= 0 ? 'expired'
+                  : daysRemaining !== null && daysRemaining <= 7 ? 'expiring'
+                  : expiry ? 'active' : 'active_no_expiry';
+                return { request, latestPayment, expiry, daysRemaining, state };
+              });
+            const count = (state: string) => subscriptionRows.filter(row => row.state === state).length;
+            const activeCount = count('active') + count('active_no_expiry');
+            const statusLabel: Record<string, string> = {
+              active: 'Ativo', active_no_expiry: 'Ativo · sem vencimento cadastrado',
+              expiring: 'Vence em até 7 dias', expired: 'Acesso vencido',
+              lifetime: 'Vitalício', suspended: 'Suspenso'
+            };
+            const statusColor: Record<string, string> = {
+              active: '#4ade80', active_no_expiry: '#4ade80', expiring: '#fbbf24',
+              expired: '#f87171', lifetime: '#60a5fa', suspended: '#f87171'
+            };
+            return <div style={{ marginBottom: 28 }}>
+              <div className="section-heading"><div><span className="eyebrow">ASSINATURAS</span><h3>Controle de assinaturas e vencimentos</h3><p className="muted">Acompanhe acessos ativos, vencimentos próximos, acessos vencidos e planos vitalícios.</p></div><Button variant="secondary" onClick={() => void Promise.all([loadAccessRequests(), loadCommercialPayments()])} disabled={accessLoading || commercialPaymentsLoading}><RefreshCw size={15}/> Atualizar assinaturas</Button></div>
+              <div className="commercial-settings-grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))'}}>
+                <div><small className="muted">Ativos</small><h2 style={{color:'#4ade80',margin:'8px 0'}}>{activeCount}</h2></div>
+                <div><small className="muted">Vencem em até 7 dias</small><h2 style={{color:'#fbbf24',margin:'8px 0'}}>{count('expiring')}</h2></div>
+                <div><small className="muted">Acessos vencidos</small><h2 style={{color:'#f87171',margin:'8px 0'}}>{count('expired')}</h2></div>
+                <div><small className="muted">Vitalícios</small><h2 style={{color:'#60a5fa',margin:'8px 0'}}>{count('lifetime')}</h2></div>
+                <div><small className="muted">Suspensos</small><h2 style={{margin:'8px 0'}}>{count('suspended')}</h2></div>
+              </div>
+              {subscriptionRows.length === 0 ? <p className="muted">Nenhum acesso aprovado ou suspenso encontrado. Atualize a lista para consultar os clientes.</p> :
+                <div style={{display:'grid',gap:12,marginTop:14}}>
+                  {subscriptionRows.map(({request,latestPayment,expiry,daysRemaining,state}) => <div className="backup-history-item" key={request.id}>
+                    <div className="backup-history-info">
+                      <strong>{request.full_name}</strong>
+                      <small>{request.email}</small>
+                      <small>Plano: {latestPayment ? (latestPayment.plan_type === 'monthly' ? 'Mensal' : latestPayment.plan_type === 'annual' ? 'Anual' : 'Vitalício') : 'Experiência / sem pagamento confirmado'}</small>
+                      <small style={{color:statusColor[state],fontWeight:700}}>{statusLabel[state]}</small>
+                      {expiry && <small>Vencimento: {expiry.toLocaleString('pt-BR')}{daysRemaining !== null && daysRemaining > 0 ? ' · faltam ' + daysRemaining + ' dia(s)' : daysRemaining !== null && daysRemaining <= 0 ? ' · vencido há ' + Math.abs(daysRemaining) + ' dia(s)' : ''}</small>}
+                      {!expiry && state === 'active_no_expiry' && <small>Não há data de vencimento cadastrada para este acesso antigo.</small>}
+                    </div>
+                    {(state === 'active' || state === 'active_no_expiry' || state === 'expiring' || state === 'expired') && <div className="settings-actions">
+                      <Button variant="secondary" onClick={() => {
+                        setPaymentRequestId(String(request.id));
+                        setPaymentPlan('monthly');
+                        setPaymentAmount(monthlyPrice);
+                        document.getElementById('commercial-payment-form')?.scrollIntoView({behavior:'smooth',block:'center'});
+                      }}>Preparar renovação</Button>
+                    </div>}
+                  </div>)}
+                </div>}
+              <p className="muted" style={{marginTop:10}}>A renovação é registrada como pagamento pendente. O prazo só é atualizado depois que você confirmar o recebimento do PIX. “Ativo sem vencimento cadastrado” identifica acessos antigos sem data de expiração; não significa automaticamente plano vitalício.</p>
+            </div>;
+          })()}
           <div style={{ marginTop: 22, marginBottom: 22 }}>
             <div className="section-heading"><div><span className="eyebrow">VISÃO GERAL</span><h3>Painel financeiro</h3><p className="muted">Indicadores consolidados de todos os pagamentos registrados.</p></div></div>
             <div className="commercial-settings-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
@@ -5421,7 +5481,7 @@ export default function App() {
            </div>}
            {commercialReportRows.length === 0 && commercialReportNotice && <p className="muted">Nenhum pagamento encontrado para os filtros selecionados.</p>}
            <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
-          <div className="commercial-settings-grid">
+          <div className="commercial-settings-grid" id="commercial-payment-form">
             <label className="field-label">Cliente<select value={paymentRequestId} onChange={e => setPaymentRequestId(e.target.value)}><option value="">Selecione um pedido de autorização</option>{accessRequests.filter(item => item.status !== 'rejected' && item.status !== 'deleted').map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
             <label className="field-label">Plano<select value={paymentPlan} onChange={e => { const plan = e.target.value as 'monthly' | 'annual' | 'lifetime'; setPaymentPlan(plan); const price = plan === 'monthly' ? monthlyPrice : plan === 'annual' ? annualPrice : lifetimePrice; setPaymentAmount(price); }}><option value="monthly">Mensal (30 dias)</option><option value="annual">Anual (365 dias)</option><option value="lifetime">Vitalício</option></select></label>
             <label className="field-label">Valor recebido (R$)<input type="number" min="0.01" max="999999" step="0.01" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} /></label>
