@@ -15,7 +15,8 @@ export default defineConfig({
       }
     }
   },
-  base: '/Meu-Pulpito/',
+  // Vercel publica o app na raiz do domínio; não usar o caminho do GitHub Pages.
+  base: '/',
   plugins: [
     react(),
     VitePWA({
@@ -30,8 +31,8 @@ export default defineConfig({
         background_color: '#080A0F',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/Meu-Pulpito/',
-        scope: '/Meu-Pulpito/',
+        start_url: '/',
+        scope: '/',
         icons: [
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
         ]
