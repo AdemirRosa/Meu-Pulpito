@@ -18,6 +18,7 @@ const ADMIN_USER_ID = import.meta.env.VITE_ADMIN_USER_ID || '';
 type AccessRequest = { id: number; full_name: string; email: string; phone: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null; trial_ends_at?: string | null; trial_days_granted?: number | null };
 type CommercialPayment = { payment_id: number; access_request_id: number; customer_name: string; customer_email: string; plan_type: 'monthly' | 'annual' | 'lifetime'; amount: number; payment_method: string; status: 'pending' | 'confirmed' | 'cancelled'; notes: string | null; created_at: string; confirmed_at: string | null };
 type CommercialSummary = { confirmed_revenue: number; confirmed_count: number; pending_count: number; cancelled_count: number; monthly_confirmed_count: number; annual_confirmed_count: number; lifetime_confirmed_count: number };
+type CommercialReportRow = CommercialPayment & { report_date: string };
 
 type Page = 'home' | 'dashboard' | 'messages' | 'editor' | 'bible' | 'favorites' | 'artstudio' | 'studies' | 'agenda' | 'notes' | 'history' | 'settings' | 'preach' | 'slides' | 'exports';
 type Topic = { id: string; title: string; verse: string; explanation: string; application: string; illustration: string };
@@ -335,6 +336,12 @@ export default function App() {
   const [commercialSettingsLoading, setCommercialSettingsLoading] = useState(false);
   const [commercialPayments, setCommercialPayments] = useState<CommercialPayment[]>([]);
   const [commercialSummary, setCommercialSummary] = useState<CommercialSummary | null>(null);
+  const [commercialReportRows, setCommercialReportRows] = useState<CommercialReportRow[]>([]);
+  const [commercialReportLoading, setCommercialReportLoading] = useState(false);
+  const [commercialReportError, setCommercialReportError] = useState('');
+  const [commercialReportNotice, setCommercialReportNotice] = useState('');
+  const [commercialReportYear, setCommercialReportYear] = useState(String(new Date().getFullYear()));
+  const [commercialReportMonth, setCommercialReportMonth] = useState('all');
   const [commercialPaymentsLoading, setCommercialPaymentsLoading] = useState(false);
   const [commercialPaymentsSaving, setCommercialPaymentsSaving] = useState(false);
   const [commercialPaymentsError, setCommercialPaymentsError] = useState('');
@@ -1992,6 +1999,43 @@ export default function App() {
     const summary = Array.isArray(summaryData) ? summaryData[0] : summaryData;
     setCommercialSummary(summary ? summary as CommercialSummary : null);
     setCommercialPaymentsNotice('Resumo financeiro e registros atualizados.');
+  }
+
+  async function loadCommercialReport() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setCommercialReportLoading(true); setCommercialReportError(''); setCommercialReportNotice('');
+    const { data, error } = await supabase.rpc('admin_commercial_report', {
+      p_year: commercialReportYear === 'all' ? null : Number(commercialReportYear),
+      p_month: commercialReportMonth === 'all' ? null : Number(commercialReportMonth)
+    });
+    setCommercialReportLoading(false);
+    if (error) { setCommercialReportError('Não foi possível gerar o relatório. Execute a migração 014 no Supabase de testes. ' + error.message); return; }
+    setCommercialReportRows((data || []) as CommercialReportRow[]);
+    setCommercialReportNotice('Relatório atualizado com ' + (data || []).length + ' registro(s).');
+  }
+
+  function exportCommercialReportCsv() {
+    const headers = ['Data','Cliente','E-mail','Plano','Valor','Meio','Situação','Observação'];
+    const rows = commercialReportRows.map(item => [
+      new Date(item.report_date + 'T12:00:00').toLocaleDateString('pt-BR'), item.customer_name, item.customer_email,
+      item.plan_type === 'monthly' ? 'Mensal' : item.plan_type === 'annual' ? 'Anual' : 'Vitalício',
+      Number(item.amount).toFixed(2).replace('.', ','), item.payment_method,
+      item.status === 'confirmed' ? 'Confirmado' : item.status === 'pending' ? 'Pendente' : 'Cancelado', item.notes || ''
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'relatorio-financeiro-meu-pulpito.csv';
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  }
+
+  function printCommercialReport() {
+    const popup = window.open('', '_blank', 'width=1000,height=750');
+    if (!popup) { setCommercialReportError('O navegador bloqueou a janela do relatório. Permita pop-ups para imprimir em PDF.'); return; }
+    const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char] || char));
+    const rows = commercialReportRows.map(item => '<tr><td>' + escapeHtml(new Date(item.report_date + 'T12:00:00').toLocaleDateString('pt-BR')) + '</td><td>' + escapeHtml(item.customer_name) + '<br><small>' + escapeHtml(item.customer_email) + '</small></td><td>' + (item.plan_type === 'monthly' ? 'Mensal' : item.plan_type === 'annual' ? 'Anual' : 'Vitalício') + '</td><td>R$ ' + Number(item.amount).toLocaleString('pt-BR',{minimumFractionDigits:2}) + '</td><td>' + (item.status === 'confirmed' ? 'Confirmado' : item.status === 'pending' ? 'Pendente' : 'Cancelado') + '</td><td>' + escapeHtml(item.notes || '') + '</td></tr>').join('');
+    const received = commercialReportRows.filter(item => item.status === 'confirmed').reduce((sum,item) => sum + Number(item.amount), 0);
+    popup.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório financeiro - MEU PÚLPITO</title><style>body{font:14px Arial,sans-serif;color:#222;padding:28px}h1{margin-bottom:4px}p{color:#555}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border:1px solid #ccc;padding:8px;text-align:left}th{background:#eee}.total{font-size:18px;font-weight:bold;margin-top:20px}@media print{button{display:none}}</style></head><body><h1>MEU PÚLPITO — Relatório financeiro</h1><p>Período: ' + escapeHtml(commercialReportMonth === 'all' ? 'Ano inteiro' : String(commercialReportMonth).padStart(2,'0')) + '/' + escapeHtml(commercialReportYear) + ' · Gerado em ' + escapeHtml(new Date().toLocaleString('pt-BR')) + '</p><div class="total">Total recebido: R$ ' + received.toLocaleString('pt-BR',{minimumFractionDigits:2}) + '</div><p>Registros: ' + commercialReportRows.length + ' · Confirmados: ' + commercialReportRows.filter(item => item.status === 'confirmed').length + ' · Pendentes: ' + commercialReportRows.filter(item => item.status === 'pending').length + ' · Cancelados: ' + commercialReportRows.filter(item => item.status === 'cancelled').length + '</p><table><thead><tr><th>Data</th><th>Cliente</th><th>Plano</th><th>Valor</th><th>Situação</th><th>Observação</th></tr></thead><tbody>' + (rows || '<tr><td colspan="6">Nenhum registro no período.</td></tr>') + '</tbody></table><p style="margin-top:28px">MEU PÚLPITO · Relatório administrativo</p><script>window.onload=()=>window.print();</script></body></html>');
+    popup.document.close();
   }
 
   async function createCommercialPayment() {
@@ -5314,7 +5358,22 @@ export default function App() {
               <div><small className="muted">Planos vitalícios confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.lifetime_confirmed_count ?? 0}</h3></div>
             </div>
           </div>
-          <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
+          <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">RELATÓRIOS</span><h3>Relatório financeiro detalhado</h3><p className="muted">Consulte pagamentos por ano e mês e exporte os registros para Excel ou PDF.</p></div></div>
+           <div className="commercial-settings-grid">
+             <label className="field-label">Ano<select value={commercialReportYear} onChange={e => setCommercialReportYear(e.target.value)}><option value="all">Todos os anos</option>{Array.from(new Set([String(new Date().getFullYear()), ...commercialPayments.map(item => String(new Date(item.created_at).getFullYear()))])).sort((a,b) => Number(b)-Number(a)).map(year => <option key={year} value={year}>{year}</option>)}</select></label>
+             <label className="field-label">Mês<select value={commercialReportMonth} onChange={e => setCommercialReportMonth(e.target.value)}><option value="all">Todos os meses</option>{['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'].map((month,index) => <option key={index+1} value={String(index+1)}>{month}</option>)}</select></label>
+           </div>
+           <div className="settings-actions"><Button onClick={() => void loadCommercialReport()} disabled={commercialReportLoading}><RefreshCw size={16}/>{commercialReportLoading ? 'Gerando...' : 'Gerar relatório'}</Button><Button variant="secondary" onClick={exportCommercialReportCsv} disabled={commercialReportRows.length === 0}><Download size={16}/> Exportar para Excel (CSV)</Button><Button variant="secondary" onClick={printCommercialReport} disabled={commercialReportRows.length === 0}><Printer size={16}/> Exportar para PDF</Button></div>
+           {commercialReportError && <p className="cloud-error">{commercialReportError}</p>}
+           {commercialReportNotice && <p className="cloud-notice">{commercialReportNotice}</p>}
+           {commercialReportRows.length > 0 && <div className="commercial-settings-grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))'}}>
+             <div><small className="muted">Total recebido no período</small><h3 style={{color:'#4ade80'}}>{commercialReportRows.filter(item => item.status === 'confirmed').reduce((sum,item) => sum + Number(item.amount),0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</h3></div>
+             <div><small className="muted">Confirmados</small><h3>{commercialReportRows.filter(item => item.status === 'confirmed').length}</h3></div>
+             <div><small className="muted">Pendentes</small><h3>{commercialReportRows.filter(item => item.status === 'pending').length}</h3></div>
+             <div><small className="muted">Cancelados</small><h3>{commercialReportRows.filter(item => item.status === 'cancelled').length}</h3></div>
+           </div>}
+           {commercialReportRows.length > 0 && <div className="backup-history-item"><div className="backup-history-info"><strong>Registros do período</strong>{commercialReportRows.map(item => <small key={item.payment_id}>{new Date(item.report_date + 'T12:00:00').toLocaleDateString('pt-BR')} · {item.customer_name} · {item.plan_type === 'monthly' ? 'Mensal' : item.plan_type === 'annual' ? 'Anual' : 'Vitalício'} · R$ {Number(item.amount).toLocaleString('pt-BR',{minimumFractionDigits:2})} · {item.status === 'confirmed' ? 'Confirmado' : item.status === 'pending' ? 'Pendente' : 'Cancelado'}</small>)}</div></div>}
+           <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
           <div className="commercial-settings-grid">
             <label className="field-label">Cliente<select value={paymentRequestId} onChange={e => setPaymentRequestId(e.target.value)}><option value="">Selecione um pedido de autorização</option>{accessRequests.filter(item => item.status !== 'rejected' && item.status !== 'deleted').map(item => <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>)}</select></label>
             <label className="field-label">Plano<select value={paymentPlan} onChange={e => { const plan = e.target.value as 'monthly' | 'annual' | 'lifetime'; setPaymentPlan(plan); const price = plan === 'monthly' ? monthlyPrice : plan === 'annual' ? annualPrice : lifetimePrice; setPaymentAmount(price); }}><option value="monthly">Mensal (30 dias)</option><option value="annual">Anual (365 dias)</option><option value="lifetime">Vitalício</option></select></label>
