@@ -286,6 +286,7 @@ export default function App() {
   const [profileNameError, setProfileNameError] = useState('');
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
+  const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [recoveryMode, setRecoveryMode] = useState(false);
@@ -1854,28 +1855,50 @@ export default function App() {
   }
 
   async function signUpWithEmail() {
-    if (!accessName.trim()) {
-      setAuthError('Informe seu nome completo no campo acima antes de criar a conta.');
+    const signupEmail = authEmail.trim().toLowerCase();
+    const signupFullName = accessName.trim();
+    if (signupFullName.length < 2) {
+      setAuthError('Informe seu nome completo para criar a conta.');
       return;
     }
-    if (!authEmail.trim() || authPassword.length < 8) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(signupEmail) || authPassword.length < 8) {
       setAuthError('Informe um e-mail válido e uma senha com pelo menos 8 caracteres.');
       return;
     }
     setAuthBusy(true); setAuthError(''); setAuthNotice('');
+    const { data: request, error: requestError } = await supabase
+      .from('access_requests')
+      .select('status')
+      .eq('email', signupEmail)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (requestError) {
+      setAuthBusy(false);
+      setAuthError('Não foi possível verificar sua autorização. Tente novamente mais tarde.');
+      return;
+    }
+    if (request?.status !== 'approved') {
+      setAuthBusy(false);
+      setAuthError(request?.status === 'pending'
+        ? 'Sua solicitação ainda aguarda aprovação do administrador.'
+        : 'Este e-mail ainda não possui autorização aprovada.');
+      return;
+    }
     const { data, error } = await supabase.auth.signUp({
-      email: authEmail.trim(),
+      email: signupEmail,
       password: authPassword,
-      options: { data: { full_name: accessName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
+      options: { data: { full_name: signupFullName }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
     });
     setAuthBusy(false);
     if (error) { setAuthError(error.message); return; }
     if (data.session) {
-      setDisplayName(accessName.trim());
+      setDisplayName(signupFullName);
       setAuthNotice('Conta criada! Sua biblioteca será sincronizada.');
     } else {
       setAuthNotice('Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre no Meu Púlpito.');
     }
+    setIsCreatingAccount(false);
   }
 
   async function saveDisplayName() {
@@ -5165,11 +5188,21 @@ export default function App() {
       <Button onClick={()=>void submitAccessRequest()} disabled={accessSending}><Mail size={16}/>{accessSending?'Enviando...':'Solicitar autorização'}</Button>
       {accessNotice && <p className="cloud-notice">{accessNotice}</p>}{accessError && <p className="cloud-error">{accessError}</p>}
       <hr/>
-      <h3>Já tem uma conta?</h3>
-      <label className="field-label">E-mail da conta<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
-      <label className="field-label">Senha<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha"/></label>
-      <div className="settings-actions"><Button onClick={signInWithEmail} disabled={authBusy}>Entrar</Button><Button variant="secondary" onClick={signUpWithEmail} disabled={authBusy}>Criar conta</Button></div>
-      <button className="text-link" onClick={()=>void sendPasswordReset()} disabled={authBusy}>Esqueci minha senha</button>
+      <hr/>
+      {!isCreatingAccount ? <>
+        <h3>Já tem uma conta?</h3>
+        <label className="field-label">E-mail da conta<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+        <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha"/></label>
+        <div className="settings-actions"><Button onClick={signInWithEmail} disabled={authBusy}>Entrar</Button><Button variant="secondary" onClick={()=>{setIsCreatingAccount(true);setAuthError('');setAuthNotice('');}} disabled={authBusy}>Criar conta</Button></div>
+        <button className="text-link" onClick={()=>void sendPasswordReset()} disabled={authBusy}>Esqueci minha senha</button>
+      </> : <>
+        <h3>Criar sua conta</h3>
+        <p className="muted">Use o mesmo e-mail que recebeu aprovação do administrador.</p>
+        <label className="field-label">Nome completo<input autoComplete="name" value={accessName} onChange={e=>setAccessName(e.target.value)} placeholder="Digite seu nome completo"/></label>
+        <label className="field-label">E-mail aprovado<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+        <label className="field-label">Criar senha<input type="password" autoComplete="new-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></label>
+        <div className="settings-actions"><Button onClick={()=>void signUpWithEmail()} disabled={authBusy}>{authBusy?'Criando...':'Criar minha conta'}</Button><Button variant="secondary" onClick={()=>{setIsCreatingAccount(false);setAuthError('');setAuthNotice('');}} disabled={authBusy}>Voltar</Button></div>
+      </>}
       {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
       <small className="muted">Acesso liberado somente após aprovação do administrador.</small>
     </section></main>;
