@@ -328,6 +328,8 @@ export default function App() {
   const [accessError, setAccessError] = useState('');
   const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
   const [accessLoading, setAccessLoading] = useState(false);
+  const [trialHistory, setTrialHistory] = useState<Array<{ log_id: number; customer_name: string; customer_email: string; days_added: number; previous_trial_ends_at: string | null; new_trial_ends_at: string; changed_at: string; administrator_email: string }>>([]);
+  const [trialHistoryLoading, setTrialHistoryLoading] = useState(false);
   const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'deleted' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -1887,6 +1889,15 @@ export default function App() {
     setAccessLoading(false);
     if (error) { setAccessError('Não foi possível carregar os pedidos. Confira a configuração do banco.'); return; }
     setAccessRequests((data || []) as AccessRequest[]);
+  }
+
+  async function loadTrialHistory() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setTrialHistoryLoading(true);
+    const { data, error } = await supabase.rpc('admin_list_trial_extensions');
+    setTrialHistoryLoading(false);
+    if (error) { setAccessError('Não foi possível carregar o histórico comercial. Confira se a migração 008 foi executada no banco de testes.'); return; }
+    setTrialHistory((data || []) as typeof trialHistory);
   }
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
@@ -5164,6 +5175,8 @@ export default function App() {
         <div className="section-heading"><div><span className="eyebrow">PAINEL EXCLUSIVO DO ADMINISTRADOR</span><h3>Pedidos de autorização</h3><p className="muted">Administrador: {ADMIN_EMAIL}</p></div><Button variant="secondary" onClick={() => void loadAccessRequests()} disabled={accessLoading}><RefreshCw size={15}/> Atualizar</Button></div>
         {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item" key={request.id}><div className="backup-history-info"><strong>{request.full_name}</strong><small>{request.email} · {request.device}</small><small>Celular / WhatsApp: {request.phone || "Não informado"}</small>{request.phone && <a className="text-link" href={"https://wa.me/" + request.phone.replace(/\D/g, "")} target="_blank" rel="noreferrer">Conversar pelo WhatsApp</a>}<small>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.trial_ends_at && <small>Experiência até: {new Date(request.trial_ends_at).toLocaleString('pt-BR')} · {request.trial_days_granted || 7} dias concedidos</small>}{request.message && <small>{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar · 7 dias grátis</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <><div className="settings-actions"><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div><div className="settings-actions"><Button variant="secondary" onClick={() => void extendTrial(request,3)}>+3 dias</Button><Button variant="secondary" onClick={() => void extendTrial(request,7)}>+7 dias</Button><Button variant="secondary" onClick={() => void extendTrial(request,15)}>+15 dias</Button><Button variant="secondary" onClick={() => void extendTrial(request,30)}>+30 dias</Button></div></> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}{request.email.trim().toLowerCase() !== ADMIN_EMAIL && <div className="settings-actions"><Button variant="secondary" onClick={() => void excludeAccessRequest(request)}><Trash2 size={16}/> Excluir acesso</Button></div>}</div>)}
         {accessError && <p className="cloud-error">{accessError}</p>}
+         <div className="section-heading" style={{ marginTop: 24 }}><div><span className="eyebrow">AUDITORIA</span><h3>Histórico comercial</h3><p className="muted">Prorrogações de períodos gratuitos registradas pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadTrialHistory()} disabled={trialHistoryLoading}><RefreshCw size={15}/> Atualizar histórico</Button></div>
+         {trialHistoryLoading ? <p className="muted">Carregando histórico...</p> : trialHistory.length === 0 ? <p className="muted">Nenhuma prorrogação registrada ainda. As próximas alterações aparecerão aqui.</p> : trialHistory.map(item => <div className="backup-history-item" key={item.log_id}><div className="backup-history-info"><strong>{item.customer_name || item.customer_email}</strong><small>{item.customer_email} · +{item.days_added} dias concedidos</small><small>Vencimento anterior: {item.previous_trial_ends_at ? new Date(item.previous_trial_ends_at).toLocaleString('pt-BR') : 'Sem prazo anterior'}</small><small>Novo vencimento: {new Date(item.new_trial_ends_at).toLocaleString('pt-BR')}</small><small>Alterado em {new Date(item.changed_at).toLocaleString('pt-BR')} por {item.administrator_email || 'Administrador'}</small></div></div>}
       </section>}
       <section className="panel form-panel cloud-account-panel">
         <span className="eyebrow">CONTA E SINCRONIZAÇÃO</span>
