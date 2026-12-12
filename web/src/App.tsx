@@ -2016,8 +2016,8 @@ export default function App() {
       })
     ]);
     setCommercialReportLoading(false);
-    if (detailResult.error || annualResult.error) {
-      const reportError = detailResult.error || annualResult.error;
+    const reportError = detailResult.error ?? annualResult.error;
+    if (reportError) {
       setCommercialReportError('Não foi possível gerar o relatório. Confira a migração 014 no Supabase de testes. ' + reportError.message);
       return;
     }
