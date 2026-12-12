@@ -944,6 +944,37 @@ export default function App() {
     if (authUser?.id === ADMIN_USER_ID) void loadAccessRequests();
   }, [authUser?.id]);
 
+  // Revalida o prazo enquanto o usuário mantém o aplicativo aberto.
+  // A decisão do servidor já converte testes/assinaturas vencidos em "suspended".
+  useEffect(() => {
+    if (!authUser || authUser.id === ADMIN_USER_ID) return;
+    let active = true;
+    const refreshAccessDecision = async () => {
+      const { data, error } = await supabase.rpc('get_my_access_decision');
+      if (!active || error) return;
+      const decision = Array.isArray(data) ? data[0] : data;
+      const nextStatus = decision?.status === 'approved' ? 'approved'
+        : decision?.status === 'rejected' ? 'rejected'
+        : decision?.status === 'suspended' ? 'suspended'
+        : decision?.status === 'deleted' ? 'deleted'
+        : decision?.status === 'pending' ? 'pending' : 'missing';
+      const offlineApprovalKey = 'meu-pulpito-offline-approved-v1-' + authUser.id;
+      if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
+      else localStorage.removeItem(offlineApprovalKey);
+      setAccessApprovalStatus(nextStatus);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refreshAccessDecision();
+    };
+    const intervalId = window.setInterval(() => void refreshAccessDecision(), 60_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [authUser?.id]);
+
   async function refreshBackupHistory() {
     if (!authUser) return;
     setHistoryLoading(true);
