@@ -292,6 +292,8 @@ export default function App() {
   const [showSignupForm, setShowSignupForm] = useState(false);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showSettingsPassword, setShowSettingsPassword] = useState(false);
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -5116,7 +5118,14 @@ export default function App() {
           <div className="settings-actions"><Button onClick={() => void syncCloudNow()} disabled={!syncReady || !networkOnline}><Cloud size={16} /> Sincronizar agora</Button><Button variant="secondary" onClick={() => { setSyncReady(false); setCloudStatus('Reconectando...'); void supabase.from('user_backups').select('payload').eq('user_id', authUser.id).maybeSingle().then(({data,error}) => { if(error) { setCloudError(error.message); setCloudStatus('Falha ao consultar o backup.'); } else if(data?.payload) { const cloud=data.payload as Record<string,unknown>; lastSyncedCloudPayloadJsonRef.current = JSON.stringify(normalizeCloudPayload(cloud)); setRemoteCloudPayload(null); if(Array.isArray(cloud.messages)) setMessages(cloud.messages as Message[]); if(Array.isArray(cloud.events)) setEvents(cloud.events as AgendaEvent[]); if(Array.isArray(cloud.notes)) setNotes(cloud.notes as Note[]); if(Array.isArray(cloud.verses)) setVerses(cloud.verses as SavedVerse[]); if(Array.isArray(cloud.favoriteVerses)) setFavoriteVerses(cloud.favoriteVerses as BibleFavorite[]); if(Array.isArray(cloud.favoriteFolders)) setFavoriteFolders(cloud.favoriteFolders as string[]); if(Array.isArray(cloud.studies)) setSavedStudies(cloud.studies as StudyRecord[]); setSyncReady(true); setCloudStatus('Biblioteca atualizada da nuvem.'); } else { setSyncReady(true); setCloudStatus('Ainda não existe backup na nuvem.'); } }); }} disabled={!networkOnline || !syncReady || Boolean(localStorage.getItem(CLOUD_PENDING_SYNC_KEY))}><RefreshCw size={16} /> Atualizar agora</Button><Button variant="secondary" onClick={signOutCloud} disabled={authBusy}><LogOut size={16} /> Sair da conta</Button></div>
         </> : <>
           <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e => setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com" /></label>
-          <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" /></label>
+          <label className="field-label">Senha
+            <span style={{display:'flex',alignItems:'center',position:'relative'}}>
+              <input type={showSettingsPassword?'text':'password'} autoComplete="current-password" value={authPassword} onChange={e => setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" style={{width:'100%',paddingRight:48}} />
+              <button type="button" aria-label={showSettingsPassword?'Ocultar senha':'Mostrar senha'} title={showSettingsPassword?'Ocultar senha':'Mostrar senha'} onClick={()=>setShowSettingsPassword(v=>!v)} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:0,background:'transparent',padding:8,cursor:'pointer',color:'inherit',display:'flex',alignItems:'center',justifyContent:'center'}}>
+                {showSettingsPassword?<EyeOff size={19}/>:<Eye size={19}/>}
+              </button>
+            </span>
+          </label>
           <div className="settings-actions"><Button onClick={signInWithEmail} disabled={authBusy}><LockKeyhole size={16} /> Entrar</Button><Button variant="secondary" onClick={signUpWithEmail} disabled={authBusy}><Mail size={16} /> Criar conta</Button></div>
           <button className="text-link" onClick={sendPasswordReset} disabled={authBusy}>Esqueci minha senha</button>
           <button className="text-link" onClick={resendSignupConfirmation} disabled={authBusy}>Reenviar e-mail de confirmação</button>
@@ -5151,7 +5160,14 @@ export default function App() {
     return <main className="auth-gate"><section className="panel form-panel">
       <div className="brand"><div className="brand-icon"><BookOpen size={24}/></div><div><strong>Meu Púlpito</strong><small>RECUPERAÇÃO DE SENHA</small></div></div>
       <h2>Crie uma nova senha</h2><p className="muted">Digite sua nova senha para recuperar o acesso à sua conta.</p>
-      <label className="field-label">Nova senha<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></label>
+      <label className="field-label">Nova senha
+        <span style={{display:'flex',alignItems:'center',position:'relative'}}>
+          <input type={showRecoveryPassword?'text':'password'} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Mínimo de 8 caracteres" style={{width:'100%',paddingRight:48}}/>
+          <button type="button" aria-label={showRecoveryPassword?'Ocultar senha':'Mostrar senha'} title={showRecoveryPassword?'Ocultar senha':'Mostrar senha'} onClick={()=>setShowRecoveryPassword(v=>!v)} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:0,background:'transparent',padding:8,cursor:'pointer',color:'inherit',display:'flex',alignItems:'center',justifyContent:'center'}}>
+            {showRecoveryPassword?<EyeOff size={19}/>:<Eye size={19}/>}
+          </button>
+        </span>
+      </label>
       <Button onClick={()=>void saveNewPassword()} disabled={authBusy}>{authBusy?'Salvando...':'Salvar nova senha'}</Button>
       {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
     </section></main>;
