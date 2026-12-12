@@ -1916,15 +1916,26 @@ export default function App() {
     setCommercialSettingsError('');
     const { data, error } = await supabase.rpc('admin_get_commercial_settings');
     setCommercialSettingsLoading(false);
-    if (error) { setCommercialSettingsError('Não foi possível carregar as configurações comerciais. Execute a migração 010 no Supabase de testes. ' + error.message); return; }
+    if (error) {
+      setCommercialSettingsError('Não foi possível carregar as configurações comerciais: ' + error.message);
+      setCommercialSettingsNotice('');
+      return;
+    }
     const row = Array.isArray(data) ? data[0] : data;
-    if (!row) return;
+    if (!row) {
+      setCommercialSettingsNotice('A conexão funcionou, mas ainda não há configurações salvas. Preencha os campos e clique em “Salvar configurações comerciais”.');
+      return;
+    }
     setMonthlyPrice(row.monthly_price == null ? '' : String(row.monthly_price));
     setAnnualPrice(row.annual_price == null ? '' : String(row.annual_price));
     setLifetimePrice(row.lifetime_price == null ? '' : String(row.lifetime_price));
     setPixKey(row.pix_key || '');
     setPixKeyType(row.pix_key_type || '');
     setPixReceiverName(row.pix_receiver_name || '');
+    const hasSavedValues = row.monthly_price != null || row.annual_price != null || row.lifetime_price != null || Boolean(row.pix_key || row.pix_receiver_name);
+    setCommercialSettingsNotice(hasSavedValues
+      ? 'Configurações comerciais carregadas com sucesso.'
+      : 'A conexão funcionou, mas ainda não há preços ou chave PIX cadastrados. Preencha os campos e clique em “Salvar configurações comerciais”.');
   }
 
   async function saveCommercialSettings() {
