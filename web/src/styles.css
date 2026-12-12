@@ -3547,3 +3547,46 @@ html.meu-pulpito-preach-border-alert::after {
 .app-shell[data-theme="dark"] .verse-card small {
   color: #bdc8d6;
 }
+
+
+/* Estado vazio do gráfico anual no Painel do Pregador. */
+.chart-empty-state {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 18px 12px 8px;
+  color: #8a7650;
+  text-align: center;
+}
+.chart-empty-state strong {
+  color: #344154;
+  font-size: 13px;
+}
+.chart-empty-state span {
+  color: #687586;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.chart-empty-months {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #303030;
+}
+.chart-empty-months small {
+  color: #aeb8c5;
+  font-size: 10px;
+  text-transform: capitalize;
+}
+.app-shell[data-theme="dark"] .chart-empty-state strong {
+  color: #e5ebf2;
+}
+.app-shell[data-theme="dark"] .chart-empty-state span {
+  color: #b9c4d2;
+}
