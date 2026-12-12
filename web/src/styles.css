@@ -3628,3 +3628,52 @@ html.meu-pulpito-preach-border-alert::after {
   outline: 2px solid var(--accent, #d6b65d);
   outline-offset: 2px;
 }
+
+
+/* Painel administrativo: cartões de clientes com leitura ampliada e melhor uso do espaço. */
+.admin-access-request {
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 14px 22px;
+  padding: 20px 22px;
+}
+.admin-access-request .backup-history-info {
+  flex: 1 1 100%;
+  min-width: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-access-request .backup-history-info strong {
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.admin-access-request .backup-history-info small,
+.admin-access-request .backup-history-info .text-link {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.admin-access-request > .settings-actions {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.admin-access-request > .settings-actions .button {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 9px 15px;
+}
+@media (max-width: 760px) {
+  .admin-access-request {
+    padding: 16px;
+    gap: 12px;
+  }
+  .admin-access-request .backup-history-info {
+    text-align: left;
+  }
+  .admin-access-request > .settings-actions {
+    justify-content: flex-start;
+  }
+}
