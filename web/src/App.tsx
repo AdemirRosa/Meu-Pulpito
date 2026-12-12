@@ -288,6 +288,8 @@ export default function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [signupName, setSignupName] = useState('');
+  const [showSignupForm, setShowSignupForm] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -1854,11 +1856,11 @@ export default function App() {
   }
 
   async function signUpWithEmail() {
-    if (!accessName.trim()) {
-      setAuthError('Informe seu nome completo no campo acima antes de criar a conta.');
+    if (signupName.trim().length < 2) {
+      setAuthError('Informe seu nome completo.');
       return;
     }
-    if (!authEmail.trim() || authPassword.length < 8) {
+    if (!authEmail.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(authEmail.trim()) || authPassword.length < 8) {
       setAuthError('Informe um e-mail válido e uma senha com pelo menos 8 caracteres.');
       return;
     }
@@ -1866,12 +1868,12 @@ export default function App() {
     const { data, error } = await supabase.auth.signUp({
       email: authEmail.trim(),
       password: authPassword,
-      options: { data: { full_name: accessName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
+      options: { data: { full_name: signupName.trim() }, emailRedirectTo: window.location.origin + import.meta.env.BASE_URL }
     });
     setAuthBusy(false);
     if (error) { setAuthError(error.message); return; }
     if (data.session) {
-      setDisplayName(accessName.trim());
+      setDisplayName(signupName.trim());
       setAuthNotice('Conta criada! Sua biblioteca será sincronizada.');
     } else {
       setAuthNotice('Cadastro iniciado! Confira seu e-mail para confirmar a conta e depois entre no Meu Púlpito.');
@@ -5156,22 +5158,41 @@ export default function App() {
     const gateMessage = !authUser ? 'Para utilizar o Meu Púlpito, solicite autorização e entre com sua conta.' : accessApprovalStatus === 'pending' ? 'Sua solicitação está aguardando a aprovação do administrador.' : accessApprovalStatus === 'rejected' ? 'Sua solicitação não foi aprovada. Entre em contato com o administrador.' : accessApprovalStatus === 'suspended' ? 'Seu acesso está temporariamente suspenso. Entre em contato com o administrador.' : accessApprovalStatus === 'error' ? 'Não foi possível verificar sua autorização. Tente novamente mais tarde.' : 'Não encontramos uma solicitação aprovada para este e-mail. Envie seu pedido abaixo.';
     return <main className="auth-gate"><section className="panel form-panel">
       <div className="brand"><div className="brand-icon"><BookOpen size={24}/></div><div><strong>Meu Púlpito</strong><small>PREPARAÇÃO E PALAVRA</small></div></div>
-      <h2>Acesso mediante autorização</h2><p className="muted">{gateMessage}</p>
-      {accessApprovalStatus === 'suspended' && <div className="cloud-error" role="alert"><strong>ACESSO SUSPENSO</strong><p>Sua autorização de uso do Meu Púlpito foi suspensa temporariamente pelo administrador.</p><p>Para solicitar esclarecimentos ou verificar a possibilidade de reativação, entre em contato com o administrador:</p><a href="mailto:ade1000r2010@gmail.com">ade1000r2010@gmail.com</a></div>}
-      <label className="field-label">Nome completo<input value={accessName} onChange={e=>setAccessName(e.target.value)} placeholder="Seu nome"/></label>
-      <label className="field-label">E-mail para autorização<input type="email" value={accessEmail} onChange={e=>setAccessEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
-      <label className="field-label">Dispositivo<select value={accessDevice} onChange={e=>setAccessDevice(e.target.value)}><option value="">Selecione</option><option>Android</option><option>iPhone / iPad</option><option>Tablet</option><option>Windows / PC</option><option>Outro dispositivo</option></select></label>
-      <label className="field-label">Mensagem (opcional)<textarea rows={3} value={accessMessage} onChange={e=>setAccessMessage(e.target.value)} placeholder="Conte como pretende utilizar o aplicativo."/></label>
-      <Button onClick={()=>void submitAccessRequest()} disabled={accessSending}><Mail size={16}/>{accessSending?'Enviando...':'Solicitar autorização'}</Button>
-      {accessNotice && <p className="cloud-notice">{accessNotice}</p>}{accessError && <p className="cloud-error">{accessError}</p>}
-      <hr/>
-      <h3>Já tem uma conta?</h3>
-      <label className="field-label">E-mail da conta<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
-      <label className="field-label">Senha<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha"/></label>
-      <div className="settings-actions"><Button onClick={signInWithEmail} disabled={authBusy}>Entrar</Button><Button variant="secondary" onClick={signUpWithEmail} disabled={authBusy}>Criar conta</Button></div>
-      <button className="text-link" onClick={()=>void sendPasswordReset()} disabled={authBusy}>Esqueci minha senha</button>
-      {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
-      <small className="muted">Acesso liberado somente após aprovação do administrador.</small>
+      {showSignupForm ? <>
+        <h2>Criar uma conta</h2>
+        <p className="muted">Preencha seus dados para criar seu acesso pessoal ao Meu Púlpito.</p>
+        <label className="field-label">Nome completo<input autoComplete="name" value={signupName} onChange={e=>setSignupName(e.target.value)} placeholder="Digite seu nome completo"/></label>
+        <label className="field-label">E-mail<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+        <label className="field-label">Senha<input type="password" autoComplete="new-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Mínimo de 8 caracteres"/></label>
+        <Button onClick={()=>void signUpWithEmail()} disabled={authBusy}><Mail size={16}/>{authBusy?'Criando conta...':'Criar minha conta'}</Button>
+        <button className="text-link" onClick={()=>{setShowSignupForm(false);setAuthError('');setAuthNotice('');}}>Voltar para acesso e solicitação</button>
+        {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
+        <small className="muted">A criação da conta não substitui a aprovação de acesso pelo administrador.</small>
+      </> : <>
+        <h2>Acesso mediante autorização</h2><p className="muted">{gateMessage}</p>
+        {accessApprovalStatus === 'suspended' && <div className="cloud-error" role="alert"><strong>ACESSO SUSPENSO</strong><p>Sua autorização de uso do Meu Púlpito foi suspensa temporariamente pelo administrador.</p><p>Para solicitar esclarecimentos ou verificar a possibilidade de reativação, entre em contato com o administrador:</p><a href="mailto:ade1000r2010@gmail.com">ade1000r2010@gmail.com</a></div>}
+        <section className="auth-request-section">
+          <h3>Solicitar autorização de uso</h3>
+          <p className="muted">Envie seus dados ao administrador. O acesso só será liberado após análise e aprovação.</p>
+          <label className="field-label">Nome completo<input value={accessName} onChange={e=>setAccessName(e.target.value)} placeholder="Seu nome"/></label>
+          <label className="field-label">E-mail para autorização<input type="email" value={accessEmail} onChange={e=>setAccessEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+          <label className="field-label">Dispositivo<select value={accessDevice} onChange={e=>setAccessDevice(e.target.value)}><option value="">Selecione</option><option>Android</option><option>iPhone / iPad</option><option>Tablet</option><option>Windows / PC</option><option>Outro dispositivo</option></select></label>
+          <label className="field-label">Mensagem (opcional)<textarea rows={3} value={accessMessage} onChange={e=>setAccessMessage(e.target.value)} placeholder="Conte como pretende utilizar o aplicativo."/></label>
+          <Button onClick={()=>void submitAccessRequest()} disabled={accessSending}><Mail size={16}/>{accessSending?'Enviando...':'Solicitar autorização'}</Button>
+          {accessNotice && <p className="cloud-notice">{accessNotice}</p>}{accessError && <p className="cloud-error">{accessError}</p>}
+        </section>
+        <hr/>
+        <section className="auth-login-section">
+          <h3>Já tem uma conta?</h3>
+          <label className="field-label">E-mail da conta<input type="email" autoComplete="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="seuemail@exemplo.com"/></label>
+          <label className="field-label">Senha<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="Sua senha"/></label>
+          <Button onClick={signInWithEmail} disabled={authBusy}><LockKeyhole size={16}/>Entrar</Button>
+          <button className="text-link" onClick={()=>void sendPasswordReset()} disabled={authBusy}>Esqueci minha senha</button>
+          <button className="text-link" onClick={()=>{setShowSignupForm(true);setAuthError('');setAuthNotice('');setAuthPassword('');}}>Ainda não tem conta? Criar conta</button>
+          {authNotice && <p className="cloud-notice">{authNotice}</p>}{authError && <p className="cloud-error">{authError}</p>}
+        </section>
+        <small className="muted">Acesso liberado somente após aprovação do administrador.</small>
+      </>}
     </section></main>;
   }
 
