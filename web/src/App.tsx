@@ -1896,7 +1896,7 @@ export default function App() {
     setTrialHistoryLoading(true);
     const { data, error } = await supabase.rpc('admin_list_trial_extensions');
     setTrialHistoryLoading(false);
-    if (error) { setAccessError('Não foi possível carregar o histórico comercial. Confira se a migração 008 foi executada no banco de testes.'); return; }
+    if (error) { setAccessError('Falha ao consultar o histórico comercial: ' + error.message + (error.code ? ' (código ' + error.code + ')' : '')); return; }
     setTrialHistory((data || []) as typeof trialHistory);
   }
 
