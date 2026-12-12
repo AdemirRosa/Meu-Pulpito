@@ -322,7 +322,7 @@ export default function App() {
   const [accessEmail, setAccessEmail] = useState('');
   const [accessPhone, setAccessPhone] = useState('');
   const [accessDevice, setAccessDevice] = useState('');
-  const [accessMessage, setAccessMessage] = useState('');
+  const [accessMessage, setAccessMessage] = useState("Olá! Tenho interesse em adquirir o Meu Púlpito. Gostaria de receber informações sobre valores, acesso e funcionamento.");
   const [accessSending, setAccessSending] = useState(false);
   const [accessNotice, setAccessNotice] = useState('');
   const [accessError, setAccessError] = useState('');
@@ -1877,7 +1877,7 @@ export default function App() {
     setAccessSending(false);
     if (error) { console.error('Meu Púlpito access request insert failed:', error); setAccessError('Não foi possível enviar a solicitação: ' + error.message + (error.code ? ' (código ' + error.code + ')' : '')); return; }
     setAccessNotice('Solicitação enviada! O administrador analisará seu pedido.');
-    setAccessName(''); setAccessEmail(''); setAccessPhone(''); setAccessDevice(''); setAccessMessage('');
+    setAccessName(''); setAccessEmail(''); setAccessPhone(''); setAccessDevice(''); setAccessMessage("Olá! Tenho interesse em adquirir o Meu Púlpito. Gostaria de receber informações sobre valores, acesso e funcionamento.");
   }
 
   async function loadAccessRequests() {
