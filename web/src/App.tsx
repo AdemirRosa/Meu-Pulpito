@@ -330,6 +330,16 @@ export default function App() {
   const [accessLoading, setAccessLoading] = useState(false);
   const [trialHistory, setTrialHistory] = useState<Array<{ log_id: number; customer_name: string; customer_email: string; days_added: number; previous_trial_ends_at: string | null; new_trial_ends_at: string; changed_at: string; administrator_email: string }>>([]);
   const [trialHistoryLoading, setTrialHistoryLoading] = useState(false);
+  const [commercialSettingsLoading, setCommercialSettingsLoading] = useState(false);
+  const [commercialSettingsSaving, setCommercialSettingsSaving] = useState(false);
+  const [commercialSettingsNotice, setCommercialSettingsNotice] = useState('');
+  const [commercialSettingsError, setCommercialSettingsError] = useState('');
+  const [monthlyPrice, setMonthlyPrice] = useState('');
+  const [annualPrice, setAnnualPrice] = useState('');
+  const [lifetimePrice, setLifetimePrice] = useState('');
+  const [pixKey, setPixKey] = useState('');
+  const [pixKeyType, setPixKeyType] = useState('');
+  const [pixReceiverName, setPixReceiverName] = useState('');
   const [accessApprovalStatus, setAccessApprovalStatus] = useState<'checking' | 'approved' | 'pending' | 'rejected' | 'suspended' | 'deleted' | 'missing' | 'error'>('checking');
   const [syncReady, setSyncReady] = useState(false);
   const [networkOnline, setNetworkOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
@@ -1898,6 +1908,44 @@ export default function App() {
     setTrialHistoryLoading(false);
     if (error) { setAccessError('Falha ao consultar o histórico comercial: ' + error.message + (error.code ? ' (código ' + error.code + ')' : '')); return; }
     setTrialHistory((data || []) as typeof trialHistory);
+  }
+
+  async function loadCommercialSettings() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    setCommercialSettingsLoading(true);
+    setCommercialSettingsError('');
+    const { data, error } = await supabase.rpc('admin_get_commercial_settings');
+    setCommercialSettingsLoading(false);
+    if (error) { setCommercialSettingsError('Não foi possível carregar as configurações comerciais. Execute a migração 010 no Supabase de testes. ' + error.message); return; }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row) return;
+    setMonthlyPrice(row.monthly_price == null ? '' : String(row.monthly_price));
+    setAnnualPrice(row.annual_price == null ? '' : String(row.annual_price));
+    setLifetimePrice(row.lifetime_price == null ? '' : String(row.lifetime_price));
+    setPixKey(row.pix_key || '');
+    setPixKeyType(row.pix_key_type || '');
+    setPixReceiverName(row.pix_receiver_name || '');
+  }
+
+  async function saveCommercialSettings() {
+    if (authUser?.id !== ADMIN_USER_ID) return;
+    const parsePrice = (value: string) => {
+      if (!value.trim()) return null;
+      const parsed = Number(value.replace(',', '.'));
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : NaN;
+    };
+    const monthly = parsePrice(monthlyPrice), annual = parsePrice(annualPrice), lifetime = parsePrice(lifetimePrice);
+    if ([monthly, annual, lifetime].some(value => typeof value === 'number' && (!Number.isFinite(value) || value > 999999))) {
+      setCommercialSettingsError('Informe valores válidos entre R$ 0,00 e R$ 999.999,00.'); return;
+    }
+    setCommercialSettingsSaving(true); setCommercialSettingsError(''); setCommercialSettingsNotice('');
+    const { error } = await supabase.rpc('admin_save_commercial_settings', {
+      p_monthly_price: monthly, p_annual_price: annual, p_lifetime_price: lifetime,
+      p_pix_key: pixKey, p_pix_key_type: pixKeyType, p_pix_receiver_name: pixReceiverName
+    });
+    setCommercialSettingsSaving(false);
+    if (error) { setCommercialSettingsError('Não foi possível salvar. Confira se a migração 010 foi executada. ' + error.message); return; }
+    setCommercialSettingsNotice('Configurações comerciais salvas com segurança.');
   }
 
   async function reviewAccessRequest(id: number, status: 'approved' | 'rejected' | 'suspended') {
@@ -5176,7 +5224,21 @@ export default function App() {
         {accessLoading ? <p className="muted">Carregando pedidos...</p> : accessRequests.length === 0 ? <p className="muted">Nenhum pedido recebido ainda.</p> : accessRequests.map(request => <div className="backup-history-item admin-access-request" key={request.id}><div className="backup-history-info"><strong className="admin-customer-name">{request.full_name}</strong><small className="admin-meta admin-email">{request.email}</small><small className="admin-meta admin-device">{request.device}</small><small className="admin-meta admin-phone">Celular / WhatsApp: {request.phone || "Não informado"}</small>{request.phone && <a className="text-link admin-whatsapp-link" href={"https://wa.me/" + request.phone.replace(/\D/g, "")} target="_blank" rel="noreferrer">Conversar pelo WhatsApp</a>}<small className={'admin-meta admin-status admin-status-' + request.status}>{new Date(request.created_at).toLocaleString('pt-BR')} · {request.status === 'pending' ? 'Aguardando' : request.status === 'approved' ? 'Aprovado' : request.status === 'suspended' ? 'Suspenso' : 'Recusado'}</small>{request.trial_ends_at && <small className="admin-meta admin-trial-date">Experiência até: {new Date(request.trial_ends_at).toLocaleString('pt-BR')} · {request.trial_days_granted || 7} dias concedidos</small>}{request.status === 'pending' && request.message && <small className="admin-meta admin-message">{request.message}</small>}{request.status === 'suspended' && <div className="cloud-error"><strong>Orientação ao usuário:</strong><small>O usuário foi informado de que pode entrar em contato para solicitar esclarecimentos ou verificar a possibilidade de reativação do acesso.</small><small>Contato administrativo: {ADMIN_EMAIL}</small></div>}</div>{request.status === 'pending' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Aprovar · 7 dias grátis</Button><Button variant="secondary" onClick={() => void reviewAccessRequest(request.id,'rejected')}>Recusar</Button></div> : request.status === 'approved' ? <><div className="settings-actions"><Button variant="secondary" className="admin-action-suspend" onClick={() => void reviewAccessRequest(request.id,'suspended')}>Suspender acesso</Button></div><div className="settings-actions"><Button variant="secondary" className="admin-action-trial admin-action-3" onClick={() => void extendTrial(request,3)}>+3 dias</Button><Button variant="secondary" className="admin-action-trial admin-action-7" onClick={() => void extendTrial(request,7)}>+7 dias</Button><Button variant="secondary" className="admin-action-trial admin-action-15" onClick={() => void extendTrial(request,15)}>+15 dias</Button><Button variant="secondary" className="admin-action-trial admin-action-30" onClick={() => void extendTrial(request,30)}>+30 dias</Button></div></> : request.status === 'suspended' ? <div className="settings-actions"><Button onClick={() => void reviewAccessRequest(request.id,'approved')}>Reativar acesso</Button></div> : null}{request.email.trim().toLowerCase() !== ADMIN_EMAIL && <div className="settings-actions"><Button variant="danger" className="admin-action-delete" onClick={() => void excludeAccessRequest(request)}><Trash2 size={16}/> Excluir acesso</Button></div>}</div>)}
         {accessError && <p className="cloud-error">{accessError}</p>}
          <div className="section-heading" style={{ marginTop: 24 }}><div><span className="eyebrow">AUDITORIA</span><h3>Histórico comercial</h3><p className="muted">Prorrogações de períodos gratuitos registradas pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadTrialHistory()} disabled={trialHistoryLoading}><RefreshCw size={15}/> Atualizar histórico</Button></div>
-         {trialHistoryLoading ? <p className="muted">Carregando histórico...</p> : trialHistory.length === 0 ? <p className="muted">Nenhuma prorrogação registrada ainda. As próximas alterações aparecerão aqui.</p> : trialHistory.map(item => <div className="backup-history-item" key={item.log_id}><div className="backup-history-info"><strong>{item.customer_name || item.customer_email}</strong><small>{item.customer_email} · +{item.days_added} dias concedidos</small><small>Vencimento anterior: {item.previous_trial_ends_at ? new Date(item.previous_trial_ends_at).toLocaleString('pt-BR') : 'Sem prazo anterior'}</small><small>Novo vencimento: {new Date(item.new_trial_ends_at).toLocaleString('pt-BR')}</small><small>Alterado em {new Date(item.changed_at).toLocaleString('pt-BR')} por {item.administrator_email || 'Administrador'}</small></div></div>)}
+         {trialHistoryLoading ? <p className="muted">Carregando histórico...</p> : trialHistory.length === 0 ? <p className="muted">Nenhuma prorrogação registrada ainda. As próximas alterações aparecerão aqui.</p> : trialHistory.map(item => <div className="backup-history-item" key={item.log_id}><div className="backup-history-info"><strong>{item.customer_name || item.customer_email}</strong><small>{item.customer_email} · +{item.days_added} dias concedidos</small><small>Vencimento anterior: {item.previous_trial_ends_at ? new Date(item.previous_trial_ends_at).toLocaleString('pt-BR') : 'Sem prazo anterior'}</small><small>Novo vencimento: {new Date(item.new_trial_ends_at).toLocaleString('pt-BR')}</small><small>Alterado em {new Date(item.changed_at).toLocaleString('pt-BR')} por {item.administrator_email || 'Administrador'}</small></div></div>)} 
+          <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">COMERCIALIZAÇÃO</span><h3>Planos e recebimento por PIX</h3><p className="muted">Configure os preços e a chave PIX. O pagamento continuará sendo conferido manualmente pelo administrador.</p></div><Button variant="secondary" onClick={() => void loadCommercialSettings()} disabled={commercialSettingsLoading}><RefreshCw size={15}/> {commercialSettingsLoading ? 'Carregando...' : 'Carregar dados'}</Button></div>
+          <div className="commercial-settings-grid">
+            <label className="field-label">Plano mensal (R$)<input type="number" min="0" max="999999" step="0.01" value={monthlyPrice} onChange={e => setMonthlyPrice(e.target.value)} placeholder="Definir depois" /></label>
+            <label className="field-label">Plano anual (R$)<input type="number" min="0" max="999999" step="0.01" value={annualPrice} onChange={e => setAnnualPrice(e.target.value)} placeholder="Definir depois" /></label>
+            <label className="field-label">Plano vitalício (R$)<input type="number" min="0" max="999999" step="0.01" value={lifetimePrice} onChange={e => setLifetimePrice(e.target.value)} placeholder="Definir depois" /></label>
+            <label className="field-label">Tipo da chave PIX<select value={pixKeyType} onChange={e => setPixKeyType(e.target.value)}><option value="">Ainda não cadastrada</option><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="phone">Celular</option><option value="random">Chave aleatória</option></select></label>
+            <label className="field-label">Chave PIX<input value={pixKey} onChange={e => setPixKey(e.target.value)} placeholder="Você poderá cadastrar depois" autoComplete="off" /></label>
+            <label className="field-label">Nome do titular da chave<input value={pixReceiverName} onChange={e => setPixReceiverName(e.target.value)} placeholder="Nome que aparece no banco" /></label>
+          </div>
+          <p className="muted">Os preços podem ficar em branco até você decidir os valores. Esta etapa apenas guarda as configurações: não gera cobrança, não confirma pagamento e não altera automaticamente o acesso dos clientes.</p>
+          <Button onClick={() => void saveCommercialSettings()} disabled={commercialSettingsSaving}><CheckCircle2 size={16}/>{commercialSettingsSaving ? 'Salvando...' : 'Salvar configurações comerciais'}</Button>
+          {commercialSettingsNotice && <p className="cloud-notice">{commercialSettingsNotice}</p>}
+          {commercialSettingsError && <p className="cloud-error">{commercialSettingsError}</p>}
+
       </section>}
       <section className="panel form-panel cloud-account-panel">
         <span className="eyebrow">CONTA E SINCRONIZAÇÃO</span>
