@@ -1860,7 +1860,7 @@ export default function App() {
       setAuthError('Informe seu nome completo.');
       return;
     }
-    if (!authEmail.trim() || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(authEmail.trim()) || authPassword.length < 8) {
+    if (!authEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(authEmail.trim()) || authPassword.length < 8) {
       setAuthError('Informe um e-mail válido e uma senha com pelo menos 8 caracteres.');
       return;
     }
