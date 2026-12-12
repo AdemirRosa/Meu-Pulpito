@@ -3516,3 +3516,22 @@ html.meu-pulpito-preach-border-alert::after {
   }
 }
 
+
+
+/* Melhor contraste e leitura no histórico de versões, inclusive no tema escuro. */
+.backup-history-info strong {
+  color: #26364b;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.backup-history-info small {
+  color: #626d7a;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.app-shell[data-theme="dark"] .backup-history-info strong {
+  color: #f2f5f9;
+}
+.app-shell[data-theme="dark"] .backup-history-info small {
+  color: #c0cad7;
+}
