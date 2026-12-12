@@ -3590,3 +3590,41 @@ html.meu-pulpito-preach-border-alert::after {
 .app-shell[data-theme="dark"] .chart-empty-state span {
   color: #b9c4d2;
 }
+
+
+/* Controle acessível para mostrar/ocultar senha nos formulários de acesso. */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 46px !important;
+}
+.password-visibility-toggle {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted, #9aa4b2);
+  cursor: pointer;
+}
+.password-visibility-toggle:hover {
+  color: var(--accent, #d6b65d);
+  background: rgba(214, 182, 93, .10);
+}
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--accent, #d6b65d);
+  outline-offset: 2px;
+}
