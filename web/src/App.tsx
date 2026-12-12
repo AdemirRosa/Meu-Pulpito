@@ -3055,9 +3055,9 @@ export default function App() {
       </section>
       <section className="panel">
         <div className="section-heading"><div><span className="eyebrow">ATIVIDADE ANUAL</span><h3>Ministrações por mês — {currentYear}</h3></div><div className="section-actions"><select aria-label="Selecionar ano do relatório" value={dashboardYear} onChange={e=>setDashboardYear(e.target.value)}>{[...new Set([String(new Date().getFullYear()),...preachingHistory.map(item=>item.date.slice(0,4))])].sort((a,b)=>b.localeCompare(a)).map(year=><option key={year} value={year}>{year}</option>)}</select><Button variant="secondary" onClick={()=>exportAnnualPreachingReport(currentYear)}><Download size={15}/> Exportar relatório PDF</Button></div></div>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(12,minmax(0,1fr))',gap:8,alignItems:'end',minHeight:150}}>
+        {yearRecords.length ? <div style={{display:'grid',gridTemplateColumns:'repeat(12,minmax(0,1fr))',gap:8,alignItems:'end',minHeight:150}}>
           {monthly.map(item=><div key={item.month} style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,minWidth:0}}><strong style={{fontSize:12}}>{item.count || ''}</strong><div title={item.count+' ministração(ões)'} style={{width:'100%',height:Math.max(5,item.count/maxMonthly*95),background:'var(--accent, #b38a4c)',borderRadius:5,opacity:item.count?1:.18}}/><small style={{fontSize:10,textTransform:'capitalize'}}>{item.month}</small></div>)}
-        </div>
+        </div> : <div className="chart-empty-state"><CalendarDays size={25}/><strong>Nenhuma ministração registrada em {currentYear}</strong><span>Quando você registrar uma ministração, a atividade mensal aparecerá neste gráfico.</span><div className="chart-empty-months">{monthly.map(item=><small key={item.month}>{item.month}</small>)}</div></div>}
       </section>
       <div className="content-columns">
         <section className="panel"><div className="section-heading"><div><span className="eyebrow">TEMAS</span><h3>Temas mais preparados</h3></div></div>
