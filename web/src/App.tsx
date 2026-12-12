@@ -569,6 +569,9 @@ export default function App() {
   syncReadyRef.current = syncReady;
 
   useEffect(() => { localStorage.setItem('meu-pulpito-theme-v1', appTheme); }, [appTheme]);
+  useEffect(() => {
+    if (authUser?.id === ADMIN_USER_ID) void loadCommercialPayments();
+  }, [authUser?.id]);
 
   useEffect(() => {
     const refreshDailyVerseDate = () => setDailyVerseDateKey(getLocalDateKey());
@@ -5300,15 +5303,15 @@ export default function App() {
           <div style={{ marginTop: 22, marginBottom: 22 }}>
             <div className="section-heading"><div><span className="eyebrow">VISÃO GERAL</span><h3>Painel financeiro</h3><p className="muted">Indicadores consolidados de todos os pagamentos registrados.</p></div></div>
             <div className="commercial-settings-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))' }}>
-              <div><small className="muted">Total recebido</small><h2 style={{ color: '#4ade80', margin: '8px 0' }}>{commercialSummary ? Number(commercialSummary.confirmed_revenue).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : '—'}</h2></div>
-              <div><small className="muted">Pagamentos confirmados</small><h2 style={{ margin: '8px 0' }}>{commercialSummary?.confirmed_count ?? '—'}</h2></div>
-              <div><small className="muted">Aguardando confirmação</small><h2 style={{ color: '#fbbf24', margin: '8px 0' }}>{commercialSummary?.pending_count ?? '—'}</h2></div>
-              <div><small className="muted">Cancelados</small><h2 style={{ color: '#f87171', margin: '8px 0' }}>{commercialSummary?.cancelled_count ?? '—'}</h2></div>
+              <div><small className="muted">Total recebido</small><h2 style={{ color: '#4ade80', margin: '8px 0' }}>{commercialSummary ? Number(commercialSummary.confirmed_revenue).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : 'R$ 0,00'}</h2></div>
+              <div><small className="muted">Pagamentos confirmados</small><h2 style={{ margin: '8px 0' }}>{commercialSummary?.confirmed_count ?? 0}</h2></div>
+              <div><small className="muted">Aguardando confirmação</small><h2 style={{ color: '#fbbf24', margin: '8px 0' }}>{commercialSummary?.pending_count ?? 0}</h2></div>
+              <div><small className="muted">Cancelados</small><h2 style={{ color: '#f87171', margin: '8px 0' }}>{commercialSummary?.cancelled_count ?? 0}</h2></div>
             </div>
             <div className="commercial-settings-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', marginTop: 0 }}>
-              <div><small className="muted">Planos mensais confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.monthly_confirmed_count ?? '—'}</h3></div>
-              <div><small className="muted">Planos anuais confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.annual_confirmed_count ?? '—'}</h3></div>
-              <div><small className="muted">Planos vitalícios confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.lifetime_confirmed_count ?? '—'}</h3></div>
+              <div><small className="muted">Planos mensais confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.monthly_confirmed_count ?? 0}</h3></div>
+              <div><small className="muted">Planos anuais confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.annual_confirmed_count ?? 0}</h3></div>
+              <div><small className="muted">Planos vitalícios confirmados</small><h3 style={{ margin: '8px 0' }}>{commercialSummary?.lifetime_confirmed_count ?? 0}</h3></div>
             </div>
           </div>
           <div className="section-heading" style={{ marginTop: 30 }}><div><span className="eyebrow">FINANCEIRO</span><h3>Gerenciamento de pagamentos</h3><p className="muted">Registre o pagamento informado pelo cliente e confirme somente após conferir o PIX recebido.</p></div><Button variant="secondary" onClick={() => void loadCommercialPayments()} disabled={commercialPaymentsLoading}><RefreshCw size={15}/>{commercialPaymentsLoading ? 'Atualizando...' : 'Atualizar pagamentos'}</Button></div>
