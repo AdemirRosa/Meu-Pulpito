@@ -14,6 +14,14 @@ import {
 const ADMIN_EMAIL = 'ade1000r2010@gmail.com';
 // Configured per Vercel environment: production and test projects have different Auth UUIDs.
 const ADMIN_USER_ID = import.meta.env.VITE_ADMIN_USER_ID || '';
+const OFFLINE_ACCESS_GRACE_MS = 24 * 60 * 60 * 1000;
+
+function hasValidOfflineApproval(userId: string): boolean {
+  const key = 'meu-pulpito-offline-approved-at-v2-' + userId;
+  const validatedAt = Number(localStorage.getItem(key));
+  const age = Date.now() - validatedAt;
+  return Number.isFinite(validatedAt) && age >= 0 && age <= OFFLINE_ACCESS_GRACE_MS;
+}
 
 type AccessRequest = { id: number; full_name: string; email: string; phone: string; device: string; message: string; status: 'pending' | 'approved' | 'rejected' | 'suspended' | 'deleted'; created_at: string; reviewed_at?: string | null; trial_ends_at?: string | null; trial_days_granted?: number | null };
 type CommercialPayment = { payment_id: number; access_request_id: number; customer_name: string; customer_email: string; plan_type: 'monthly' | 'annual' | 'lifetime'; amount: number; payment_method: string; status: 'pending' | 'confirmed' | 'cancelled'; notes: string | null; created_at: string; confirmed_at: string | null };
@@ -916,13 +924,14 @@ export default function App() {
       if (!authUser) { setAccessApprovalStatus('missing'); return; }
       if (authUser.id === ADMIN_USER_ID) { setAccessApprovalStatus('approved'); return; }
       setAccessApprovalStatus('checking');
-      const offlineApprovalKey = 'meu-pulpito-offline-approved-v1-' + authUser.id;
+      const offlineApprovalKey = 'meu-pulpito-offline-approved-at-v2-' + authUser.id;
       const { data, error } = await supabase.rpc('get_my_access_decision');
       if (!active) return;
       if (error) {
-        // Uma autorização aprovada anteriormente permite abrir a biblioteca local
-        // quando a igreja estiver sem internet. A situação será revalidada online.
-        setAccessApprovalStatus(localStorage.getItem(offlineApprovalKey) === 'true' ? 'approved' : 'error');
+        // Sem internet, a última validação aprovada vale por no máximo 24 horas.
+        const offlineAccessAllowed = hasValidOfflineApproval(authUser.id);
+        if (!offlineAccessAllowed) localStorage.removeItem(offlineApprovalKey);
+        setAccessApprovalStatus(offlineAccessAllowed ? 'approved' : 'error');
         return;
       }
       const decision = Array.isArray(data) ? data[0] : data;
@@ -932,7 +941,7 @@ export default function App() {
         localStorage.setItem('meu-pulpito-display-name-' + authUser.id, decision.full_name);
       }
       const nextStatus = decision?.status === 'approved' ? 'approved' : decision?.status === 'rejected' ? 'rejected' : decision?.status === 'suspended' ? 'suspended' : decision?.status === 'deleted' ? 'deleted' : decision?.status === 'pending' ? 'pending' : 'missing';
-      if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
+      if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, String(Date.now()));
       else localStorage.removeItem(offlineApprovalKey);
       setAccessApprovalStatus(nextStatus);
     }
@@ -951,15 +960,23 @@ export default function App() {
     let active = true;
     const refreshAccessDecision = async () => {
       const { data, error } = await supabase.rpc('get_my_access_decision');
-      if (!active || error) return;
+      if (!active) return;
+      const offlineApprovalKey = 'meu-pulpito-offline-approved-at-v2-' + authUser.id;
+      if (error) {
+        // Não prolonga a tolerância offline: ela termina 24 horas após a última validação.
+        if (!hasValidOfflineApproval(authUser.id)) {
+          localStorage.removeItem(offlineApprovalKey);
+          setAccessApprovalStatus('error');
+        }
+        return;
+      }
       const decision = Array.isArray(data) ? data[0] : data;
       const nextStatus = decision?.status === 'approved' ? 'approved'
         : decision?.status === 'rejected' ? 'rejected'
         : decision?.status === 'suspended' ? 'suspended'
         : decision?.status === 'deleted' ? 'deleted'
         : decision?.status === 'pending' ? 'pending' : 'missing';
-      const offlineApprovalKey = 'meu-pulpito-offline-approved-v1-' + authUser.id;
-      if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, 'true');
+      if (nextStatus === 'approved') localStorage.setItem(offlineApprovalKey, String(Date.now()));
       else localStorage.removeItem(offlineApprovalKey);
       setAccessApprovalStatus(nextStatus);
     };
